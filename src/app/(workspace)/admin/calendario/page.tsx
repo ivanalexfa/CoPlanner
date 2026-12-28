@@ -125,12 +125,30 @@ function eventActiveOnDay(ev: CalendarEvent, iso: string): boolean {
 }
 
 export default function AdminCalendarioPage() {
-  const { profiles, projects: workspaceProjects } = useWorkspace();
+  const { profiles, projects: workspaceProjects, replaceCurrentRoute } = useWorkspace();
   const toast = useToast();
   const todayISO = useMemo(() => getTodayISO(), []);
   const in14DaysISO = useMemo(() => format(addDays(new Date(), 14), "yyyy-MM-dd"), []);
 
   const [mode, setMode] = useState<CalendarMode>("monthly");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "weekly") {
+      setMode("weekly");
+    }
+  }, []);
+
+  const changeMode = useCallback(
+    (nextMode: CalendarMode) => {
+      setMode(nextMode);
+      replaceCurrentRoute(
+        nextMode === "weekly" ? "/admin/calendario?mode=weekly" : "/admin/calendario"
+      );
+    },
+    [replaceCurrentRoute]
+  );
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(todayISO);
   const [inspectorTab, setInspectorTab] = useState<"day" | "priority">("day");
@@ -590,6 +608,36 @@ export default function AdminCalendarioPage() {
     importanceFilter !== "all" ||
     (mode === "monthly" ? typeFilter !== "all" : Boolean(departmentFilter));
 
+  const completedInPeriod = useMemo(() => {
+    const periodStart = mode === "weekly" ? weekStartISO : `${monthPrefix}-01`;
+    const periodEnd =
+      mode === "weekly" ? weekEndISO : format(endOfMonth(cursor), "yyyy-MM-dd");
+    const doneProjects = projects.filter(
+      (p) =>
+        p.due_date &&
+        p.due_date >= periodStart &&
+        p.due_date <= periodEnd &&
+        (p.status === "completado" || p.status === "cancelado")
+    ).length;
+    const doneTasks = tasks.filter(
+      (t) =>
+        t.due_date &&
+        t.due_date >= periodStart &&
+        t.due_date <= periodEnd &&
+        t.status === "completada"
+    ).length;
+    const doneDeliverables =
+      mode === "weekly"
+        ? deliverables.filter(
+            (d) =>
+              d.target_date >= periodStart &&
+              d.target_date <= periodEnd &&
+              d.status === "cumplido"
+          ).length
+        : 0;
+    return doneProjects + doneTasks + doneDeliverables;
+  }, [mode, weekStartISO, weekEndISO, monthPrefix, cursor, projects, tasks, deliverables]);
+
   const clearFilters = () => {
     setTypeFilter("all");
     setDepartmentFilter("");
@@ -638,7 +686,7 @@ export default function AdminCalendarioPage() {
           <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5">
             <button
               type="button"
-              onClick={() => setMode("monthly")}
+              onClick={() => changeMode("monthly")}
               className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
                 mode === "monthly"
                   ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
@@ -650,7 +698,7 @@ export default function AdminCalendarioPage() {
             </button>
             <button
               type="button"
-              onClick={() => setMode("weekly")}
+              onClick={() => changeMode("weekly")}
               className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
                 mode === "weekly"
                   ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
@@ -703,10 +751,10 @@ export default function AdminCalendarioPage() {
         </div>
       </header>
 
-      {/* Cinta compacta: métricas inline + filtros en una sola zona */}
-      <section className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white dark:bg-[#14211E] border border-neutral-200 dark:border-[#263D37] px-3 py-2.5">
+      {/* Cinta compacta: métricas inline + filtros en una sola zona sin saltos */}
+      <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-white dark:bg-[#14211E] border border-neutral-200 dark:border-[#263D37] px-3 py-2">
         {/* Métricas inline */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-mono-tech shrink-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-tech shrink-0">
           <span className="inline-flex items-baseline gap-1.5">
             <strong className="text-base font-semibold tabular-nums text-[#0F5C4D] dark:text-emerald-400">
               {kpis.projCount}
@@ -792,14 +840,14 @@ export default function AdminCalendarioPage() {
           )}
         </div>
 
-        {/* Filtros en 1 fila */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Filtros en 1 fila estable (sin reflow al activar/limpiar) */}
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-1.5 min-w-0">
           {mode === "monthly" ? (
             <select
               aria-label="Filtrar por tipo"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as "all" | "project" | "task")}
-              className="bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2.5 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer"
+              className="h-[30px] bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium leading-tight text-neutral-800 dark:text-neutral-100 py-0 pl-2.5 pr-8 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer shrink-0"
             >
               <option value="all">Tipo: Todos</option>
               <option value="project">Solo proyectos</option>
@@ -810,7 +858,7 @@ export default function AdminCalendarioPage() {
               aria-label="Filtrar por área"
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2.5 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer"
+              className="h-[30px] bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium leading-tight text-neutral-800 dark:text-neutral-100 py-0 pl-2.5 pr-8 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer shrink-0"
             >
               <option value="">Área: Todas</option>
               {departmentList.map((dept) => (
@@ -827,7 +875,7 @@ export default function AdminCalendarioPage() {
             onChange={(e) =>
               setImportanceFilter(e.target.value as "all" | "high_critical" | "critical")
             }
-            className="bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2.5 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer"
+            className="h-[30px] bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium leading-tight text-neutral-800 dark:text-neutral-100 py-0 pl-2.5 pr-8 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer shrink-0"
           >
             <option value="all">Importancia: Todas</option>
             <option value="high_critical">Alta y Crítica</option>
@@ -838,7 +886,7 @@ export default function AdminCalendarioPage() {
             aria-label="Filtrar por proyecto"
             value={projectFilter}
             onChange={(e) => setProjectFilter(e.target.value)}
-            className="bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2.5 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer max-w-[190px]"
+            className="h-[30px] bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium leading-tight text-neutral-800 dark:text-neutral-100 py-0 pl-2.5 pr-8 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer max-w-[170px] truncate"
           >
             <option value="">Proyecto: Todos</option>
             {projectOptions.map((p) => (
@@ -848,7 +896,14 @@ export default function AdminCalendarioPage() {
             ))}
           </select>
 
-          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 px-1.5 py-1 cursor-pointer select-none whitespace-nowrap">
+          <label
+            className="inline-flex items-center gap-1.5 h-[30px] text-xs font-medium text-neutral-700 dark:text-neutral-200 px-1.5 cursor-pointer select-none whitespace-nowrap shrink-0"
+            title={
+              completedInPeriod > 0
+                ? `Ocultar ${completedInPeriod} ${completedInPeriod === 1 ? "elemento completado" : "elementos completados"} en este período`
+                : "No hay elementos completados en este período"
+            }
+          >
             <input
               type="checkbox"
               checked={hideCompleted}
@@ -858,15 +913,20 @@ export default function AdminCalendarioPage() {
             Ocultar completados
           </label>
 
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="btn-ghost py-1 px-2 text-[11px] text-neutral-500 dark:text-neutral-400"
-            >
-              Limpiar filtros
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={clearFilters}
+            disabled={!hasActiveFilters}
+            title={hasActiveFilters ? "Limpiar filtros" : "Sin filtros activos"}
+            aria-label="Limpiar filtros"
+            className={`w-[30px] h-[30px] inline-flex items-center justify-center shrink-0 border transition ${
+              hasActiveFilters
+                ? "border-[#0F5C4D]/35 dark:border-emerald-400/40 bg-[#0F5C4D]/[0.06] dark:bg-emerald-500/10 text-[#0F5C4D] dark:text-emerald-400 hover:bg-[#0F5C4D]/15 dark:hover:bg-emerald-500/20 cursor-pointer"
+                : "border-transparent text-neutral-300 dark:text-neutral-600 cursor-default"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[16px]">filter_alt_off</span>
+          </button>
         </div>
       </section>
 

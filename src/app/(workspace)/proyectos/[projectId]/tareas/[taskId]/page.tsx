@@ -30,7 +30,7 @@ export default function TaskDetailPage() {
   const { projectId, taskId } = params;
   const router = useRouter();
   const toast = useToast();
-  const { profile, isAdmin, profiles } = useWorkspace();
+  const { profile, isAdmin, profiles, getPreviousRoute } = useWorkspace();
 
   const [project, setProject] = useState<Project | null>(null);
   const [task, setTask] = useState<Task | null>(null);
@@ -141,7 +141,11 @@ export default function TaskDetailPage() {
     if (!task || !confirm(`¿Eliminar la tarea "${task.title}" y sus entregables?`)) return;
     try {
       await apiFetch(`/api/tasks/${task.id}`, { method: "DELETE" });
-      router.replace(`/proyectos/${projectId}?tab=tareas`);
+      const target = getPreviousRoute({
+        excludePaths: [`/proyectos/${projectId}/tareas/${task.id}`],
+        fallback: `/proyectos/${projectId}?tab=tareas`,
+      });
+      router.replace(target);
     } catch (err) {
       toast.error("No se pudo eliminar", (err as Error).message);
     }

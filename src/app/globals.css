@@ -157,3 +157,36 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Animación de entrada (splash screen) */
+html[data-splash] {
+  overflow: hidden;
+}
+
+html[data-splash] [data-nav-logo] {
+  visibility: hidden;
+}
+
+.cp-splash-backdrop {
+  background-color: #FAFBF9;
+  background-image: radial-gradient(ellipse at center, #FFFFFF 0%, #FAFBF9 38%, #EEF2F0 85%);
+}
+
+.dark .cp-splash-backdrop {
+  background-color: #0E1715;
+  background-image: radial-gradient(ellipse at center, #14211E 0%, #0E1715 45%, #09100E 90%);
+}
+
+html[data-splash="pending"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  background-color: #FAFBF9;
+  background-image: radial-gradient(ellipse at center, #FFFFFF 0%, #FAFBF9 38%, #EEF2F0 85%);
+}
+
+html.dark[data-splash="pending"]::after {
+  background-color: #0E1715;
+  background-image: radial-gradient(ellipse at center, #14211E 0%, #0E1715 45%, #09100E 90%);
+}

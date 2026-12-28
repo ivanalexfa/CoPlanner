@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import SplashScreen from "@/components/brand/SplashScreen";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,7 +18,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("coplanner.theme");if(t==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("coplanner.theme");if(t==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}if(!sessionStorage.getItem("coplanner.splash")&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)){document.documentElement.dataset.splash="pending";}}catch(e){}})();`,
           }}
         />
         <link href="https://fonts.googleapis.com" rel="preconnect" />
@@ -32,6 +33,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen antialiased selection:bg-[#0F5C4D] selection:text-white bg-[#FAFBF9] dark:bg-[#0E1715] text-neutral-800 dark:text-neutral-100">
+        <SplashScreen />
         {children}
       </body>
     </html>

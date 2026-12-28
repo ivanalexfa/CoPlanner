@@ -23,7 +23,8 @@ export default function DynamicPageView() {
   const pageId = params.pageId;
   const router = useRouter();
   const toast = useToast();
-  const { profile, pages, upsertPageLocal, removePageLocal } = useWorkspace();
+  const { profile, isAdmin, pages, upsertPageLocal, removePageLocal, getPreviousRoute } =
+    useWorkspace();
 
   const [page, setPage] = useState<PageRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -125,9 +126,45 @@ export default function DynamicPageView() {
     if (!confirm(`¿Eliminar "${page.title}" y todas sus subpáginas?`)) return;
     try {
       await apiFetch(`/api/pages/${page.id}`, { method: "DELETE" });
+
+      // Recolectar subárbol eliminado para no volver a ninguna subpágina borrada
+      const childrenMap = new Map<string, string[]>();
+      for (const p of pages) {
+        if (!p.parent_page_id) continue;
+        const list = childrenMap.get(p.parent_page_id) || [];
+        list.push(p.id);
+        childrenMap.set(p.parent_page_id, list);
+      }
+      const excludePaths: string[] = [];
+      const stack = [page.id];
+      const visited = new Set<string>();
+      while (stack.length > 0) {
+        const id = stack.pop()!;
+        if (visited.has(id)) continue;
+        visited.add(id);
+        excludePaths.push(`/paginas/${id}`);
+        for (const childId of childrenMap.get(id) || []) {
+          if (!visited.has(childId)) stack.push(childId);
+        }
+      }
+
+      const parent = page.parent_page_id
+        ? pages.find((p) => p.id === page.parent_page_id)
+        : undefined;
+      const fallback = parent
+        ? parent.entity_type === "project" && parent.project_id
+          ? `/proyectos/${parent.project_id}`
+          : `/paginas/${parent.id}`
+        : page.project_id
+          ? `/proyectos/${page.project_id}`
+          : isAdmin
+            ? "/admin/dashboard"
+            : "/mi-dia";
+
+      const target = getPreviousRoute({ excludePaths, fallback });
       removePageLocal(page.id);
       toast.success("Página eliminada");
-      router.replace("/");
+      router.replace(target);
     } catch (err) {
       toast.error("No se pudo eliminar la página", (err as Error).message);
     }
@@ -150,9 +187,15 @@ export default function DynamicPageView() {
         <p className="text-sm font-semibold text-neutral-900 dark:text-white">
           Página no encontrada o sin permiso de acceso.
         </p>
-        <Link href="/" className="btn-secondary">
-          Volver al inicio
-        </Link>
+        <button
+          type="button"
+          onClick={() =>
+            router.replace(getPreviousRoute({ excludePaths: [`/paginas/${pageId}`] }))
+          }
+          className="btn-secondary"
+        >
+          Volver
+        </button>
       </div>
     );
   }

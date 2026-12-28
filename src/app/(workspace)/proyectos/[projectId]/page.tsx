@@ -44,11 +44,30 @@ export default function ProjectDetailPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const toast = useToast();
-  const { profile, isAdmin, profiles, pages, upsertPageLocal, refreshWorkspace } =
-    useWorkspace();
+  const {
+    profile,
+    isAdmin,
+    profiles,
+    pages,
+    upsertPageLocal,
+    refreshWorkspace,
+    replaceCurrentRoute,
+  } = useWorkspace();
 
   const initialTab = (searchParams.get("tab") as TabKey) || "documento";
   const [tab, setTab] = useState<TabKey>(initialTab);
+
+  const changeTab = useCallback(
+    (nextTab: TabKey) => {
+      setTab(nextTab);
+      const nextUrl =
+        nextTab === "documento"
+          ? `/proyectos/${projectId}`
+          : `/proyectos/${projectId}?tab=${nextTab}`;
+      replaceCurrentRoute(nextUrl);
+    },
+    [projectId, replaceCurrentRoute]
+  );
 
   const [project, setProject] = useState<Project | null>(null);
   const [projectPage, setProjectPage] = useState<PageRecord | null>(null);
@@ -563,19 +582,19 @@ export default function ProjectDetailPage() {
 
       {/* Pestañas */}
       <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-neutral-200 dark:border-[#263D37]" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "documento"} onClick={() => setTab("documento")} className={tabClass("documento")}>
+        <button type="button" role="tab" aria-selected={tab === "documento"} onClick={() => changeTab("documento")} className={tabClass("documento")}>
           <span className={`material-symbols-outlined text-[16px] ${tab === "documento" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>description</span>
           Documento
         </button>
-        <button type="button" role="tab" aria-selected={tab === "tareas"} onClick={() => setTab("tareas")} className={tabClass("tareas")}>
+        <button type="button" role="tab" aria-selected={tab === "tareas"} onClick={() => changeTab("tareas")} className={tabClass("tareas")}>
           <span className={`material-symbols-outlined text-[16px] ${tab === "tareas" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>task_alt</span>
           Tareas y entregables ({tasks.length})
         </button>
-        <button type="button" role="tab" aria-selected={tab === "bitacoras"} onClick={() => setTab("bitacoras")} className={tabClass("bitacoras")}>
+        <button type="button" role="tab" aria-selected={tab === "bitacoras"} onClick={() => changeTab("bitacoras")} className={tabClass("bitacoras")}>
           <span className={`material-symbols-outlined text-[16px] ${tab === "bitacoras" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>history_edu</span>
           Bitácoras ({logs.length})
         </button>
-        <button type="button" role="tab" aria-selected={tab === "equipo"} onClick={() => setTab("equipo")} className={tabClass("equipo")}>
+        <button type="button" role="tab" aria-selected={tab === "equipo"} onClick={() => changeTab("equipo")} className={tabClass("equipo")}>
           <span className={`material-symbols-outlined text-[16px] ${tab === "equipo" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>group</span>
           Equipo y roles ({members.length})
         </button>
@@ -905,19 +924,28 @@ export default function ProjectDetailPage() {
               onChange={(e) => setLogDateFilter(e.target.value)}
               className="input-field py-1.5 text-xs font-mono-tech max-w-[160px]"
             />
-            {(logUserFilter || logOutcomeFilter || logDateFilter) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setLogUserFilter("");
-                  setLogOutcomeFilter("");
-                  setLogDateFilter("");
-                }}
-                className="btn-ghost text-xs"
-              >
-                Limpiar filtros
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setLogUserFilter("");
+                setLogOutcomeFilter("");
+                setLogDateFilter("");
+              }}
+              disabled={!(logUserFilter || logOutcomeFilter || logDateFilter)}
+              title={
+                logUserFilter || logOutcomeFilter || logDateFilter
+                  ? "Limpiar filtros"
+                  : "Sin filtros activos"
+              }
+              aria-label="Limpiar filtros"
+              className={`w-[30px] h-[30px] inline-flex items-center justify-center shrink-0 border transition ${
+                logUserFilter || logOutcomeFilter || logDateFilter
+                  ? "border-[#0F5C4D]/35 dark:border-emerald-400/40 bg-[#0F5C4D]/[0.06] dark:bg-emerald-500/10 text-[#0F5C4D] dark:text-emerald-400 hover:bg-[#0F5C4D]/15 dark:hover:bg-emerald-500/20 cursor-pointer"
+                  : "border-transparent text-neutral-300 dark:text-neutral-600 cursor-default"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">filter_alt_off</span>
+            </button>
             {!isAdmin && (
               <span className="ml-auto text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
                 Mostrando únicamente tus bitácoras en este proyecto

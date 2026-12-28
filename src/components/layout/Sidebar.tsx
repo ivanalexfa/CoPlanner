@@ -194,6 +194,7 @@ export default function Sidebar({
         <Link
           href={isAdmin ? "/admin/dashboard" : "/mi-dia"}
           onClick={onCloseMobile}
+          data-nav-logo
           className="group flex items-center min-w-0"
         >
           <CoPlannerLogo collapsed={collapsed} height={collapsed ? 24 : 26} />
