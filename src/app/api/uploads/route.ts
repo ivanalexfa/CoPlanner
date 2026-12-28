@@ -27,7 +27,13 @@ export async function POST(request: Request) {
     const parts = folder.split("/").filter(Boolean);
     const projectId = parts[0];
     const ownerUserId = parts[1];
-    if (!projectId || !(await isProjectMember(auth.user, projectId))) {
+    if (!projectId) {
+      return NextResponse.json(
+        { error: "No tienes permiso para subir evidencias en este proyecto." },
+        { status: 403 }
+      );
+    }
+    if (projectId !== "general" && !(await isProjectMember(auth.user, projectId))) {
       return NextResponse.json(
         { error: "No tienes permiso para subir evidencias en este proyecto." },
         { status: 403 }

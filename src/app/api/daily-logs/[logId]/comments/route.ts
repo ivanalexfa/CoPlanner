@@ -23,9 +23,14 @@ export async function POST(
 
   const logRes = await query<{
     id: string;
-    project_id: string;
+    project_id: string | null;
     user_id: string;
-  }>("SELECT id, project_id, user_id FROM public.daily_logs WHERE id = $1", [logId]);
+    is_extra: boolean;
+    extra_task_title: string;
+  }>(
+    "SELECT id, project_id, user_id, is_extra, extra_task_title FROM public.daily_logs WHERE id = $1",
+    [logId]
+  );
   const log = logRes.rows[0];
   if (!log) {
     return NextResponse.json({ error: "Bitácora no encontrada." }, { status: 404 });
@@ -41,7 +46,7 @@ export async function POST(
   if (log.user_id !== auth.user.id) {
     await notifyLogComment(
       log.user_id,
-      body.itemTitle || "tarea/entregable",
+      body.itemTitle || (log.is_extra ? log.extra_task_title : "tarea/entregable"),
       auth.user.full_name || "Administrador",
       log.project_id
     );
@@ -50,7 +55,7 @@ export async function POST(
   publishEvent({
     channel: "project",
     eventType: "INSERT",
-    projectId: log.project_id,
+    projectId: log.project_id ?? undefined,
   });
   return NextResponse.json({ comment: res.rows[0] }, { status: 201 });
 }

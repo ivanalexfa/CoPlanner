@@ -30,7 +30,27 @@ export async function PATCH(
     notes?: string;
     evidence_links?: unknown[];
     evidence_files?: unknown[];
+    extra_task_title?: string;
+    affected_file?: string;
   };
+
+  let nextExtraTitle: string | null = null;
+  let nextAffectedFile: string | null = null;
+  if (existing.is_extra) {
+    if (typeof body.extra_task_title === "string") {
+      const trimmed = body.extra_task_title.trim();
+      if (trimmed.length < 2) {
+        return NextResponse.json(
+          { error: "Describe la tarea o actividad realizada." },
+          { status: 400 }
+        );
+      }
+      nextExtraTitle = trimmed;
+    }
+    if (typeof body.affected_file === "string") {
+      nextAffectedFile = body.affected_file.trim();
+    }
+  }
 
   try {
     const res = await query(
@@ -40,8 +60,10 @@ export async function PATCH(
            blocker_category = COALESCE($3, blocker_category),
            notes = COALESCE($4, notes),
            evidence_links = COALESCE($5::jsonb, evidence_links),
-           evidence_files = COALESCE($6::jsonb, evidence_files)
-       WHERE id = $7
+           evidence_files = COALESCE($6::jsonb, evidence_files),
+           extra_task_title = COALESCE($7, extra_task_title),
+           affected_file = COALESCE($8, affected_file)
+       WHERE id = $9
        RETURNING *`,
       [
         body.outcome ?? null,
@@ -50,6 +72,8 @@ export async function PATCH(
         body.notes ?? null,
         body.evidence_links ? JSON.stringify(body.evidence_links) : null,
         body.evidence_files ? JSON.stringify(body.evidence_files) : null,
+        nextExtraTitle,
+        nextAffectedFile,
         logId,
       ]
     );
@@ -57,7 +81,7 @@ export async function PATCH(
     publishEvent({
       channel: "project",
       eventType: "UPDATE",
-      projectId: existing.project_id,
+      projectId: existing.project_id ?? undefined,
     });
     return NextResponse.json({ log: res.rows[0] });
   } catch (err) {

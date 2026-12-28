@@ -73,13 +73,13 @@ export async function notifyLogComment(
   userId: string,
   itemTitle: string,
   authorName: string,
-  projectId: string
+  projectId: string | null
 ) {
   await createServerNotification({
     userId,
     type: "comment",
     title: "Nuevo comentario en tu bitácora",
     body: `${authorName} comentó tu reporte sobre "${itemTitle}".`,
-    linkUrl: `/proyectos/${projectId}?tab=bitacoras`,
+    linkUrl: projectId ? `/proyectos/${projectId}?tab=bitacoras` : "/mi-dia?tab=bitacoras",
   });
 }

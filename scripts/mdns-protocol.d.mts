@@ -1,6 +1,18 @@
 export const DEFAULT_MDNS_HOST: string;
 export const MDNS_MULTICAST_ADDR: string;
+export const MDNS_MULTICAST_ADDR_V6: string;
 export const MDNS_PORT: number;
+
+export interface LanIPv6Interface {
+  iface: string;
+  address: string;
+  scopeid: number;
+  multicastIface: string;
+}
+
+export interface BuildMdnsAResponseOptions {
+  includeNsecInAnswer?: boolean;
+}
 
 export interface MdnsQuestion {
   name: string;
@@ -25,6 +37,14 @@ export function parseMdnsQuery(buf: Buffer): ParsedMdnsQuery | null;
 export function buildMdnsAResponse(
   hostname: string,
   ipv4: string,
+  ttl?: number,
+  options?: BuildMdnsAResponseOptions
+): Buffer;
+export function buildMdnsLegacyUnicastResponse(
+  queryId: number,
+  hostname: string,
+  qtype: number,
+  ipv4: string,
   ttl?: number
 ): Buffer;
 export function buildMdnsNsecAOnlyResponse(
@@ -32,4 +52,5 @@ export function buildMdnsNsecAOnlyResponse(
   ttl?: number
 ): Buffer;
 export function getLanIPv4Addresses(): string[];
+export function getLanIPv6Interfaces(): LanIPv6Interface[];
 export function getPrimaryLanIPv4(): string | null;

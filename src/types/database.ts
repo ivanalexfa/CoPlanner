@@ -245,8 +245,8 @@ export interface Deliverable {
 
 export interface DailyLog {
   id: string;
-  project_id: string;
-  task_id: string;
+  project_id: string | null;
+  task_id: string | null;
   deliverable_id: string | null;
   user_id: string;
   log_date: string;
@@ -256,6 +256,9 @@ export interface DailyLog {
   notes: string;
   evidence_links: EvidenceLink[];
   evidence_files: EvidenceFile[];
+  is_extra?: boolean;
+  extra_task_title?: string;
+  affected_file?: string;
   created_at: string;
   updated_at: string;
   edited_at: string | null;

@@ -18,7 +18,10 @@ export async function GET(
   if (bucket === "log-evidences") {
     const projectId = decoded[0];
     const ownerUserId = decoded[1];
-    if (!projectId || !(await isProjectMember(auth.user, projectId))) {
+    if (!projectId) {
+      return NextResponse.json({ error: "Sin acceso a este archivo." }, { status: 403 });
+    }
+    if (projectId !== "general" && !(await isProjectMember(auth.user, projectId))) {
       return NextResponse.json({ error: "Sin acceso a este archivo." }, { status: 403 });
     }
     if (auth.user.system_role !== "admin" && ownerUserId !== auth.user.id) {

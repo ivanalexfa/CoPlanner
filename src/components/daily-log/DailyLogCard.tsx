@@ -17,10 +17,10 @@ import type {
 } from "@/types/database";
 
 export interface DailyWorkItem {
-  kind: "task" | "deliverable";
+  kind: "task" | "deliverable" | "extra";
   id: string;
-  projectId: string;
-  taskId: string;
+  projectId: string | null;
+  taskId: string | null;
   deliverableId: string | null;
   title: string;
   description: string;
@@ -29,6 +29,7 @@ export interface DailyWorkItem {
   isLocked: boolean;
   taskTitle: string;
   projectTitle: string;
+  affectedFile?: string;
 }
 
 interface DailyLogCardProps {
@@ -64,6 +65,12 @@ export default function DailyLogCard({
     existingLog?.blocker_category || "ninguno"
   );
   const [notes, setNotes] = useState(existingLog?.notes || "");
+  const [extraTitle, setExtraTitle] = useState(
+    existingLog?.extra_task_title || item.title || ""
+  );
+  const [affectedFile, setAffectedFile] = useState(
+    existingLog?.affected_file || item.affectedFile || ""
+  );
   const [links, setLinks] = useState<EvidenceLink[]>(existingLog?.evidence_links || []);
   const [files, setFiles] = useState<EvidenceFile[]>(existingLog?.evidence_files || []);
   const [linkLabel, setLinkLabel] = useState("");
@@ -81,9 +88,19 @@ export default function DailyLogCard({
     setReason(existingLog?.reason || "");
     setBlocker(existingLog?.blocker_category || "ninguno");
     setNotes(existingLog?.notes || "");
+    setExtraTitle(existingLog?.extra_task_title || item.title || "");
+    setAffectedFile(existingLog?.affected_file || item.affectedFile || "");
     setLinks(existingLog?.evidence_links || []);
     setFiles(existingLog?.evidence_files || []);
-  }, [existingLog, logDate, isFutureDate]);
+  }, [existingLog, logDate, isFutureDate, item.title, item.affectedFile]);
+
+  const isExtra = item.kind === "extra" || Boolean(existingLog?.is_extra);
+  const itemHref =
+    item.projectId && item.taskId
+      ? `/proyectos/${item.projectId}/tareas/${item.taskId}`
+      : item.projectId
+        ? `/proyectos/${item.projectId}?tab=bitacoras`
+        : null;
 
   const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -93,7 +110,7 @@ export default function DailyLogCard({
       const formData = new FormData();
       formData.append("file", file);
       formData.append("bucket", "log-evidences");
-      formData.append("folder", `${item.projectId}/${userId}`);
+      formData.append("folder", `${item.projectId || "general"}/${userId}`);
       const saved = await apiFetch<{ path: string; fileName: string; size: number }>(
         "/api/uploads",
         { method: "POST", body: formData }
@@ -133,9 +150,12 @@ export default function DailyLogCard({
     setErrorMsg("");
 
     const parsed = dailyLogSchema.safeParse({
+      is_extra: isExtra,
       project_id: item.projectId,
       task_id: item.taskId,
       deliverable_id: item.deliverableId,
+      extra_task_title: isExtra ? extraTitle : "",
+      affected_file: isExtra ? affectedFile : "",
       log_date: logDate,
       outcome,
       reason,
@@ -159,6 +179,12 @@ export default function DailyLogCard({
         notes: parsed.data.notes,
         evidence_links: parsed.data.evidence_links,
         evidence_files: files,
+        ...(isExtra
+          ? {
+              extra_task_title: parsed.data.extra_task_title,
+              affected_file: parsed.data.affected_file,
+            }
+          : {}),
       };
 
       if (existingLog) {
@@ -171,6 +197,7 @@ export default function DailyLogCard({
         await apiFetch("/api/daily-logs", {
           method: "POST",
           body: JSON.stringify({
+            is_extra: isExtra,
             project_id: item.projectId,
             task_id: item.taskId,
             deliverable_id: item.deliverableId,
@@ -178,7 +205,7 @@ export default function DailyLogCard({
             ...payload,
           }),
         });
-        toast.success("Reporte guardado", item.title);
+        toast.success("Reporte guardado", isExtra ? extraTitle : item.title);
       }
 
       setExpanded(false);
@@ -194,15 +221,20 @@ export default function DailyLogCard({
   const savedBadge = existingLog ? OUTCOME_META[existingLog.outcome] : null;
   const needsReason = outcome === "parcial" || outcome === "no_cumplido";
   const kindBadge =
-    item.kind === "task"
+    item.kind === "extra"
       ? {
-          label: "Tarea",
-          cls: "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600",
+          label: "Bitácora extra",
+          cls: "bg-cyan-50 text-cyan-800 border-cyan-300 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-700",
         }
-      : {
-          label: "Entregable",
-          cls: "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
-        };
+      : item.kind === "task"
+        ? {
+            label: "Tarea",
+            cls: "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600",
+          }
+        : {
+            label: "Entregable",
+            cls: "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
+          };
 
   // Vista compacta para tareas/entregables ya reportados dentro de la pestaña "Tareas"
   if (compact && existingLog && !expanded) {
@@ -218,16 +250,29 @@ export default function DailyLogCard({
               {savedBadge.label}
             </span>
           )}
-          <Link
-            href={`/proyectos/${item.projectId}/tareas/${item.taskId}`}
-            className={`text-xs font-medium truncate hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition ${
-              existingLog.outcome === "cumplido"
-                ? "line-through text-neutral-500 dark:text-neutral-400"
-                : "text-neutral-800 dark:text-neutral-200"
-            }`}
-          >
-            {item.title}
-          </Link>
+          {isExtra && (
+            <span
+              className={`inline-flex items-center px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold shrink-0 ${kindBadge.cls}`}
+            >
+              Extra
+            </span>
+          )}
+          {itemHref ? (
+            <Link
+              href={itemHref}
+              className={`text-xs font-medium truncate hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition ${
+                existingLog.outcome === "cumplido"
+                  ? "line-through text-neutral-500 dark:text-neutral-400"
+                  : "text-neutral-800 dark:text-neutral-200"
+              }`}
+            >
+              {item.title}
+            </Link>
+          ) : (
+            <span className="text-xs font-medium truncate text-neutral-800 dark:text-neutral-200">
+              {item.title}
+            </span>
+          )}
           <span className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate max-w-[180px]">
             {item.projectTitle}
           </span>
@@ -264,17 +309,25 @@ export default function DailyLogCard({
             <span className={`inline-flex items-center px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${kindBadge.cls}`}>
               {kindBadge.label}
             </span>
-            <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${imp.badgeClass}`}>
-              {imp.label}
-            </span>
-            <Link
-              href={`/proyectos/${item.projectId}/tareas/${item.taskId}`}
-              className="text-[11px] font-mono-tech text-neutral-500 hover:text-[#0F5C4D] dark:hover:text-emerald-400 truncate"
-            >
-              {item.kind === "task"
-                ? item.projectTitle
-                : `${item.projectTitle} / ${item.taskTitle}`}
-            </Link>
+            {!isExtra && (
+              <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${imp.badgeClass}`}>
+                {imp.label}
+              </span>
+            )}
+            {itemHref ? (
+              <Link
+                href={itemHref}
+                className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 truncate"
+              >
+                {item.kind === "extra" || item.kind === "task"
+                  ? item.projectTitle
+                  : `${item.projectTitle} / ${item.taskTitle}`}
+              </Link>
+            ) : (
+              <span className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate">
+                {item.projectTitle}
+              </span>
+            )}
             {mode !== "log" && item.date && (
               <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
                 <span className="material-symbols-outlined text-[13px]">
@@ -285,12 +338,26 @@ export default function DailyLogCard({
             )}
           </div>
 
-          <Link
-            href={`/proyectos/${item.projectId}/tareas/${item.taskId}`}
-            className="block text-sm font-bold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition"
-          >
-            {item.title}
-          </Link>
+          {itemHref ? (
+            <Link
+              href={itemHref}
+              className="block text-sm font-bold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition"
+            >
+              {item.title}
+            </Link>
+          ) : (
+            <p className="text-sm font-bold text-neutral-950 dark:text-white">
+              {item.title}
+            </p>
+          )}
+          {isExtra && (existingLog?.affected_file || item.affectedFile) && (
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-cyan-800 dark:text-cyan-300 break-all">
+              <span className="material-symbols-outlined text-[14px] shrink-0">
+                folder_open
+              </span>
+              {existingLog?.affected_file || item.affectedFile}
+            </p>
+          )}
           {mode !== "log" && item.description && (
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               {item.description}
@@ -433,11 +500,38 @@ export default function DailyLogCard({
           onSubmit={handleSubmit}
           className="px-4 pb-4 pt-3 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/70 dark:bg-[#0E1715]/40 space-y-4"
         >
+          {isExtra && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="label-tech">Tarea o actividad realizada</label>
+                <input
+                  type="text"
+                  required
+                  value={extraTitle}
+                  onChange={(e) => setExtraTitle(e.target.value)}
+                  className="input-field text-xs"
+                />
+              </div>
+              <div>
+                <label className="label-tech">Archivo o carpeta manipulado</label>
+                <input
+                  type="text"
+                  value={affectedFile}
+                  onChange={(e) => setAffectedFile(e.target.value)}
+                  placeholder="Ruta o nombre del archivo…"
+                  className="input-field text-xs font-mono-tech"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <span className="label-tech">
-              {item.kind === "task"
-                ? "¿Se cumplió la tarea del día?"
-                : "¿Se cumplió el entregable del día?"}
+              {isExtra
+                ? "¿Cuál fue el resultado?"
+                : item.kind === "task"
+                  ? "¿Se cumplió la tarea del día?"
+                  : "¿Se cumplió el entregable del día?"}
             </span>
             {isFutureDate && (
               <p className="text-[11px] text-[#0F5C4D] dark:text-emerald-400">

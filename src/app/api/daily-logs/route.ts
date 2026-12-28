@@ -96,20 +96,73 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: dateCheck.error }, { status: 400 });
   }
 
-  if (!(await isProjectMember(auth.user, parsed.data.project_id))) {
+  const evidenceFiles = Array.isArray(body?.evidence_files)
+    ? body.evidence_files
+    : [];
+
+  if (parsed.data.is_extra) {
+    if (
+      parsed.data.project_id &&
+      !(await isProjectMember(auth.user, parsed.data.project_id))
+    ) {
+      return NextResponse.json(
+        { error: "Sin acceso a este proyecto." },
+        { status: 403 }
+      );
+    }
+
+    try {
+      const res = await query(
+        `INSERT INTO public.daily_logs
+           (project_id, task_id, deliverable_id, user_id, log_date, outcome, reason, blocker_category, notes, evidence_links, evidence_files, is_extra, extra_task_title, affected_file)
+         VALUES ($1, NULL, NULL, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, true, $10, $11)
+         RETURNING *`,
+        [
+          parsed.data.project_id ?? null,
+          auth.user.id,
+          parsed.data.log_date,
+          parsed.data.outcome,
+          parsed.data.reason,
+          parsed.data.blocker_category,
+          parsed.data.notes,
+          JSON.stringify(parsed.data.evidence_links),
+          JSON.stringify(evidenceFiles),
+          parsed.data.extra_task_title.trim(),
+          parsed.data.affected_file.trim(),
+        ]
+      );
+
+      publishEvent({
+        channel: "project",
+        eventType: "INSERT",
+        projectId: parsed.data.project_id ?? undefined,
+      });
+      return NextResponse.json({ log: res.rows[0] }, { status: 201 });
+    } catch (err) {
+      return NextResponse.json(
+        { error: (err as Error).message || "No se pudo guardar la bitácora extra." },
+        { status: 400 }
+      );
+    }
+  }
+
+  const projectId = parsed.data.project_id as string;
+  const taskId = parsed.data.task_id as string;
+
+  if (!(await isProjectMember(auth.user, projectId))) {
     return NextResponse.json({ error: "Sin acceso a este proyecto." }, { status: 403 });
   }
 
   if (auth.user.system_role !== "admin") {
     const taskRes = await query<{ id: string; project_id: string }>(
       "SELECT id, project_id FROM public.tasks WHERE id = $1 LIMIT 1",
-      [parsed.data.task_id]
+      [taskId]
     );
     const task = taskRes.rows[0];
-    if (!task || task.project_id !== parsed.data.project_id) {
+    if (!task || task.project_id !== projectId) {
       return NextResponse.json({ error: "Tarea no válida." }, { status: 400 });
     }
-    if (!(await canAccessTask(auth.user, parsed.data.task_id))) {
+    if (!(await canAccessTask(auth.user, taskId))) {
       return NextResponse.json(
         { error: "Solo puedes reportar en tareas asignadas a ti." },
         { status: 403 }
@@ -128,8 +181,8 @@ export async function POST(request: Request) {
       const deliv = delivRes.rows[0];
       if (
         !deliv ||
-        deliv.task_id !== parsed.data.task_id ||
-        deliv.project_id !== parsed.data.project_id
+        deliv.task_id !== taskId ||
+        deliv.project_id !== projectId
       ) {
         return NextResponse.json({ error: "Entregable no válido." }, { status: 400 });
       }
@@ -142,19 +195,15 @@ export async function POST(request: Request) {
     }
   }
 
-  const evidenceFiles = Array.isArray(body?.evidence_files)
-    ? body.evidence_files
-    : [];
-
   try {
     const res = await query(
       `INSERT INTO public.daily_logs
-         (project_id, task_id, deliverable_id, user_id, log_date, outcome, reason, blocker_category, notes, evidence_links, evidence_files)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb)
+         (project_id, task_id, deliverable_id, user_id, log_date, outcome, reason, blocker_category, notes, evidence_links, evidence_files, is_extra, extra_task_title, affected_file)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, false, '', '')
        RETURNING *`,
       [
-        parsed.data.project_id,
-        parsed.data.task_id,
+        projectId,
+        taskId,
         parsed.data.deliverable_id,
         auth.user.id,
         parsed.data.log_date,
@@ -170,7 +219,7 @@ export async function POST(request: Request) {
     publishEvent({
       channel: "project",
       eventType: "INSERT",
-      projectId: parsed.data.project_id,
+      projectId,
     });
     return NextResponse.json({ log: res.rows[0] }, { status: 201 });
   } catch (err) {

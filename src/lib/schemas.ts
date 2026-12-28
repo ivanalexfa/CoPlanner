@@ -37,9 +37,12 @@ export const evidenceLinkSchema = z.object({
 
 export const dailyLogSchema = z
   .object({
-    project_id: z.string().uuid(),
-    task_id: z.string().uuid(),
+    is_extra: z.boolean().optional().default(false),
+    project_id: z.string().uuid().nullable().optional().default(null),
+    task_id: z.string().uuid().nullable().optional().default(null),
     deliverable_id: z.string().uuid().nullable().optional().default(null),
+    extra_task_title: z.string().trim().max(240).optional().default(""),
+    affected_file: z.string().trim().max(500).optional().default(""),
     log_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
     outcome: dailyLogOutcomeSchema,
     reason: z.string().trim().max(2000).default(""),
@@ -48,6 +51,31 @@ export const dailyLogSchema = z
     evidence_links: z.array(evidenceLinkSchema).default([]),
   })
   .superRefine((data, ctx) => {
+    if (data.is_extra) {
+      if (data.extra_task_title.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["extra_task_title"],
+          message: "Describe la tarea o actividad realizada.",
+        });
+      }
+    } else {
+      if (!data.project_id) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["project_id"],
+          message: "Falta el proyecto.",
+        });
+      }
+      if (!data.task_id) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["task_id"],
+          message: "Falta la tarea.",
+        });
+      }
+    }
+
     if (
       (data.outcome === "parcial" || data.outcome === "no_cumplido") &&
       data.reason.trim().length < 3

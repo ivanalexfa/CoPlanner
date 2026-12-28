@@ -26,12 +26,24 @@ function loadEnvLocal() {
   }
 }
 
+function isPortAvailable(port) {
+  return new Promise((resolve) => {
+    const tester = net.createServer();
+    tester.once("error", () => resolve(false));
+    tester.listen(port, "0.0.0.0", () => {
+      tester.close(() => resolve(true));
+    });
+  });
+}
+
 function startTcpProxy(listenPort, targetPort) {
   return new Promise((resolve) => {
     const server = net.createServer((clientSocket) => {
       const upstream = net.connect(targetPort, "127.0.0.1");
       clientSocket.setNoDelay(true);
       upstream.setNoDelay(true);
+      clientSocket.setKeepAlive(true, 15000);
+      upstream.setKeepAlive(true, 15000);
 
       const closeBoth = () => {
         if (!clientSocket.destroyed) clientSocket.destroy();
@@ -40,6 +52,12 @@ function startTcpProxy(listenPort, targetPort) {
 
       clientSocket.on("error", closeBoth);
       upstream.on("error", closeBoth);
+      clientSocket.on("close", () => {
+        if (!upstream.destroyed) upstream.destroy();
+      });
+      upstream.on("close", () => {
+        if (!clientSocket.destroyed) clientSocket.destroy();
+      });
 
       clientSocket.pipe(upstream);
       upstream.pipe(clientSocket);
@@ -55,7 +73,15 @@ function startTcpProxy(listenPort, targetPort) {
   });
 }
 
-function printBanner({ hostname, publicPort, appPort, lanIp, proxyActive, mdnsActive }) {
+function printBanner({
+  hostname,
+  publicPort,
+  appPort,
+  lanIp,
+  directPort80,
+  compatProxyActive,
+  mdnsActive,
+}) {
   const portSuffix = publicPort === 80 ? "" : `:${publicPort}`;
   const mainUrl = `http://${hostname}${portSuffix}`;
 
@@ -63,14 +89,20 @@ function printBanner({ hostname, publicPort, appPort, lanIp, proxyActive, mdnsAc
   console.log("====================================================");
   console.log("  CoPlanner — Servidor Local / LAN activo");
   console.log("====================================================");
-  console.log(`  Enlace principal : ${mainUrl}`);
-  if (publicPort === 80 && proxyActive) {
+  console.log(
+    `  Enlace principal : ${mainUrl}${directPort80 ? " (directo en Next.js, sin proxy)" : ""}`
+  );
+  if (publicPort === 80) {
     console.log(`  En este equipo   : http://localhost`);
   }
   if (lanIp) {
     console.log(`  IP LAN respaldo  : http://${lanIp}${portSuffix}`);
   }
-  console.log(`  Puerto interno   : http://localhost:${appPort}`);
+  if (directPort80 && appPort !== 80 && compatProxyActive) {
+    console.log(`  Alias compat.    : http://localhost:${appPort} -> :80`);
+  } else if (!directPort80) {
+    console.log(`  Puerto interno   : http://localhost:${appPort}`);
+  }
   console.log(
     `  Anuncio mDNS     : ${mdnsActive ? `Activo (${hostname} -> ${lanIp || "sin IP"})` : "No disponible"}`
   );
@@ -87,7 +119,30 @@ async function main() {
   const requestedPublicPort = Number(process.env.PUBLIC_PORT || 80);
   const mdnsHost = normalizeHostname(process.env.MDNS_HOST || DEFAULT_MDNS_HOST);
 
-  // 1. Iniciar servidor Next.js
+  // 1. Preferir ejecutar Next.js directamente en el puerto 80 (sin proxy TCP intermedio)
+  let directPort80 = false;
+  let nextPort = appPort;
+  let activePublicPort = appPort;
+
+  if (requestedPublicPort === 80) {
+    if (appPort === 80) {
+      directPort80 = true;
+      nextPort = 80;
+      activePublicPort = 80;
+    } else {
+      const port80Free = await isPortAvailable(80);
+      if (port80Free) {
+        directPort80 = true;
+        nextPort = 80;
+        activePublicPort = 80;
+      } else {
+        console.warn(
+          `[AVISO] No se pudo usar el puerto 80 (ocupado o sin permisos). Usando puerto ${appPort}.`
+        );
+      }
+    }
+  }
+
   const nextBin = path.resolve(
     process.cwd(),
     "node_modules",
@@ -97,31 +152,34 @@ async function main() {
     "next"
   );
   const nextArgs = isDev
-    ? [nextBin, "dev", "--turbopack", "-H", "0.0.0.0", "-p", String(appPort)]
-    : [nextBin, "start", "-H", "0.0.0.0", "-p", String(appPort)];
+    ? [nextBin, "dev", "--turbopack", "-H", "0.0.0.0", "-p", String(nextPort)]
+    : [
+        nextBin,
+        "start",
+        "-H",
+        "0.0.0.0",
+        "-p",
+        String(nextPort),
+        "--keepAliveTimeout",
+        "65000",
+      ];
 
   const child = spawn(process.execPath, nextArgs, {
     stdio: "inherit",
-    env: { ...process.env, PORT: String(appPort) },
+    env: { ...process.env, PORT: String(nextPort) },
   });
 
-  // 2. Iniciar reenvío TCP transparente puerto 80 -> appPort si aplica
+  // 2. Proxy inverso opcional appPort -> 80 para compatibilidad (localhost:3000 y chequeo en .bat)
   let proxyServer = null;
-  let activePublicPort = appPort;
-
-  if (requestedPublicPort === 80 && appPort !== 80) {
-    const proxyRes = await startTcpProxy(80, appPort);
+  if (directPort80 && appPort !== 80) {
+    const proxyRes = await startTcpProxy(appPort, 80);
     if (proxyRes.ok) {
       proxyServer = proxyRes.server;
-      activePublicPort = 80;
     } else {
       console.warn(
-        `[AVISO] No se pudo usar el puerto 80 (${proxyRes.error?.code || proxyRes.error?.message}). Usando puerto ${appPort}.`
+        `[AVISO] No se pudo abrir el alias de compatibilidad en el puerto ${appPort} (${proxyRes.error?.code || proxyRes.error?.message}). El servidor principal sigue activo en el puerto 80.`
       );
-      activePublicPort = appPort;
     }
-  } else if (requestedPublicPort === appPort) {
-    activePublicPort = appPort;
   }
 
   // 3. Iniciar anuncio mDNS en LAN
@@ -133,7 +191,8 @@ async function main() {
     publicPort: activePublicPort,
     appPort,
     lanIp,
-    proxyActive: Boolean(proxyServer),
+    directPort80,
+    compatProxyActive: Boolean(proxyServer),
     mdnsActive: mdns.active,
   });
 

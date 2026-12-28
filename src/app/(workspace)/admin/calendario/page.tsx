@@ -22,6 +22,10 @@ import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
 import CalendarEventModal from "@/components/calendar/CalendarEventModal";
 import CreateCalendarTaskModal from "@/components/calendar/CreateCalendarTaskModal";
+import CalendarDailyLogModal, {
+  type CalendarDailyLog,
+} from "@/components/calendar/CalendarDailyLogModal";
+import ExportCalendarModal from "@/components/calendar/ExportCalendarModal";
 import {
   CALENDAR_EVENT_META,
   DEPARTMENT_PRESETS,
@@ -32,6 +36,7 @@ import {
 import { formatShortDate, getInitials, getTodayISO } from "@/lib/utils";
 import type {
   CalendarEvent,
+  DailyLogComment,
   DeliverableStatus,
   ImportanceLevel,
   Profile,
@@ -136,6 +141,9 @@ export default function AdminCalendarioPage() {
   const [taskAssignees, setTaskAssignees] = useState<{ task_id: string; user_id: string }[]>([]);
   const [deliverables, setDeliverables] = useState<CalendarDeliverable[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [dailyLogs, setDailyLogs] = useState<CalendarDailyLog[]>([]);
+  const [dailyLogComments, setDailyLogComments] = useState<DailyLogComment[]>([]);
+  const [selectedLog, setSelectedLog] = useState<CalendarDailyLog | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Filtros
@@ -157,6 +165,9 @@ export default function AdminCalendarioPage() {
   const [taskDefaultDate, setTaskDefaultDate] = useState(todayISO);
   const [taskDefaultAssignee, setTaskDefaultAssignee] = useState("");
 
+  // Modal de exportación corporativa a Excel
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+
   const loadCalendar = useCallback(async () => {
     try {
       const data = await apiFetch<{
@@ -166,6 +177,8 @@ export default function AdminCalendarioPage() {
         taskAssignees: { task_id: string; user_id: string }[];
         deliverables: CalendarDeliverable[];
         events: CalendarEvent[];
+        dailyLogs: CalendarDailyLog[];
+        dailyLogComments: DailyLogComment[];
       }>("/api/admin/calendar");
       setProjects(data.projects || []);
       setProjectMembers(data.projectMembers || []);
@@ -173,6 +186,8 @@ export default function AdminCalendarioPage() {
       setTaskAssignees(data.taskAssignees || []);
       setDeliverables(data.deliverables || []);
       setEvents(data.events || []);
+      setDailyLogs(data.dailyLogs || []);
+      setDailyLogComments(data.dailyLogComments || []);
     } finally {
       setLoading(false);
     }
@@ -456,6 +471,16 @@ export default function AdminCalendarioPage() {
     return map;
   }, [monthlyEntries]);
 
+  const commentsByLog = useMemo(() => {
+    const map = new Map<string, DailyLogComment[]>();
+    for (const c of dailyLogComments) {
+      const list = map.get(c.daily_log_id) || [];
+      list.push(c);
+      map.set(c.daily_log_id, list);
+    }
+    return map;
+  }, [dailyLogComments]);
+
   const monthPrefix = format(cursor, "yyyy-MM");
   const kpis = useMemo(() => {
     const periodStart = mode === "weekly" ? weekStartISO : `${monthPrefix}-01`;
@@ -471,6 +496,13 @@ export default function AdminCalendarioPage() {
     const eventsCount = events.filter(
       (ev) => ev.start_date <= periodEnd && ev.end_date >= periodStart
     ).length;
+    const periodLogs = dailyLogs.filter(
+      (l) => l.log_date >= periodStart && l.log_date <= periodEnd
+    );
+    const extraLogsCount = periodLogs.filter((l) => l.is_extra || !l.task_id).length;
+    const notDoneLogsCount = periodLogs.filter(
+      (l) => l.outcome === "no_cumplido" || l.outcome === "parcial"
+    ).length;
     const overdue =
       projects.filter(
         (p) =>
@@ -483,8 +515,26 @@ export default function AdminCalendarioPage() {
         (t) => t.due_date && t.due_date < todayISO && t.status !== "completada"
       ).length;
 
-    return { projCount, tasksInPeriod, eventsCount, overdue };
-  }, [mode, weekStartISO, weekEndISO, monthPrefix, cursor, projects, tasks, events, todayISO]);
+    return {
+      projCount,
+      tasksInPeriod,
+      eventsCount,
+      extraLogsCount,
+      notDoneLogsCount,
+      overdue,
+    };
+  }, [
+    mode,
+    weekStartISO,
+    weekEndISO,
+    monthPrefix,
+    cursor,
+    projects,
+    tasks,
+    events,
+    dailyLogs,
+    todayISO,
+  ]);
 
   const selectedDayEntries = entriesByDate.get(selectedDate) || [];
 
@@ -612,6 +662,15 @@ export default function AdminCalendarioPage() {
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setExportModalOpen(true)}
+            className="btn-secondary py-1.5"
+          >
+            <span className="material-symbols-outlined text-[16px]">download</span>
+            Exportar Excel
+          </button>
+
           {mode === "monthly" ? (
             <button
               type="button"
@@ -676,6 +735,28 @@ export default function AdminCalendarioPage() {
                   Eventos
                 </span>
               </span>
+              <span className="text-neutral-200 dark:text-[#263D37]" aria-hidden="true">|</span>
+              <span className="inline-flex items-baseline gap-1.5">
+                <strong className="text-base font-semibold tabular-nums text-cyan-700 dark:text-cyan-400">
+                  {kpis.extraLogsCount}
+                </strong>
+                <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                  Extras
+                </span>
+              </span>
+              {kpis.notDoneLogsCount > 0 && (
+                <>
+                  <span className="text-neutral-200 dark:text-[#263D37]" aria-hidden="true">|</span>
+                  <span className="inline-flex items-baseline gap-1.5">
+                    <strong className="text-base font-semibold tabular-nums text-[#B91C1C] dark:text-red-400">
+                      {kpis.notDoneLogsCount}
+                    </strong>
+                    <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                      Con causa
+                    </span>
+                  </span>
+                </>
+              )}
             </>
           )}
           <span className="text-neutral-200 dark:text-[#263D37]" aria-hidden="true">|</span>
@@ -1377,6 +1458,11 @@ export default function AdminCalendarioPage() {
                             const cellDelivs = filteredDeliverables.filter(
                               (d) => d.assignee_id === user.id && d.target_date === iso
                             );
+                            const cellLogs = dailyLogs.filter((l) => {
+                              if (l.user_id !== user.id || l.log_date !== iso) return false;
+                              if (projectFilter && l.project_id !== projectFilter) return false;
+                              return true;
+                            });
                             const hasAbsence = cellEvents.some(
                               (ev) => CALENDAR_EVENT_META[ev.event_type].isAbsence
                             );
@@ -1475,6 +1561,53 @@ export default function AdminCalendarioPage() {
                                       {d.title}
                                     </Link>
                                   ))}
+
+                                  {cellLogs.map((l) => {
+                                    const isExtra = Boolean(l.is_extra || !l.task_id);
+                                    const logTitle = isExtra
+                                      ? l.extra_task_title || "Bitácora extra"
+                                      : l.deliverable_title || l.task_title || "Reporte";
+                                    const logCls = isExtra
+                                      ? "bg-cyan-50/90 dark:bg-cyan-950/45 border-l-cyan-600 dark:border-l-cyan-400 text-cyan-950 dark:text-cyan-100 hover:bg-cyan-100/80 dark:hover:bg-cyan-950/70"
+                                      : l.outcome === "no_cumplido"
+                                        ? "bg-red-50/90 dark:bg-red-950/45 border-l-[#B91C1C] dark:border-l-red-500 text-red-950 dark:text-red-100 hover:bg-red-100/80 dark:hover:bg-red-950/70"
+                                        : l.outcome === "parcial"
+                                          ? "bg-amber-50/90 dark:bg-amber-950/45 border-l-amber-500 dark:border-l-amber-400 text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-950/70"
+                                          : "bg-emerald-50/80 dark:bg-emerald-950/35 border-l-[#0F5C4D] dark:border-l-emerald-400 text-emerald-950 dark:text-emerald-100 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/60";
+                                    const shortTag = isExtra
+                                      ? "Extra"
+                                      : l.outcome === "no_cumplido"
+                                        ? "No cumplido"
+                                        : l.outcome === "parcial"
+                                          ? "Parcial"
+                                          : "Reportado";
+                                    return (
+                                      <button
+                                        key={`log-${l.id}`}
+                                        type="button"
+                                        onClick={() => setSelectedLog(l)}
+                                        className={`w-full text-left px-1.5 py-1 border-l-2 text-[10px] leading-tight transition ${logCls}`}
+                                        title={`${shortTag}: ${logTitle}${l.reason ? ` — ${l.reason}` : ""}${l.affected_file ? ` [${l.affected_file}]` : ""}`}
+                                      >
+                                        <span className="font-mono-tech text-[8px] uppercase font-bold block opacity-80">
+                                          {shortTag}
+                                        </span>
+                                        <span className="font-semibold block break-words line-clamp-2">
+                                          {logTitle}
+                                        </span>
+                                        {isExtra && l.affected_file && (
+                                          <span className="text-[9px] font-mono-tech opacity-80 block truncate">
+                                            {l.affected_file}
+                                          </span>
+                                        )}
+                                        {!isExtra && l.reason && (
+                                          <span className="text-[9px] opacity-85 block truncate">
+                                            {l.reason}
+                                          </span>
+                                        )}
+                                      </button>
+                                    );
+                                  })}
                                 </div>
 
                                 <div className="opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 mt-1 grid grid-cols-2 gap-1 transition">
@@ -1528,6 +1661,14 @@ export default function AdminCalendarioPage() {
               <span className="w-2.5 h-2.5 bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700" />
               Ausencia
             </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-1.5 h-3 bg-cyan-600 dark:bg-cyan-400" />
+              Bitácora extra
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-1.5 h-3 bg-[#B91C1C] dark:bg-red-500" />
+              No cumplido / Parcial
+            </span>
           </div>
         </section>
       )}
@@ -1556,6 +1697,27 @@ export default function AdminCalendarioPage() {
         defaultDate={taskDefaultDate}
         defaultProjectId={projectFilter}
         defaultAssigneeId={taskDefaultAssignee}
+      />
+
+      <CalendarDailyLogModal
+        log={selectedLog}
+        author={selectedLog ? profMap.get(selectedLog.user_id) ?? null : null}
+        comments={selectedLog ? commentsByLog.get(selectedLog.id) || [] : []}
+        profilesMap={profMap}
+        onClose={() => setSelectedLog(null)}
+        onCommentAdded={() => loadCalendar()}
+      />
+
+      <ExportCalendarModal
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        calendarMode={mode}
+        cursor={cursor}
+        departments={departmentList}
+        projects={projectOptions}
+        defaultDepartment={departmentFilter}
+        defaultProjectId={projectFilter}
+        defaultIncludeCompleted={!hideCompleted}
       />
     </div>
   );

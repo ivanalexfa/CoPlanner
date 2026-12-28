@@ -6,6 +6,7 @@ import { addDays, format, subDays } from "date-fns";
 import { apiFetch, subscribeRealtime } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import DailyLogCard, { type DailyWorkItem } from "@/components/daily-log/DailyLogCard";
+import ExtraDailyLogModal from "@/components/daily-log/ExtraDailyLogModal";
 import { isItemOverdue } from "@/lib/domain";
 import { formatShortDate, getTodayISO } from "@/lib/utils";
 import type {
@@ -40,6 +41,7 @@ function MiDiaContent() {
   const [showReportedCompact, setShowReportedCompact] = useState(true);
   const [logScope, setLogScope] = useState<LogScope>("day");
   const [outcomeFilter, setOutcomeFilter] = useState<"" | DailyLogOutcome>("");
+  const [extraModalOpen, setExtraModalOpen] = useState(false);
 
   const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
   const [assignedTasks, setAssignedTasks] = useState<Task[]>([]);
@@ -165,6 +167,26 @@ function MiDiaContent() {
 
   const logToItem = useCallback(
     (log: DailyLog): DailyWorkItem => {
+      if (log.is_extra || !log.task_id) {
+        return {
+          kind: "extra",
+          id: `log-extra-${log.id}`,
+          projectId: log.project_id,
+          taskId: null,
+          deliverableId: null,
+          title: log.extra_task_title || "Bitácora extra",
+          description: "",
+          date: log.log_date,
+          importance: "media",
+          isLocked: true,
+          taskTitle: log.extra_task_title || "Bitácora extra",
+          projectTitle: log.project_id
+            ? projectMap.get(log.project_id)?.title || "Proyecto"
+            : "Trabajo general",
+          affectedFile: log.affected_file || "",
+        };
+      }
+
       if (log.deliverable_id) {
         const deliv = deliverableMap.get(log.deliverable_id);
         if (deliv) return deliverableToItem(deliv);
@@ -180,7 +202,9 @@ function MiDiaContent() {
           importance: "media",
           isLocked: true,
           taskTitle: taskMap.get(log.task_id)?.title || "Tarea",
-          projectTitle: projectMap.get(log.project_id)?.title || "Proyecto",
+          projectTitle: log.project_id
+            ? projectMap.get(log.project_id)?.title || "Proyecto"
+            : "Proyecto",
         };
       }
 
@@ -199,7 +223,9 @@ function MiDiaContent() {
         importance: "media",
         isLocked: true,
         taskTitle: basicTask?.title || "Tarea",
-        projectTitle: projectMap.get(log.project_id)?.title || "Proyecto",
+        projectTitle: log.project_id
+          ? projectMap.get(log.project_id)?.title || "Proyecto"
+          : "Proyecto",
       };
     },
     [deliverableMap, deliverableToItem, assignedTaskMap, taskToItem, taskMap, projectMap]
@@ -220,7 +246,9 @@ function MiDiaContent() {
       logs.filter((l) => l.deliverable_id !== null).map((l) => l.deliverable_id as string)
     );
     const loggedTaskIds = new Set(
-      logs.filter((l) => l.deliverable_id === null).map((l) => l.task_id)
+      logs
+        .filter((l) => !l.is_extra && l.deliverable_id === null && l.task_id !== null)
+        .map((l) => l.task_id as string)
     );
 
     const overdueTasks = assignedTasks
@@ -438,46 +466,57 @@ function MiDiaContent() {
           </button>
         </div>
 
-        {activeTab === "bitacoras" && (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5">
-              <button
-                type="button"
-                onClick={() => setLogScope("day")}
-                className={`px-2.5 py-1 text-[11px] font-medium transition ${
-                  logScope === "day"
-                    ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                    : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
-                }`}
-              >
-                Del día ({dayLogs.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setLogScope("recent")}
-                className={`px-2.5 py-1 text-[11px] font-medium transition ${
-                  logScope === "recent"
-                    ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                    : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
-                }`}
-              >
-                Historial ({logs.length})
-              </button>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {activeTab === "bitacoras" && (
+            <>
+              <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLogScope("day")}
+                  className={`px-2.5 py-1 text-[11px] font-medium transition ${
+                    logScope === "day"
+                      ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
+                      : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                  }`}
+                >
+                  Del día ({dayLogs.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLogScope("recent")}
+                  className={`px-2.5 py-1 text-[11px] font-medium transition ${
+                    logScope === "recent"
+                      ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
+                      : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                  }`}
+                >
+                  Historial ({logs.length})
+                </button>
+              </div>
 
-            <select
-              value={outcomeFilter}
-              onChange={(e) => setOutcomeFilter(e.target.value as "" | DailyLogOutcome)}
-              className="input-field py-1 px-2 text-xs w-auto min-w-[140px]"
-              aria-label="Filtrar por resultado"
-            >
-              <option value="">Todos los resultados</option>
-              <option value="cumplido">Cumplido</option>
-              <option value="parcial">Parcial</option>
-              <option value="no_cumplido">No cumplido</option>
-            </select>
-          </div>
-        )}
+              <select
+                value={outcomeFilter}
+                onChange={(e) => setOutcomeFilter(e.target.value as "" | DailyLogOutcome)}
+                className="input-field py-1 px-2 text-xs w-auto min-w-[140px]"
+                aria-label="Filtrar por resultado"
+              >
+                <option value="">Todos los resultados</option>
+                <option value="cumplido">Cumplido</option>
+                <option value="parcial">Parcial</option>
+                <option value="no_cumplido">No cumplido</option>
+              </select>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setExtraModalOpen(true)}
+            className="btn-primary py-2 px-3 text-xs"
+          >
+            <span className="material-symbols-outlined text-[16px]">add</span>
+            Bitácora extra
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -680,6 +719,16 @@ function MiDiaContent() {
             ))
           )}
         </div>
+      )}
+      {profile && (
+        <ExtraDailyLogModal
+          open={extraModalOpen}
+          onClose={() => setExtraModalOpen(false)}
+          onSaved={loadData}
+          defaultDate={selectedDate}
+          userId={profile.id}
+          projects={projects}
+        />
       )}
     </div>
   );

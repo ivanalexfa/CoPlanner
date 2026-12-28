@@ -15,12 +15,18 @@ function createPool(): Pool {
       "Falta la variable DATABASE_URL en .env.local. Ejecuta 'Configurar CoPlanner.bat' para configurarla."
     );
   }
-  return new Pool({
+  const pool = new Pool({
     connectionString,
     max: 15,
-    idleTimeoutMillis: 30000,
+    idleTimeoutMillis: 300000,
     connectionTimeoutMillis: 5000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
   });
+  pool.on("error", () => {
+    // Descartar limpiamente conexiones inactivas cerradas por el sistema operativo
+  });
+  return pool;
 }
 
 export function getPool(): Pool {

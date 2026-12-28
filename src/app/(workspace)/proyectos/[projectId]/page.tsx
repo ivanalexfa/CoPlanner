@@ -261,9 +261,11 @@ export default function ProjectDetailPage() {
   const handleAddComment = async (log: DailyLog) => {
     const body = (commentDrafts[log.id] || "").trim();
     if (!body || !profile) return;
-    const itemTitle = log.deliverable_id
-      ? deliverables.find((d) => d.id === log.deliverable_id)?.title || "entregable"
-      : tasks.find((t) => t.id === log.task_id)?.title || "tarea";
+    const itemTitle = log.is_extra
+      ? log.extra_task_title || "bitácora extra"
+      : log.deliverable_id
+        ? deliverables.find((d) => d.id === log.deliverable_id)?.title || "entregable"
+        : tasks.find((t) => t.id === log.task_id)?.title || "tarea";
     try {
       await apiFetch(`/api/daily-logs/${log.id}/comments`, {
         method: "POST",
@@ -931,11 +933,14 @@ export default function ProjectDetailPage() {
             <div className="space-y-3">
               {filteredLogs.map((log) => {
                 const outcome = OUTCOME_META[log.outcome];
-                const isTaskLog = !log.deliverable_id;
+                const isExtraLog = Boolean(log.is_extra || !log.task_id);
+                const isTaskLog = !isExtraLog && !log.deliverable_id;
                 const deliv = log.deliverable_id
                   ? deliverables.find((d) => d.id === log.deliverable_id)
                   : undefined;
-                const parentTask = tasks.find((t) => t.id === log.task_id);
+                const parentTask = log.task_id
+                  ? tasks.find((t) => t.id === log.task_id)
+                  : undefined;
                 return (
                   <article key={log.id} className="card-flat p-4 space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -949,15 +954,21 @@ export default function ProjectDetailPage() {
                           </span>
                           <span
                             className={`inline-flex items-center px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${
-                              isTaskLog
-                                ? "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600"
-                                : "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
+                              isExtraLog
+                                ? "bg-cyan-50 text-cyan-800 border-cyan-300 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-700"
+                                : isTaskLog
+                                  ? "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600"
+                                  : "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
                             }`}
                           >
-                            {isTaskLog ? "Tarea" : "Entregable"}
+                            {isExtraLog ? "Bitácora extra" : isTaskLog ? "Tarea" : "Entregable"}
                           </span>
                           <span className="text-xs font-bold text-neutral-950 dark:text-white">
-                            {isTaskLog ? parentTask?.title || "Tarea" : deliv?.title || "Entregable"}
+                            {isExtraLog
+                              ? log.extra_task_title || "Bitácora extra"
+                              : isTaskLog
+                                ? parentTask?.title || "Tarea"
+                                : deliv?.title || "Entregable"}
                           </span>
                           {log.edited_at && (
                             <span
@@ -968,6 +979,14 @@ export default function ProjectDetailPage() {
                             </span>
                           )}
                         </div>
+                        {isExtraLog && log.affected_file && (
+                          <p className="inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-cyan-800 dark:text-cyan-300 break-all">
+                            <span className="material-symbols-outlined text-[14px] shrink-0">
+                              folder_open
+                            </span>
+                            {log.affected_file}
+                          </p>
+                        )}
                         <p className="text-[11px] text-neutral-500 font-mono-tech">
                           {log.user?.full_name || log.user?.email || "Usuario"} · Fecha:{" "}
                           {formatShortDate(log.log_date)}

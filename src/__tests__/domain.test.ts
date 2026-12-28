@@ -72,6 +72,46 @@ describe("Reglas de bitácora diaria", () => {
     });
     expect(ok.success).toBe(true);
   });
+
+  it("acepta bitácora extra sin proyecto/tarea y valida título y motivo", () => {
+    const ok = dailyLogSchema.safeParse({
+      is_extra: true,
+      project_id: null,
+      task_id: null,
+      extra_task_title: "Apoyo en planos eléctricos nivel 2",
+      affected_file: "\\\\Servidor\\Proyecto\\Nivel2_v4.dwg",
+      log_date: "2026-12-28",
+      outcome: "cumplido",
+      reason: "",
+    });
+    expect(ok.success).toBe(true);
+
+    const noTitle = dailyLogSchema.safeParse({
+      is_extra: true,
+      extra_task_title: " ",
+      log_date: "2026-12-28",
+      outcome: "cumplido",
+    });
+    expect(noTitle.success).toBe(false);
+
+    const noReason = dailyLogSchema.safeParse({
+      is_extra: true,
+      extra_task_title: "Revisión de interferencias",
+      log_date: "2026-12-28",
+      outcome: "no_cumplido",
+      reason: "",
+    });
+    expect(noReason.success).toBe(false);
+
+    const withReason = dailyLogSchema.safeParse({
+      is_extra: true,
+      extra_task_title: "Revisión de interferencias",
+      log_date: "2026-12-28",
+      outcome: "no_cumplido",
+      reason: "Archivo bloqueado por otro usuario.",
+    });
+    expect(withReason.success).toBe(true);
+  });
 });
 
 describe("Cálculo de progreso de proyectos", () => {
