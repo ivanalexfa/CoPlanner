@@ -1,0 +1,654 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { apiFetch, subscribeRealtime } from "@/lib/api-client";
+import { useWorkspace } from "@/components/layout/WorkspaceContext";
+import { useToast } from "@/components/layout/ToastProvider";
+import CreateProjectModal from "./CreateProjectModal";
+import TodayTasksStrip from "@/components/daily-log/TodayTasksStrip";
+import {
+  calculateProjectProgress,
+  IMPORTANCE_META,
+  PROJECT_PHASE_META,
+  PROJECT_PLATFORM_META,
+  PROJECT_STATUS_META,
+} from "@/lib/domain";
+import { formatShortDate, getInitials, getTodayISO } from "@/lib/utils";
+import type {
+  Deliverable,
+  ImportanceLevel,
+  Profile,
+  Project,
+  ProjectMember,
+  ProjectPhase,
+  ProjectPlatform,
+  ProjectRole,
+  ProjectStatus,
+  Task,
+} from "@/types/database";
+
+interface EnrichedProject extends Project {
+  members: ProjectMember[];
+  tasks: Pick<Task, "id" | "project_id" | "status">[];
+  deliverables: Pick<Deliverable, "id" | "project_id" | "status" | "target_date">[];
+  progress: number;
+}
+
+// Caché ligero stale-while-revalidate en memoria para evitar pantalla de carga al volver al Dashboard
+let cachedProjects: EnrichedProject[] | null = null;
+
+export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) {
+  const router = useRouter();
+  const toast = useToast();
+  const { isAdmin, profiles } = useWorkspace();
+  const canManage = adminMode && isAdmin;
+
+  const [projects, setProjects] = useState<EnrichedProject[]>(() => cachedProjects ?? []);
+  const [loading, setLoading] = useState(() => cachedProjects === null);
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [phaseFilter, setPhaseFilter] = useState<string>("");
+  const [platformFilter, setPlatformFilter] = useState<string>("");
+  const [impFilter, setImpFilter] = useState<string>("");
+  const [userFilter, setUserFilter] = useState<string>("");
+  const [search, setSearch] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const loadDashboard = useCallback(async () => {
+    if (!cachedProjects) setLoading(true);
+    try {
+      const data = await apiFetch<{
+        projects: Project[];
+        members: ProjectMember[];
+        roles: ProjectRole[];
+        tasks: Pick<Task, "id" | "project_id" | "status">[];
+        deliverables: Pick<Deliverable, "id" | "project_id" | "status" | "target_date">[];
+      }>("/api/projects");
+
+      const roleMap = new Map(data.roles.map((r) => [r.id, r]));
+      const profMap = new Map(profiles.map((p) => [p.id, p as Profile]));
+
+      const enriched: EnrichedProject[] = data.projects.map((p) => {
+        const members = data.members
+          .filter((m) => m.project_id === p.id)
+          .map((m) => ({
+            ...m,
+            profile: profMap.get(m.user_id),
+            role: m.role_id ? roleMap.get(m.role_id) ?? null : null,
+          }));
+        const tasks = data.tasks.filter((t) => t.project_id === p.id);
+        const deliverables = data.deliverables.filter((d) => d.project_id === p.id);
+        return {
+          ...p,
+          members,
+          tasks,
+          deliverables,
+          progress: calculateProjectProgress(tasks, deliverables),
+        };
+      });
+
+      cachedProjects = enriched;
+      setProjects(enriched);
+    } catch (err) {
+      toast.error("Error al cargar proyectos", (err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [profiles, toast]);
+
+  useEffect(() => {
+    loadDashboard();
+    const unsub = subscribeRealtime((event) => {
+      if (event.channel === "projects" || event.channel === "project") {
+        loadDashboard();
+      }
+    });
+    return () => unsub();
+  }, [loadDashboard]);
+
+  const handleStatusChange = async (projectId: string, status: ProjectStatus) => {
+    try {
+      await apiFetch(`/api/projects/${projectId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, status } : p)));
+      toast.success("Estado actualizado", PROJECT_STATUS_META[status].label);
+    } catch (err) {
+      toast.error("No se pudo cambiar el estado", (err as Error).message);
+    }
+  };
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return projects.filter((p) => {
+      if (statusFilter && p.status !== statusFilter) return false;
+      if (phaseFilter && (p.phase || "diseno") !== phaseFilter) return false;
+      if (platformFilter && (p.platform || "revit") !== platformFilter) return false;
+      if (impFilter && p.importance !== impFilter) return false;
+      if (userFilter && !p.members.some((m) => m.user_id === userFilter)) return false;
+      if (
+        q &&
+        !`${p.title} ${p.description} ${p.client_name || ""} ${p.activity || ""} ${p.status_note || ""}`
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [projects, statusFilter, phaseFilter, platformFilter, impFilter, userFilter, search]);
+
+  const today = getTodayISO();
+  const kpis = useMemo(() => {
+    const total = projects.length;
+    const active = projects.filter((p) => p.status === "en_progreso").length;
+    const completed = projects.filter((p) => p.status === "completado").length;
+    const dueToday = projects.reduce(
+      (acc, p) => acc + p.deliverables.filter((d) => d.target_date === today).length,
+      0
+    );
+    return { total, active, completed, dueToday };
+  }, [projects, today]);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Header ejecutivo */}
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-neutral-200 dark:border-[#263D37] pb-6">
+        <div className="space-y-2">
+          <div className="kicker-line">
+            <span className="w-2 h-[2px] bg-[#0F5C4D]" />
+            {canManage ? "Panel de Administración" : "Espacio de Equipo"}
+          </div>
+          <h1 className="text-3xl font-bold uppercase tracking-tight text-neutral-950 dark:text-white leading-tight">
+            {canManage ? "Dashboard de Proyectos" : "Mis Proyectos"}
+          </h1>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            {canManage
+              ? "Visibilidad ejecutiva de todos los proyectos, equipo asignado, roles, avance y acceso a bitácoras."
+              : "Proyectos en los que participas con tus tareas, entregables diarios y documentación."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {canManage && (
+            <Link href="/admin/calendario" className="btn-secondary">
+              <span className="material-symbols-outlined text-[16px]">calendar_month</span>
+              Calendario
+            </Link>
+          )}
+          <Link href="/mi-dia" className="btn-secondary">
+            <span className="material-symbols-outlined text-[16px]">today</span>
+            Ir a Mi Día
+          </Link>
+          {canManage && (
+            <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary">
+              <span className="material-symbols-outlined text-[16px]">add</span>
+              Nuevo proyecto
+            </button>
+          )}
+        </div>
+      </header>
+
+      {!adminMode && <TodayTasksStrip />}
+
+      {/* KPIs ejecutivos — tira continua estilo Scrapi */}
+      <section className="border-y border-neutral-200/80 dark:border-[#263D37] bg-white dark:bg-[#14211E] py-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200/80 dark:divide-[#263D37] gap-y-6 lg:gap-y-0">
+          {[
+            { label: "Total proyectos", value: kpis.total, accent: "text-neutral-950 dark:text-white" },
+            { label: "En progreso", value: kpis.active, accent: "text-[#334155] dark:text-slate-300" },
+            { label: "Completados", value: kpis.completed, accent: "text-[#0F5C4D] dark:text-emerald-400" },
+            { label: "Entregables hoy", value: kpis.dueToday, accent: "text-amber-700 dark:text-amber-400" },
+          ].map((k, idx) => (
+            <div key={k.label} className={`px-4 sm:px-6 ${idx >= 2 ? "pt-4 lg:pt-0" : ""}`}>
+              <span className={`block text-3xl sm:text-4xl font-light tracking-tight font-mono-tech tabular-nums ${k.accent}`}>
+                {k.value}
+              </span>
+              <p className="text-xs uppercase tracking-wider text-neutral-400 font-medium mt-1 font-mono-tech">
+                {k.label}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Filtros y conmutador de vista — barra editorial estilo Scrapi */}
+      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 bg-white dark:bg-[#14211E] p-3 border border-neutral-200 dark:border-[#263D37] flex-1">
+          <div>
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+              Búsqueda
+            </label>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Proyecto, cliente, actividad…"
+              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D]"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+              Fase
+            </label>
+            <select
+              value={phaseFilter}
+              onChange={(e) => setPhaseFilter(e.target.value)}
+              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+            >
+              <option value="">Todas</option>
+              {Object.entries(PROJECT_PHASE_META).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+              Plataforma
+            </label>
+            <select
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+            >
+              <option value="">Todas</option>
+              {Object.entries(PROJECT_PLATFORM_META).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+              Estado
+            </label>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+            >
+              <option value="">Todos</option>
+              {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+              Importancia
+            </label>
+            <select
+              value={impFilter}
+              onChange={(e) => setImpFilter(e.target.value)}
+              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+            >
+              <option value="">Todas</option>
+              {Object.entries(IMPORTANCE_META).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {canManage ? (
+            <div>
+              <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+                Usuario
+              </label>
+              <select
+                value={userFilter}
+                onChange={(e) => setUserFilter(e.target.value)}
+                className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              >
+                <option value="">Todos</option>
+                {profiles.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.full_name || u.email}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="hidden lg:block" />
+          )}
+        </div>
+
+        <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 shrink-0 self-start lg:self-end">
+          <button
+            type="button"
+            onClick={() => setViewMode("cards")}
+            className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
+              viewMode === "cards"
+                ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
+                : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[15px]">grid_view</span>
+            Tarjetas
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("table")}
+            className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
+              viewMode === "table"
+                ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
+                : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[15px]">table_rows</span>
+            Tabla
+          </button>
+        </div>
+      </section>
+
+      {/* Contenido principal */}
+      {loading ? (
+        <div className="card-flat p-12 text-center text-xs font-mono-tech uppercase tracking-widest text-neutral-400">
+          Cargando proyectos…
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="card-flat p-12 text-center space-y-3">
+          <span className="material-symbols-outlined text-[40px] text-neutral-300">folder_open</span>
+          <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+            No hay proyectos para mostrar
+          </p>
+          <p className="text-xs text-neutral-500">
+            {canManage
+              ? "Crea tu primer proyecto para empezar a asignar tareas, roles y seguimiento diario."
+              : "Cuando un administrador te asigne a un proyecto, aparecerá aquí."}
+          </p>
+          {canManage && (
+            <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary mt-2">
+              Crear primer proyecto
+            </button>
+          )}
+        </div>
+      ) : viewMode === "cards" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filtered.map((p) => {
+            const st = PROJECT_STATUS_META[p.status];
+            const imp = IMPORTANCE_META[p.importance as ImportanceLevel];
+            const phaseMeta = PROJECT_PHASE_META[(p.phase || "diseno") as ProjectPhase];
+            const platMeta = PROJECT_PLATFORM_META[(p.platform || "revit") as ProjectPlatform];
+            return (
+              <article
+                key={p.id}
+                className="card-flat p-5 flex flex-col justify-between gap-4 hover:border-neutral-900 dark:hover:border-emerald-400 transition group"
+              >
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 border text-[10px] font-mono-tech uppercase tracking-wider ${st.badgeClass}`}>
+                        <span className={`w-1.5 h-1.5 ${st.dotClass}`} />
+                        {st.label}
+                      </span>
+                      <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${phaseMeta.badgeClass}`}>
+                        {phaseMeta.label}
+                      </span>
+                      <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${platMeta.badgeClass}`}>
+                        {platMeta.label}
+                      </span>
+                    </div>
+                    <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase tracking-wider font-semibold ${imp.badgeClass}`}>
+                      <span className="material-symbols-outlined text-[12px]">{imp.icon}</span>
+                      {imp.label}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    {p.client_name && (
+                      <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-[#0F5C4D] dark:text-emerald-400 font-semibold truncate">
+                        {p.client_name}
+                      </span>
+                    )}
+                    <Link
+                      href={`/proyectos/${p.id}`}
+                      className="text-base font-bold text-neutral-950 dark:text-white group-hover:text-[#0F5C4D] dark:group-hover:text-emerald-400 transition line-clamp-2"
+                    >
+                      {p.title}
+                    </Link>
+                    {p.activity && (
+                      <p className="text-[11px] font-mono-tech text-neutral-600 dark:text-neutral-300 truncate">
+                        {p.activity}
+                      </p>
+                    )}
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 line-clamp-2 min-h-[1.75rem]">
+                      {p.status_note || p.description || "Sin descripción"}
+                    </p>
+                  </div>
+
+                  {/* Progreso */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-mono-tech">
+                      <span className="text-neutral-400 uppercase tracking-wider">Progreso</span>
+                      <span className="font-semibold text-neutral-900 dark:text-white tabular-nums">
+                        {p.progress}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-sm overflow-hidden">
+                      <div
+                        className="h-full bg-[#0F5C4D] transition-all duration-300"
+                        style={{ width: `${p.progress}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Equipo y roles */}
+                  <div className="space-y-1.5 pt-2 border-t border-neutral-100 dark:border-[#263D37]">
+                    <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-neutral-400">
+                      Equipo ({p.members.length})
+                    </span>
+                    {p.members.length === 0 ? (
+                      <p className="text-[11px] text-neutral-400">Sin usuarios asignados</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {p.members.slice(0, 4).map((m) => (
+                          <span
+                            key={m.id}
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-neutral-50 dark:bg-[#1C2E29] border border-neutral-200 dark:border-[#263D37] text-[11px]"
+                          >
+                            <span
+                              className="w-2 h-2 rounded-sm"
+                              style={{ backgroundColor: m.role?.color || "#0F5C4D" }}
+                            />
+                            <span className="font-medium text-neutral-800 dark:text-neutral-200 truncate max-w-[110px]">
+                              {m.profile?.full_name || m.profile?.email || "Usuario"}
+                            </span>
+                            <span className="text-[10px] font-mono-tech text-neutral-400">
+                              {m.custom_role_label || m.role?.name || "Miembro"}
+                            </span>
+                          </span>
+                        ))}
+                        {p.members.length > 4 && (
+                          <span className="text-[10px] font-mono-tech text-neutral-400 self-center">
+                            +{p.members.length - 4} más
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-neutral-100 dark:border-[#263D37] flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[11px] font-mono-tech text-neutral-500 flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[14px]">event</span>
+                    {formatShortDate(p.due_date)}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/proyectos/${p.id}?tab=bitacoras`}
+                      className="text-[11px] font-medium text-neutral-500 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
+                    >
+                      Bitácoras
+                    </Link>
+                    <Link
+                      href={`/proyectos/${p.id}`}
+                      className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[11px] text-neutral-900 dark:text-white group-hover:text-[#0F5C4D] dark:group-hover:text-emerald-400"
+                    >
+                      Abrir
+                      <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="card-flat overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-neutral-50 dark:bg-[#1C2E29] border-b border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500">
+              <tr>
+                <th className="px-4 py-3">Cliente</th>
+                <th className="px-4 py-3">Proyecto / Actividad</th>
+                <th className="px-4 py-3">Fase / Plataforma</th>
+                <th className="px-4 py-3">Estado y nota</th>
+                <th className="px-4 py-3">Importancia</th>
+                <th className="px-4 py-3">Entrega</th>
+                <th className="px-4 py-3">Progreso</th>
+                <th className="px-4 py-3">Equipo y roles</th>
+                <th className="px-4 py-3 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100 dark:divide-[#263D37]">
+              {filtered.map((p) => {
+                const imp = IMPORTANCE_META[p.importance as ImportanceLevel];
+                const phaseMeta = PROJECT_PHASE_META[(p.phase || "diseno") as ProjectPhase];
+                const platMeta = PROJECT_PLATFORM_META[(p.platform || "revit") as ProjectPlatform];
+                return (
+                  <tr key={p.id} className="hover:bg-neutral-50/70 dark:hover:bg-[#1C2E29]/40">
+                    <td className="px-4 py-3 text-[11px] font-mono-tech uppercase text-neutral-700 dark:text-neutral-200 whitespace-nowrap max-w-[140px] truncate">
+                      {p.client_name || "—"}
+                    </td>
+                    <td className="px-4 py-3 max-w-[240px]">
+                      <Link
+                        href={`/proyectos/${p.id}`}
+                        className="font-semibold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 block truncate"
+                      >
+                        {p.title}
+                      </Link>
+                      <span className="text-[11px] text-neutral-500 block truncate">
+                        {p.activity ? `${p.activity} · ` : ""}
+                        {p.tasks.length} tareas · {p.deliverables.length} entregables
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="flex flex-wrap gap-1">
+                        <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${phaseMeta.badgeClass}`}>
+                          {phaseMeta.label}
+                        </span>
+                        <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${platMeta.badgeClass}`}>
+                          {platMeta.label}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 max-w-[190px]">
+                      {canManage ? (
+                        <select
+                          value={p.status}
+                          onChange={(e) =>
+                            handleStatusChange(p.id, e.target.value as ProjectStatus)
+                          }
+                          className="input-field py-1 text-xs max-w-[145px]"
+                        >
+                          {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className={`inline-flex px-2 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase ${PROJECT_STATUS_META[p.status].badgeClass}`}>
+                          {PROJECT_STATUS_META[p.status].label}
+                        </span>
+                      )}
+                      {p.status_note && (
+                        <p className="text-[10px] text-neutral-500 truncate mt-1" title={p.status_note}>
+                          {p.status_note}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase ${imp.badgeClass}`}>
+                        {imp.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-mono-tech text-neutral-600 dark:text-neutral-300 whitespace-nowrap">
+                      {formatShortDate(p.due_date)}
+                    </td>
+                    <td className="px-4 py-3 w-36">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-sm overflow-hidden">
+                          <div
+                            className="h-full bg-[#0F5C4D]"
+                            style={{ width: `${p.progress}%` }}
+                          />
+                        </div>
+                        <span className="font-mono-tech font-semibold tabular-nums text-[11px] w-8 text-right">
+                          {p.progress}%
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {p.members.slice(0, 3).map((m) => (
+                          <span
+                            key={m.id}
+                            title={`${m.profile?.full_name || m.profile?.email} · ${m.custom_role_label || m.role?.name || "Miembro"}`}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-neutral-100 dark:bg-[#1C2E29] text-[10px] font-mono-tech"
+                          >
+                            <span className="font-semibold text-[#0F5C4D] dark:text-emerald-400">
+                              {getInitials(m.profile?.full_name, m.profile?.email)}
+                            </span>
+                            <span className="text-neutral-500">
+                              {m.custom_role_label || m.role?.name || "Miembro"}
+                            </span>
+                          </span>
+                        ))}
+                        {p.members.length > 3 && (
+                          <span className="text-[10px] text-neutral-400 font-mono-tech self-center">
+                            +{p.members.length - 3}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <Link
+                          href={`/proyectos/${p.id}?tab=bitacoras`}
+                          className="text-neutral-500 hover:text-[#0F5C4D] font-medium"
+                        >
+                          Bitácoras
+                        </Link>
+                        <Link href={`/proyectos/${p.id}`} className="btn-secondary py-1 px-2 text-[11px]">
+                          Abrir
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <CreateProjectModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(proj) => {
+          loadDashboard();
+          router.push(`/proyectos/${proj.id}`);
+        }}
+      />
+    </div>
+  );
+}

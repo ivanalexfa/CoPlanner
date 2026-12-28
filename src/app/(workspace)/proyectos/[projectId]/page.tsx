@@ -1,0 +1,1167 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { apiFetch, subscribeRealtime } from "@/lib/api-client";
+import { useWorkspace } from "@/components/layout/WorkspaceContext";
+import { useToast } from "@/components/layout/ToastProvider";
+import BlockEditor from "@/components/editor/BlockEditor";
+import {
+  BLOCKER_CATEGORY_LABEL,
+  calculateProjectProgress,
+  IMPORTANCE_META,
+  OUTCOME_META,
+  PROJECT_PHASE_META,
+  PROJECT_PLATFORM_META,
+  PROJECT_STATUS_META,
+  TASK_STATUS_META,
+} from "@/lib/domain";
+import { formatDateTime, formatShortDate, getInitials, safeUrl } from "@/lib/utils";
+import type {
+  DailyLog,
+  DailyLogComment,
+  Deliverable,
+  ImportanceLevel,
+  PageRecord,
+  Profile,
+  Project,
+  ProjectMember,
+  ProjectPhase,
+  ProjectPlatform,
+  ProjectRole,
+  ProjectStatus,
+  Task,
+  TaskAssignee,
+  TaskStatus,
+} from "@/types/database";
+
+type TabKey = "documento" | "tareas" | "bitacoras" | "equipo";
+
+export default function ProjectDetailPage() {
+  const params = useParams<{ projectId: string }>();
+  const projectId = params.projectId;
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const toast = useToast();
+  const { profile, isAdmin, profiles, pages, upsertPageLocal, refreshWorkspace } =
+    useWorkspace();
+
+  const initialTab = (searchParams.get("tab") as TabKey) || "documento";
+  const [tab, setTab] = useState<TabKey>(initialTab);
+
+  const [project, setProject] = useState<Project | null>(null);
+  const [projectPage, setProjectPage] = useState<PageRecord | null>(null);
+  const [members, setMembers] = useState<ProjectMember[]>([]);
+  const [roles, setRoles] = useState<ProjectRole[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [taskAssignees, setTaskAssignees] = useState<TaskAssignee[]>([]);
+  const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
+  const [logs, setLogs] = useState<DailyLog[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Nueva tarea (Admin)
+  const [showNewTask, setShowNewTask] = useState(false);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDesc, setTaskDesc] = useState("");
+  const [taskImp, setTaskImp] = useState<ImportanceLevel>("media");
+  const [taskStart, setTaskStart] = useState("");
+  const [taskDue, setTaskDue] = useState("");
+  const [taskReviewer, setTaskReviewer] = useState("");
+  const [taskObs, setTaskObs] = useState("");
+  const [taskMembers, setTaskMembers] = useState<string[]>([]);
+
+  // Filtros de bitácoras
+  const [logUserFilter, setLogUserFilter] = useState("");
+  const [logOutcomeFilter, setLogOutcomeFilter] = useState("");
+  const [logDateFilter, setLogDateFilter] = useState("");
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+
+  const evidenceUrl = (path: string) =>
+    `/api/files/log-evidences/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+  // Añadir miembro al equipo
+  const [addUserId, setAddUserId] = useState("");
+  const [addRoleId, setAddRoleId] = useState("");
+  const [addCustomLabel, setAddCustomLabel] = useState("");
+
+  useEffect(() => {
+    const t = searchParams.get("tab") as TabKey | null;
+    if (t && ["documento", "tareas", "bitacoras", "equipo"].includes(t)) {
+      setTab(t);
+    }
+  }, [searchParams]);
+
+  const loadProject = useCallback(async () => {
+    try {
+      const data = await apiFetch<{
+        project: Project;
+        page: PageRecord | null;
+        members: ProjectMember[];
+        roles: ProjectRole[];
+        tasks: Task[];
+        taskAssignees: TaskAssignee[];
+        deliverables: Deliverable[];
+        logs: DailyLog[];
+        comments: DailyLogComment[];
+      }>(`/api/projects/${projectId}`);
+
+      const profMap = new Map(profiles.map((u) => [u.id, u as Profile]));
+      const roleMap = new Map((data.roles ?? []).map((r) => [r.id, r]));
+
+      setProject(data.project);
+      setProjectPage(data.page);
+      setRoles(data.roles ?? []);
+      setMembers(
+        (data.members ?? []).map((m) => ({
+          ...m,
+          profile: profMap.get(m.user_id),
+          role: m.role_id ? roleMap.get(m.role_id) ?? null : null,
+        }))
+      );
+      setTasks(data.tasks ?? []);
+      setTaskAssignees(
+        (data.taskAssignees ?? []).map((ta) => ({
+          ...ta,
+          profile: profMap.get(ta.user_id),
+        }))
+      );
+      setDeliverables(data.deliverables ?? []);
+
+      const commByLog = new Map<string, DailyLogComment[]>();
+      (data.comments ?? []).forEach((c) => {
+        const list = commByLog.get(c.daily_log_id) || [];
+        list.push({ ...c, author: profMap.get(c.author_id) });
+        commByLog.set(c.daily_log_id, list);
+      });
+      setLogs(
+        (data.logs ?? []).map((l) => ({
+          ...l,
+          user: profMap.get(l.user_id),
+          comments: commByLog.get(l.id) || [],
+        }))
+      );
+    } catch {
+      setProject(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId, profiles]);
+
+  useEffect(() => {
+    loadProject();
+    const unsub = subscribeRealtime((event) => {
+      if (event.channel === "project" && event.projectId === projectId) {
+        loadProject();
+      }
+    });
+    return () => unsub();
+  }, [projectId, loadProject]);
+
+  const progress = useMemo(
+    () => calculateProjectProgress(tasks, deliverables),
+    [tasks, deliverables]
+  );
+
+  const subpages = useMemo(
+    () =>
+      pages.filter(
+        (pg) =>
+          pg.project_id === projectId &&
+          pg.entity_type === "document" &&
+          pg.parent_page_id === project?.page_id
+      ),
+    [pages, projectId, project?.page_id]
+  );
+
+  const updateProject = async (patch: Partial<Project>) => {
+    if (!project) return;
+    try {
+      await apiFetch(`/api/projects/${project.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      setProject({ ...project, ...patch });
+      if (patch.title) refreshWorkspace();
+      toast.success("Proyecto actualizado");
+    } catch (err) {
+      toast.error("No se pudo actualizar el proyecto", (err as Error).message);
+    }
+  };
+
+  const handleCreateSubpage = async () => {
+    if (!profile || !project) return;
+    try {
+      const { page: data } = await apiFetch<{ page: PageRecord }>("/api/pages", {
+        method: "POST",
+        body: JSON.stringify({
+          parent_page_id: project.page_id,
+          scope: "project",
+          project_id: project.id,
+          entity_type: "document",
+          title: "Nueva subpágina",
+          icon: "description",
+        }),
+      });
+      upsertPageLocal(data);
+      router.push(`/paginas/${data.id}`);
+    } catch (err) {
+      toast.error("No se pudo crear la subpágina", (err as Error).message);
+    }
+  };
+
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !project || !taskTitle.trim()) return;
+    try {
+      const { task: created } = await apiFetch<{ task: Task }>(
+        `/api/projects/${project.id}/tasks`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            title: taskTitle.trim(),
+            description: taskDesc.trim(),
+            importance: taskImp,
+            start_date: taskStart || null,
+            due_date: taskDue || null,
+            reviewer_id: taskReviewer || null,
+            observations: taskObs.trim(),
+            assignee_ids: taskMembers,
+          }),
+        }
+      );
+      setTaskTitle("");
+      setTaskDesc("");
+      setTaskStart("");
+      setTaskDue("");
+      setTaskReviewer("");
+      setTaskObs("");
+      setTaskMembers([]);
+      setShowNewTask(false);
+      toast.success("Tarea creada", created.title);
+      loadProject();
+    } catch (err) {
+      toast.error("No se pudo crear la tarea", (err as Error).message);
+    }
+  };
+
+  const handleTaskStatus = async (taskId: string, status: TaskStatus) => {
+    try {
+      await apiFetch(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status } : t)));
+    } catch (err) {
+      toast.error("No se pudo cambiar el estado", (err as Error).message);
+    }
+  };
+
+  const handleAddComment = async (log: DailyLog) => {
+    const body = (commentDrafts[log.id] || "").trim();
+    if (!body || !profile) return;
+    const itemTitle = log.deliverable_id
+      ? deliverables.find((d) => d.id === log.deliverable_id)?.title || "entregable"
+      : tasks.find((t) => t.id === log.task_id)?.title || "tarea";
+    try {
+      await apiFetch(`/api/daily-logs/${log.id}/comments`, {
+        method: "POST",
+        body: JSON.stringify({ body, itemTitle }),
+      });
+      setCommentDrafts((prev) => ({ ...prev, [log.id]: "" }));
+      toast.success("Comentario publicado");
+      loadProject();
+    } catch (err) {
+      toast.error("No se pudo publicar el comentario", (err as Error).message);
+    }
+  };
+
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !project || !addUserId) return;
+    try {
+      await apiFetch(`/api/projects/${project.id}/members`, {
+        method: "POST",
+        body: JSON.stringify({
+          user_id: addUserId,
+          role_id: addRoleId || null,
+          custom_role_label: addCustomLabel.trim(),
+        }),
+      });
+      setAddUserId("");
+      setAddCustomLabel("");
+      toast.success("Miembro asignado");
+      loadProject();
+    } catch (err) {
+      toast.error("No se pudo asignar el usuario", (err as Error).message);
+    }
+  };
+
+  const handleRemoveMember = async (member: ProjectMember) => {
+    if (!confirm(`¿Quitar a ${member.profile?.full_name || "este usuario"} del proyecto?`)) {
+      return;
+    }
+    try {
+      await apiFetch(`/api/projects/${projectId}/members/${member.id}`, {
+        method: "DELETE",
+      });
+      toast.success("Miembro retirado");
+      loadProject();
+    } catch (err) {
+      toast.error("No se pudo retirar al miembro", (err as Error).message);
+    }
+  };
+
+  const filteredLogs = useMemo(() => {
+    return logs.filter((l) => {
+      if (logUserFilter && l.user_id !== logUserFilter) return false;
+      if (logOutcomeFilter && l.outcome !== logOutcomeFilter) return false;
+      if (logDateFilter && l.log_date !== logDateFilter) return false;
+      return true;
+    });
+  }, [logs, logUserFilter, logOutcomeFilter, logDateFilter]);
+
+  if (loading) {
+    return (
+      <div className="max-w-6xl mx-auto px-6 py-12 text-xs font-mono-tech uppercase text-neutral-400">
+        Cargando proyecto…
+      </div>
+    );
+  }
+
+  if (!project) {
+    return (
+      <div className="max-w-2xl mx-auto px-6 py-16 text-center space-y-4">
+        <span className="material-symbols-outlined text-[40px] text-neutral-300">
+          folder_off
+        </span>
+        <p className="text-sm font-semibold">Proyecto no encontrado o sin acceso.</p>
+        <Link href={isAdmin ? "/admin/dashboard" : "/proyectos"} className="btn-secondary">
+          Volver a proyectos
+        </Link>
+      </div>
+    );
+  }
+
+  const tabClass = (key: TabKey) =>
+    `inline-flex items-center gap-2 px-4 py-2.5 -mb-px border-b-2 text-xs font-semibold tracking-wide whitespace-nowrap transition ${
+      tab === key
+        ? "border-[#0F5C4D] text-neutral-950 dark:text-white"
+        : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+    }`;
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 pb-24">
+      {/* Cabecera híbrida */}
+      <header className="space-y-4 border-b border-neutral-200 dark:border-[#263D37] pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="kicker-line">
+            <span className="w-2 h-[2px] bg-[#0F5C4D]" />
+            Proyecto
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono-tech text-neutral-500">
+              Progreso:{" "}
+              <strong className="text-neutral-950 dark:text-white">{progress}%</strong>
+            </span>
+            <div className="w-24 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-sm overflow-hidden">
+              <div className="h-full bg-[#0F5C4D]" style={{ width: `${progress}%` }} />
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          {isAdmin ? (
+            <input
+              type="text"
+              value={project.title}
+              onChange={(e) => setProject({ ...project, title: e.target.value })}
+              onBlur={(e) => updateProject({ title: e.target.value.trim() || project.title })}
+              className="w-full bg-transparent border-0 p-0 text-3xl font-bold uppercase tracking-tight text-neutral-950 dark:text-white focus:ring-0"
+            />
+          ) : (
+            <h1 className="text-3xl font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
+              {project.title}
+            </h1>
+          )}
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-3xl">
+            {project.description || "Sin descripción"}
+          </p>
+        </div>
+
+        {/* Propiedades */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+          <div>
+            <span className="label-tech">Cliente</span>
+            {isAdmin ? (
+              <input
+                type="text"
+                value={project.client_name || ""}
+                onChange={(e) => setProject({ ...project, client_name: e.target.value })}
+                onBlur={(e) => updateProject({ client_name: e.target.value.trim() })}
+                placeholder="Ej. AGRISAL, ROBLE…"
+                className="input-field py-1.5 text-xs"
+              />
+            ) : (
+              <span className="text-xs font-mono-tech uppercase text-neutral-700 dark:text-neutral-200">
+                {project.client_name || "—"}
+              </span>
+            )}
+          </div>
+          <div>
+            <span className="label-tech">Fase</span>
+            {isAdmin ? (
+              <select
+                value={project.phase || "diseno"}
+                onChange={(e) => updateProject({ phase: e.target.value as ProjectPhase })}
+                className="input-field py-1.5 text-xs"
+              >
+                {Object.entries(PROJECT_PHASE_META).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className={`inline-flex px-2 py-1 border text-[11px] font-mono-tech uppercase ${PROJECT_PHASE_META[(project.phase || "diseno") as ProjectPhase].badgeClass}`}>
+                {PROJECT_PHASE_META[(project.phase || "diseno") as ProjectPhase].label}
+              </span>
+            )}
+          </div>
+          <div>
+            <span className="label-tech">Plataforma</span>
+            {isAdmin ? (
+              <select
+                value={project.platform || "revit"}
+                onChange={(e) => updateProject({ platform: e.target.value as ProjectPlatform })}
+                className="input-field py-1.5 text-xs"
+              >
+                {Object.entries(PROJECT_PLATFORM_META).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className={`inline-flex px-2 py-1 border text-[11px] font-mono-tech uppercase ${PROJECT_PLATFORM_META[(project.platform || "revit") as ProjectPlatform].badgeClass}`}>
+                {PROJECT_PLATFORM_META[(project.platform || "revit") as ProjectPlatform].label}
+              </span>
+            )}
+          </div>
+          <div>
+            <span className="label-tech">Actividad principal</span>
+            {isAdmin ? (
+              <input
+                type="text"
+                value={project.activity || ""}
+                onChange={(e) => setProject({ ...project, activity: e.target.value })}
+                onBlur={(e) => updateProject({ activity: e.target.value.trim() })}
+                placeholder="Ej. Diseño/Modelado, PCC…"
+                className="input-field py-1.5 text-xs"
+              />
+            ) : (
+              <span className="text-xs text-neutral-700 dark:text-neutral-200">
+                {project.activity || "—"}
+              </span>
+            )}
+          </div>
+          <div>
+            <span className="label-tech">Estado</span>
+            {isAdmin ? (
+              <select
+                value={project.status}
+                onChange={(e) =>
+                  updateProject({ status: e.target.value as ProjectStatus })
+                }
+                className="input-field py-1.5 text-xs"
+              >
+                {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className={`inline-flex px-2 py-1 rounded-sm border text-[11px] font-mono-tech uppercase ${PROJECT_STATUS_META[project.status].badgeClass}`}>
+                {PROJECT_STATUS_META[project.status].label}
+              </span>
+            )}
+          </div>
+          <div>
+            <span className="label-tech">Importancia</span>
+            {isAdmin ? (
+              <select
+                value={project.importance}
+                onChange={(e) =>
+                  updateProject({ importance: e.target.value as ImportanceLevel })
+                }
+                className="input-field py-1.5 text-xs"
+              >
+                {Object.entries(IMPORTANCE_META).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className={`inline-flex px-2 py-1 rounded-sm border text-[11px] font-mono-tech uppercase ${IMPORTANCE_META[project.importance].badgeClass}`}>
+                {IMPORTANCE_META[project.importance].label}
+              </span>
+            )}
+          </div>
+          <div>
+            <span className="label-tech">Fecha de inicio</span>
+            {isAdmin ? (
+              <input
+                type="date"
+                value={project.start_date || ""}
+                onChange={(e) => updateProject({ start_date: e.target.value || null })}
+                className="input-field py-1.5 text-xs font-mono-tech"
+              />
+            ) : (
+              <span className="text-xs font-mono-tech text-neutral-700 dark:text-neutral-200">
+                {formatShortDate(project.start_date)}
+              </span>
+            )}
+          </div>
+          <div>
+            <span className="label-tech">Fecha de entrega</span>
+            {isAdmin ? (
+              <input
+                type="date"
+                value={project.due_date || ""}
+                onChange={(e) => updateProject({ due_date: e.target.value || null })}
+                className="input-field py-1.5 text-xs font-mono-tech"
+              />
+            ) : (
+              <span className="text-xs font-mono-tech text-neutral-700 dark:text-neutral-200">
+                {formatShortDate(project.due_date)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="pt-1">
+          <span className="label-tech">Nota corta de estado</span>
+          {isAdmin ? (
+            <input
+              type="text"
+              value={project.status_note || ""}
+              onChange={(e) => setProject({ ...project, status_note: e.target.value })}
+              onBlur={(e) => updateProject({ status_note: e.target.value.trim() })}
+              placeholder="Ej. En espera de nuevo diseño arq. / Revisión de interferencias…"
+              className="input-field py-1.5 text-xs"
+            />
+          ) : (
+            <p className="text-xs text-neutral-600 dark:text-neutral-300">
+              {project.status_note || "Sin nota de estado"}
+            </p>
+          )}
+        </div>
+      </header>
+
+      {/* Pestañas */}
+      <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-neutral-200 dark:border-[#263D37]" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "documento"} onClick={() => setTab("documento")} className={tabClass("documento")}>
+          <span className={`material-symbols-outlined text-[16px] ${tab === "documento" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>description</span>
+          Documento
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "tareas"} onClick={() => setTab("tareas")} className={tabClass("tareas")}>
+          <span className={`material-symbols-outlined text-[16px] ${tab === "tareas" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>task_alt</span>
+          Tareas y entregables ({tasks.length})
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "bitacoras"} onClick={() => setTab("bitacoras")} className={tabClass("bitacoras")}>
+          <span className={`material-symbols-outlined text-[16px] ${tab === "bitacoras" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>history_edu</span>
+          Bitácoras ({logs.length})
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "equipo"} onClick={() => setTab("equipo")} className={tabClass("equipo")}>
+          <span className={`material-symbols-outlined text-[16px] ${tab === "equipo" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>group</span>
+          Equipo y roles ({members.length})
+        </button>
+      </nav>
+
+      {/* Tab 1: Documento (Notion Canvas) */}
+      {tab === "documento" && (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-neutral-500">
+              Usa <kbd className="px-1 py-0.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-sm font-mono-tech text-[10px]">/</kbd> para insertar bloques, subpáginas o bases de datos con 5 vistas.
+            </span>
+            <button type="button" onClick={handleCreateSubpage} className="btn-secondary py-1.5">
+              <span className="material-symbols-outlined text-[16px]">note_add</span>
+              Nueva subpágina
+            </button>
+          </div>
+
+          {subpages.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {subpages.map((sp) => (
+                <Link
+                  key={sp.id}
+                  href={`/paginas/${sp.id}`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D] bg-white dark:bg-[#14211E] text-xs font-medium"
+                >
+                  <span className="material-symbols-outlined text-[15px] text-[#0F5C4D]">
+                    {sp.icon || "description"}
+                  </span>
+                  {sp.title || "Sin título"}
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {projectPage && (
+            <BlockEditor
+              key={projectPage.id}
+              pageId={projectPage.id}
+              initialBlocks={projectPage.blocks || []}
+              hostScope="project"
+              hostProjectId={project.id}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: Tareas y Entregables */}
+      {tab === "tareas" && (
+        <div className="space-y-5">
+          {isAdmin && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowNewTask((v) => !v)}
+                className="btn-primary"
+              >
+                <span className="material-symbols-outlined text-[16px]">
+                  {showNewTask ? "close" : "add"}
+                </span>
+                {showNewTask ? "Cancelar" : "Nueva tarea principal"}
+              </button>
+            </div>
+          )}
+
+          {showNewTask && isAdmin && (
+            <form onSubmit={handleCreateTask} className="card-flat p-5 space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-900 dark:text-white">
+                Crear tarea principal
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  placeholder="Título de la tarea…"
+                  className="input-field md:col-span-2"
+                />
+                <select
+                  value={taskImp}
+                  onChange={(e) => setTaskImp(e.target.value as ImportanceLevel)}
+                  className="input-field text-xs"
+                >
+                  {Object.entries(IMPORTANCE_META).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      Importancia: {v.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={taskReviewer}
+                  onChange={(e) => setTaskReviewer(e.target.value)}
+                  className="input-field text-xs"
+                  aria-label="Revisor o coordinador"
+                >
+                  <option value="">Sin revisor</option>
+                  {profiles.filter((u) => u.is_active).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      Revisa: {u.full_name || u.email}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="label-tech">Fecha inicio</label>
+                  <input
+                    type="date"
+                    value={taskStart}
+                    onChange={(e) => setTaskStart(e.target.value)}
+                    className="input-field text-xs font-mono-tech"
+                  />
+                </div>
+                <div>
+                  <label className="label-tech">Fecha entrega</label>
+                  <input
+                    type="date"
+                    value={taskDue}
+                    onChange={(e) => setTaskDue(e.target.value)}
+                    className="input-field text-xs font-mono-tech"
+                  />
+                </div>
+                <div>
+                  <label className="label-tech">Observaciones / Compromiso</label>
+                  <input
+                    type="text"
+                    value={taskObs}
+                    onChange={(e) => setTaskObs(e.target.value)}
+                    placeholder="Ej. Reunión revisión martes 2:30 pm…"
+                    className="input-field text-xs"
+                  />
+                </div>
+              </div>
+              <textarea
+                rows={2}
+                value={taskDesc}
+                onChange={(e) => setTaskDesc(e.target.value)}
+                placeholder="Descripción o criterios de aceptación…"
+                className="input-field text-xs"
+              />
+              <div>
+                <span className="label-tech">Asignar a miembros del proyecto</span>
+                <div className="flex flex-wrap gap-2">
+                  {members.map((m) => {
+                    const active = taskMembers.includes(m.user_id);
+                    return (
+                      <button
+                        key={m.user_id}
+                        type="button"
+                        onClick={() =>
+                          setTaskMembers((prev) =>
+                            active
+                              ? prev.filter((id) => id !== m.user_id)
+                              : [...prev, m.user_id]
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded-sm border text-xs transition ${
+                          active
+                            ? "border-[#0F5C4D] bg-[#0F5C4D]/10 text-[#0F5C4D] dark:text-emerald-300 font-semibold"
+                            : "border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
+                        }`}
+                      >
+                        {m.profile?.full_name || m.profile?.email}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button type="submit" className="btn-primary">
+                  Crear tarea
+                </button>
+              </div>
+            </form>
+          )}
+
+          {tasks.length === 0 ? (
+            <div className="card-flat p-10 text-center text-xs text-neutral-400">
+              {isAdmin
+                ? "No hay tareas principales en este proyecto todavía."
+                : "No tienes tareas asignadas en este proyecto."}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {tasks.map((t) => {
+                const taskDelivs = deliverables.filter((d) => d.task_id === t.id);
+                const assignees = taskAssignees.filter((a) => a.task_id === t.id);
+                const imp = IMPORTANCE_META[t.importance];
+                const reviewer = t.reviewer_id
+                  ? profiles.find((u) => u.id === t.reviewer_id)
+                  : null;
+
+                return (
+                  <div key={t.id} className="card-flat overflow-hidden">
+                    <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`px-1.5 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase font-semibold ${imp.badgeClass}`}>
+                            {imp.label}
+                          </span>
+                          <Link
+                            href={`/proyectos/${project.id}/tareas/${t.id}`}
+                            className="text-sm font-bold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 truncate"
+                          >
+                            {t.title}
+                          </Link>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500">
+                          <span className="font-mono-tech">
+                            {t.start_date ? `${formatShortDate(t.start_date)} → ` : "Entrega: "}
+                            {formatShortDate(t.due_date)}
+                          </span>
+                          <span>{taskDelivs.length} entregable(s)</span>
+                          {reviewer && (
+                            <span className="text-[#0F5C4D] dark:text-emerald-400 font-medium">
+                              Revisa: {reviewer.full_name || reviewer.email}
+                            </span>
+                          )}
+                          {assignees.length > 0 && (
+                            <span className="truncate">
+                              {assignees
+                                .map((a) => a.profile?.full_name || a.profile?.email)
+                                .join(", ")}
+                            </span>
+                          )}
+                        </div>
+                        {t.observations && (
+                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 italic truncate">
+                            {t.observations}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <select
+                          value={t.status}
+                          onChange={(e) =>
+                            handleTaskStatus(t.id, e.target.value as TaskStatus)
+                          }
+                          className="input-field py-1 text-xs w-36"
+                        >
+                          {Object.entries(TASK_STATUS_META).map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v.label}
+                            </option>
+                          ))}
+                        </select>
+                        <Link
+                          href={`/proyectos/${project.id}/tareas/${t.id}`}
+                          className="btn-secondary py-1 px-2.5 text-[11px]"
+                        >
+                          Abrir
+                        </Link>
+                      </div>
+                    </div>
+
+                    {taskDelivs.length > 0 && (
+                      <div className="border-t border-neutral-100 dark:border-[#263D37] bg-neutral-50/50 dark:bg-[#0E1715]/30 divide-y divide-neutral-100 dark:divide-[#263D37]">
+                        {taskDelivs.map((d) => {
+                          const st = OUTCOME_META[d.status];
+                          return (
+                            <div
+                              key={d.id}
+                              className="px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <span className={`px-1.5 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase ${st.badgeClass}`}>
+                                  {st.label}
+                                </span>
+                                <span className="truncate text-neutral-800 dark:text-neutral-200">
+                                  {d.title}
+                                </span>
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech text-neutral-400">
+                                {d.is_deadline_locked && (
+                                  <span className="material-symbols-outlined text-[12px]">
+                                    lock
+                                  </span>
+                                )}
+                                {formatShortDate(d.target_date)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Bitácoras */}
+      {tab === "bitacoras" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <select
+                value={logUserFilter}
+                onChange={(e) => setLogUserFilter(e.target.value)}
+                className="input-field py-1.5 text-xs max-w-[180px]"
+              >
+                <option value="">Todos los usuarios</option>
+                {members.map((m) => (
+                  <option key={m.user_id} value={m.user_id}>
+                    {m.profile?.full_name || m.profile?.email}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select
+              value={logOutcomeFilter}
+              onChange={(e) => setLogOutcomeFilter(e.target.value)}
+              className="input-field py-1.5 text-xs max-w-[160px]"
+            >
+              <option value="">Todos los resultados</option>
+              <option value="cumplido">Cumplido</option>
+              <option value="parcial">Parcial</option>
+              <option value="no_cumplido">No cumplido</option>
+            </select>
+            <input
+              type="date"
+              value={logDateFilter}
+              onChange={(e) => setLogDateFilter(e.target.value)}
+              className="input-field py-1.5 text-xs font-mono-tech max-w-[160px]"
+            />
+            {(logUserFilter || logOutcomeFilter || logDateFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLogUserFilter("");
+                  setLogOutcomeFilter("");
+                  setLogDateFilter("");
+                }}
+                className="btn-ghost text-xs"
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+
+          {filteredLogs.length === 0 ? (
+            <div className="card-flat p-10 text-center text-xs text-neutral-400">
+              No hay entradas de bitácora registradas con estos filtros.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredLogs.map((log) => {
+                const outcome = OUTCOME_META[log.outcome];
+                const isTaskLog = !log.deliverable_id;
+                const deliv = log.deliverable_id
+                  ? deliverables.find((d) => d.id === log.deliverable_id)
+                  : undefined;
+                const parentTask = tasks.find((t) => t.id === log.task_id);
+                return (
+                  <article key={log.id} className="card-flat p-4 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${outcome.badgeClass}`}>
+                            <span className="material-symbols-outlined text-[13px]">
+                              {outcome.icon}
+                            </span>
+                            {outcome.label}
+                          </span>
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${
+                              isTaskLog
+                                ? "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600"
+                                : "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
+                            }`}
+                          >
+                            {isTaskLog ? "Tarea" : "Entregable"}
+                          </span>
+                          <span className="text-xs font-bold text-neutral-950 dark:text-white">
+                            {isTaskLog ? parentTask?.title || "Tarea" : deliv?.title || "Entregable"}
+                          </span>
+                          {log.edited_at && (
+                            <span
+                              title={`Editado el ${formatDateTime(log.edited_at)}`}
+                              className="text-[10px] font-mono-tech uppercase px-1.5 py-0.5 rounded-sm bg-amber-50 text-amber-800 border border-amber-200"
+                            >
+                              Editado
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-neutral-500 font-mono-tech">
+                          {log.user?.full_name || log.user?.email || "Usuario"} · Fecha:{" "}
+                          {formatShortDate(log.log_date)}
+                        </p>
+                      </div>
+                      {log.blocker_category !== "ninguno" && (
+                        <span className="text-[10px] font-mono-tech uppercase px-2 py-0.5 rounded-sm bg-neutral-100 dark:bg-[#1C2E29] text-neutral-600 dark:text-neutral-300">
+                          {BLOCKER_CATEGORY_LABEL[log.blocker_category]}
+                        </span>
+                      )}
+                    </div>
+
+                    {log.reason && (
+                      <div className="text-xs bg-red-50/60 dark:bg-red-950/20 border border-red-200 dark:border-red-900 px-3 py-2">
+                        <span className="font-semibold text-[#B91C1C] block text-[10px] font-mono-tech uppercase">
+                          Motivo / ¿Por qué?
+                        </span>
+                        <p className="text-neutral-800 dark:text-neutral-200 mt-0.5">
+                          {log.reason}
+                        </p>
+                      </div>
+                    )}
+
+                    {log.notes && (
+                      <p className="text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                        {log.notes}
+                      </p>
+                    )}
+
+                    {((log.evidence_files?.length ?? 0) > 0 ||
+                      (log.evidence_links?.length ?? 0) > 0) && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {(log.evidence_files ?? []).map((f) => (
+                          <a
+                            key={f.path}
+                            href={evidenceUrl(f.path)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-1 border border-neutral-200 dark:border-[#263D37] text-[11px] hover:border-[#0F5C4D]"
+                          >
+                            <span className="material-symbols-outlined text-[14px] text-[#0F5C4D]">
+                              attach_file
+                            </span>
+                            {f.name}
+                          </a>
+                        ))}
+                        {(log.evidence_links ?? []).map((l, idx) => (
+                          <a
+                            key={`${l.url}-${idx}`}
+                            href={safeUrl(l.url) || "#"}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-neutral-200 dark:border-[#263D37] text-[11px] hover:border-[#0F5C4D]"
+                          >
+                            <span className="material-symbols-outlined text-[14px] text-[#10B981]">
+                              link
+                            </span>
+                            {l.label}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Comentarios */}
+                    <div className="pt-2 border-t border-neutral-100 dark:border-[#263D37] space-y-2">
+                      {(log.comments ?? []).map((c) => (
+                        <div
+                          key={c.id}
+                          className="bg-neutral-50 dark:bg-[#1C2E29]/40 px-3 py-2 rounded-sm text-xs"
+                        >
+                          <p className="text-neutral-800 dark:text-neutral-100">{c.body}</p>
+                          <p className="text-[10px] font-mono-tech text-neutral-400 mt-0.5">
+                            {c.author?.full_name || "Admin"} · {formatDateTime(c.created_at)}
+                          </p>
+                        </div>
+                      ))}
+
+                      {isAdmin && (
+                        <div className="flex gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={commentDrafts[log.id] || ""}
+                            onChange={(e) =>
+                              setCommentDrafts((prev) => ({
+                                ...prev,
+                                [log.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Añadir comentario u observación de seguimiento…"
+                            className="input-field py-1.5 text-xs flex-1"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleAddComment(log)}
+                            className="btn-secondary py-1.5 px-3 text-[11px]"
+                          >
+                            Comentar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 4: Equipo y roles */}
+      {tab === "equipo" && (
+        <div className="space-y-6">
+          {isAdmin && (
+            <form onSubmit={handleAddMember} className="card-flat p-5 space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-900 dark:text-white">
+                Asignar o actualizar miembro en este proyecto
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <select
+                  required
+                  value={addUserId}
+                  onChange={(e) => setAddUserId(e.target.value)}
+                  className="input-field text-xs"
+                >
+                  <option value="">Selecciona usuario…</option>
+                  {profiles
+                    .filter((u) => u.is_active)
+                    .map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.full_name || u.email}
+                      </option>
+                    ))}
+                </select>
+                <select
+                  value={addRoleId}
+                  onChange={(e) => setAddRoleId(e.target.value)}
+                  className="input-field text-xs"
+                >
+                  <option value="">Rol del catálogo…</option>
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={addCustomLabel}
+                  onChange={(e) => setAddCustomLabel(e.target.value)}
+                  placeholder="Etiqueta personalizada (opcional)"
+                  className="input-field text-xs"
+                />
+              </div>
+              <div className="flex justify-end">
+                <button type="submit" className="btn-primary">
+                  Asignar al proyecto
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {members.map((m) => (
+              <div key={m.id} className="card-flat p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-sm bg-[#0F5C4D] text-white flex items-center justify-center text-xs font-mono-tech font-semibold shrink-0">
+                    {getInitials(m.profile?.full_name, m.profile?.email)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-neutral-900 dark:text-white truncate">
+                      {m.profile?.full_name || m.profile?.email || "Usuario"}
+                    </p>
+                    <p className="text-[11px] font-mono-tech text-neutral-500 flex items-center gap-1.5">
+                      <span
+                        className="w-2 h-2 rounded-sm shrink-0"
+                        style={{ backgroundColor: m.role?.color || "#0F5C4D" }}
+                      />
+                      <span className="truncate">
+                        {m.custom_role_label || m.role?.name || "Miembro"}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveMember(m)}
+                    className="text-neutral-400 hover:text-[#B91C1C]"
+                    title="Quitar del proyecto"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

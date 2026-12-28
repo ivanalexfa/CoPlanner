@@ -1,0 +1,328 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { apiFetch } from "@/lib/api-client";
+import { useWorkspace } from "@/components/layout/WorkspaceContext";
+import { useToast } from "@/components/layout/ToastProvider";
+import BlockEditor from "@/components/editor/BlockEditor";
+import { safeUrl } from "@/lib/utils";
+import type { PageRecord } from "@/types/database";
+
+const PAGE_ICONS = ["description", "article", "menu_book", "lightbulb", "rocket_launch", "checklist", "folder", "flag", "hub", "code"];
+const COVER_GRADIENTS = [
+  "linear-gradient(135deg, #0F5C4D 0%, #10B981 100%)",
+  "linear-gradient(135deg, #0E1715 0%, #0F5C4D 100%)",
+  "linear-gradient(135deg, #14211E 0%, #334155 100%)",
+  "linear-gradient(135deg, #1E293B 0%, #0F5C4D 100%)",
+];
+
+export default function DynamicPageView() {
+  const params = useParams<{ pageId: string }>();
+  const pageId = params.pageId;
+  const router = useRouter();
+  const toast = useToast();
+  const { profile, pages, upsertPageLocal, removePageLocal } = useWorkspace();
+
+  const [page, setPage] = useState<PageRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showIcons, setShowIcons] = useState(false);
+
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { page: data } = await apiFetch<{ page: PageRecord }>(`/api/pages/${pageId}`);
+      setPage(data);
+    } catch {
+      setPage(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [pageId]);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
+
+  // Breadcrumbs recursivos infinitos
+  const breadcrumbs = useMemo(() => {
+    if (!page) return [];
+    const map = new Map(pages.map((p) => [p.id, p]));
+    const chain: PageRecord[] = [];
+    let current: PageRecord | undefined = page;
+    const visited = new Set<string>();
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      chain.unshift(current);
+      current = current.parent_page_id ? map.get(current.parent_page_id) : undefined;
+    }
+    return chain;
+  }, [page, pages]);
+
+  const childPages = useMemo(
+    () =>
+      pages.filter(
+        (p) => p.parent_page_id === pageId && p.entity_type === "document"
+      ),
+    [pages, pageId]
+  );
+
+  const updateMeta = async (patch: Partial<PageRecord>) => {
+    if (!page) return;
+    const next = { ...page, ...patch };
+    setPage(next);
+    upsertPageLocal(next);
+    await apiFetch(`/api/pages/${page.id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }).catch(() => undefined);
+  };
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !page) return;
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("bucket", "covers");
+      formData.append("folder", page.id);
+      const saved = await apiFetch<{ url: string }>("/api/uploads", {
+        method: "POST",
+        body: formData,
+      });
+      await updateMeta({ cover_url: saved.url });
+      toast.success("Portada actualizada");
+    } catch (err) {
+      toast.error("No se pudo subir la portada", (err as Error).message);
+    }
+  };
+
+  const handleCreateSubpage = async () => {
+    if (!page || !profile) return;
+    try {
+      const { page: data } = await apiFetch<{ page: PageRecord }>("/api/pages", {
+        method: "POST",
+        body: JSON.stringify({
+          parent_page_id: page.id,
+          scope: page.scope,
+          project_id: page.project_id,
+          entity_type: "document",
+          title: "Nueva subpágina",
+          icon: "description",
+        }),
+      });
+      upsertPageLocal(data);
+      router.push(`/paginas/${data.id}`);
+    } catch (err) {
+      toast.error("No se pudo crear la subpágina", (err as Error).message);
+    }
+  };
+
+  const handleDeletePage = async () => {
+    if (!page) return;
+    if (!confirm(`¿Eliminar "${page.title}" y todas sus subpáginas?`)) return;
+    try {
+      await apiFetch(`/api/pages/${page.id}`, { method: "DELETE" });
+      removePageLocal(page.id);
+      toast.success("Página eliminada");
+      router.replace("/");
+    } catch (err) {
+      toast.error("No se pudo eliminar la página", (err as Error).message);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto px-6 py-16 text-xs font-mono-tech uppercase text-neutral-400">
+        Cargando página…
+      </div>
+    );
+  }
+
+  if (!page) {
+    return (
+      <div className="max-w-2xl mx-auto px-6 py-16 text-center space-y-4">
+        <span className="material-symbols-outlined text-[40px] text-neutral-300">
+          find_in_page
+        </span>
+        <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+          Página no encontrada o sin permiso de acceso.
+        </p>
+        <Link href="/" className="btn-secondary">
+          Volver al inicio
+        </Link>
+      </div>
+    );
+  }
+
+  const coverHref = page.cover_url?.startsWith("/api/files/")
+    ? page.cover_url
+    : safeUrl(page.cover_url);
+  const isGradient = page.cover_url?.startsWith("linear-gradient");
+
+  return (
+    <div className="min-h-[calc(100vh-4rem)] pb-24">
+      {/* Portada */}
+      {(coverHref || isGradient) && (
+        <div
+          className="h-44 sm:h-52 w-full bg-neutral-200 dark:bg-[#1C2E29] relative overflow-hidden"
+          style={isGradient ? { background: page.cover_url || undefined } : undefined}
+        >
+          {coverHref && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={coverHref} alt="Portada" className="w-full h-full object-cover" />
+          )}
+          <button
+            type="button"
+            onClick={() => updateMeta({ cover_url: null })}
+            className="absolute bottom-3 right-4 px-2.5 py-1 rounded-sm bg-white/90 hover:bg-white text-[11px] font-medium text-neutral-800 border border-neutral-200"
+          >
+            Quitar portada
+          </button>
+        </div>
+      )}
+
+      <div className="max-w-4xl mx-auto px-4 sm:px-8 pt-6 space-y-6">
+        {/* Breadcrumbs */}
+        <nav className="flex flex-wrap items-center gap-1 text-[11px] font-mono-tech text-neutral-400">
+          <span className="uppercase tracking-wider">
+            {page.scope === "private"
+              ? "Privado"
+              : page.scope === "workspace"
+                ? "Compartido"
+                : "Proyecto"}
+          </span>
+          {breadcrumbs.map((crumb) => (
+            <React.Fragment key={crumb.id}>
+              <span>/</span>
+              <Link
+                href={
+                  crumb.entity_type === "project" && crumb.project_id
+                    ? `/proyectos/${crumb.project_id}`
+                    : `/paginas/${crumb.id}`
+                }
+                className="hover:text-[#0F5C4D] dark:hover:text-emerald-400 truncate max-w-[160px]"
+              >
+                {crumb.title || "Sin título"}
+              </Link>
+            </React.Fragment>
+          ))}
+        </nav>
+
+        {/* Controles rápidos de página */}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => setShowIcons((v) => !v)}
+            className="btn-ghost py-1 px-2 text-[11px]"
+          >
+            <span className="material-symbols-outlined text-[15px]">
+              {page.icon || "description"}
+            </span>
+            Cambiar ícono
+          </button>
+          <label className="btn-ghost py-1 px-2 text-[11px] cursor-pointer">
+            <span className="material-symbols-outlined text-[15px]">wallpaper</span>
+            Subir portada
+            <input type="file" accept="image/*" className="sr-only" onChange={handleCoverUpload} />
+          </label>
+          <div className="flex items-center gap-1">
+            {COVER_GRADIENTS.map((grad, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => updateMeta({ cover_url: grad })}
+                style={{ background: grad }}
+                className="w-4 h-4 rounded-sm border border-neutral-200 dark:border-neutral-600"
+                title="Aplicar degradado corporativo"
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={handleCreateSubpage}
+            className="btn-ghost py-1 px-2 text-[11px]"
+          >
+            <span className="material-symbols-outlined text-[15px]">note_add</span>
+            Nueva subpágina
+          </button>
+          {page.entity_type === "document" && (
+            <button
+              type="button"
+              onClick={handleDeletePage}
+              className="btn-ghost py-1 px-2 text-[11px] hover:text-[#B91C1C] ml-auto"
+            >
+              <span className="material-symbols-outlined text-[15px]">delete</span>
+              Eliminar
+            </button>
+          )}
+        </div>
+
+        {showIcons && (
+          <div className="card-flat p-2 inline-flex flex-wrap gap-1">
+            {PAGE_ICONS.map((icon) => (
+              <button
+                key={icon}
+                type="button"
+                onClick={() => {
+                  updateMeta({ icon });
+                  setShowIcons(false);
+                }}
+                className={`w-8 h-8 rounded-sm flex items-center justify-center hover:bg-neutral-100 dark:hover:bg-[#1C2E29] ${
+                  page.icon === icon ? "bg-[#0F5C4D]/10 text-[#0F5C4D]" : "text-neutral-600 dark:text-neutral-300"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">{icon}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Título editable */}
+        <div className="flex items-start gap-3 pb-4 border-b border-neutral-200/80 dark:border-[#263D37]">
+          <span className="material-symbols-outlined text-[34px] text-[#0F5C4D] dark:text-emerald-400 mt-1 shrink-0">
+            {page.icon || "description"}
+          </span>
+          <input
+            type="text"
+            value={page.title}
+            onChange={(e) => updateMeta({ title: e.target.value })}
+            placeholder="Sin título"
+            className="w-full bg-transparent border-0 p-0 text-3xl sm:text-4xl font-bold tracking-tight text-neutral-950 dark:text-white focus:ring-0"
+          />
+        </div>
+
+        {/* Subpáginas hijas */}
+        {childPages.length > 0 && (
+          <div className="space-y-1.5">
+            <span className="label-tech">Subpáginas</span>
+            <div className="flex flex-wrap gap-2">
+              {childPages.map((child) => (
+                <Link
+                  key={child.id}
+                  href={`/paginas/${child.id}`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D] bg-white dark:bg-[#14211E] text-xs font-medium text-neutral-800 dark:text-neutral-200"
+                >
+                  <span className="material-symbols-outlined text-[15px] text-[#0F5C4D]">
+                    {child.icon || "description"}
+                  </span>
+                  {child.title || "Sin título"}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Editor por bloques */}
+        <BlockEditor
+          key={page.id}
+          pageId={page.id}
+          initialBlocks={page.blocks || []}
+          hostScope={page.scope}
+          hostProjectId={page.project_id}
+        />
+      </div>
+    </div>
+  );
+}

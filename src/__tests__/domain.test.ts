@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { dailyLogSchema } from "@/lib/schemas";
+import {
+  calculateProjectProgress,
+  canDeleteDeliverable,
+  canEditDeliverableDeadline,
+  filterAndSortDatabaseRows,
+} from "@/lib/domain";
+import type { DatabaseProperty, DatabaseRow } from "@/types/database";
+
+const UUID_1 = "11111111-1111-4111-8111-111111111111";
+const UUID_2 = "22222222-2222-4222-8222-222222222222";
+const UUID_3 = "33333333-3333-4333-8333-333333333333";
+
+describe("Reglas de bitácora diaria", () => {
+  it("acepta outcome 'cumplido' sin motivo obligatorio", () => {
+    const res = dailyLogSchema.safeParse({
+      project_id: UUID_1,
+      task_id: UUID_2,
+      deliverable_id: UUID_3,
+      log_date: "2026-12-22",
+      outcome: "cumplido",
+      reason: "",
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it("rechaza 'no_cumplido' cuando no se explica el por qué", () => {
+    const res = dailyLogSchema.safeParse({
+      project_id: UUID_1,
+      task_id: UUID_2,
+      deliverable_id: UUID_3,
+      log_date: "2026-12-22",
+      outcome: "no_cumplido",
+      reason: "  ",
+    });
+    expect(res.success).toBe(false);
+  });
+
+  it("rechaza 'parcial' sin motivo y acepta con motivo", () => {
+    const bad = dailyLogSchema.safeParse({
+      project_id: UUID_1,
+      task_id: UUID_2,
+      deliverable_id: UUID_3,
+      log_date: "2026-12-22",
+      outcome: "parcial",
+      reason: "",
+    });
+    expect(bad.success).toBe(false);
+
+    const ok = dailyLogSchema.safeParse({
+      project_id: UUID_1,
+      task_id: UUID_2,
+      deliverable_id: UUID_3,
+      log_date: "2026-12-22",
+      outcome: "parcial",
+      reason: "Falta confirmación de diseño final.",
+    });
+    expect(ok.success).toBe(true);
+  });
+
+  it("permite reportar directamente sobre una tarea (deliverable_id null)", () => {
+    const ok = dailyLogSchema.safeParse({
+      project_id: UUID_1,
+      task_id: UUID_2,
+      deliverable_id: null,
+      log_date: "2026-12-22",
+      outcome: "cumplido",
+      reason: "",
+    });
+    expect(ok.success).toBe(true);
+  });
+});
+
+describe("Cálculo de progreso de proyectos", () => {
+  it("devuelve 0 si no hay tareas ni entregables", () => {
+    expect(calculateProjectProgress([], [])).toBe(0);
+  });
+
+  it("pondera tareas y entregables correctamente", () => {
+    const progress = calculateProjectProgress(
+      [{ status: "completada" }, { status: "por_hacer" }],
+      [{ status: "cumplido" }, { status: "parcial" }]
+    );
+    // Tareas = 50%, Entregables = 75% => promedio 63%
+    expect(progress).toBe(63);
+  });
+});
+
+describe("Permisos de fechas límite en entregables", () => {
+  it("impide que un miembro reprograme o borre un entregable bloqueado por admin", () => {
+    const deliv = { is_deadline_locked: true, created_by: "admin-id" };
+    expect(canEditDeliverableDeadline("member", "member-id", deliv)).toBe(false);
+    expect(canDeleteDeliverable("member", "member-id", deliv)).toBe(false);
+    expect(canEditDeliverableDeadline("admin", "admin-id", deliv)).toBe(true);
+  });
+
+  it("permite que un miembro edite su propio entregable no bloqueado", () => {
+    const deliv = { is_deadline_locked: false, created_by: "member-id" };
+    expect(canEditDeliverableDeadline("member", "member-id", deliv)).toBe(true);
+    expect(canDeleteDeliverable("member", "member-id", deliv)).toBe(true);
+  });
+});
+
+describe("Motor de filtros y ordenamiento de bases de datos", () => {
+  const props: DatabaseProperty[] = [
+    {
+      id: "p_status",
+      database_id: "db1",
+      name: "Estado",
+      type: "select",
+      config: { options: [{ id: "done", label: "Listo", color: "emerald" }] },
+      position: 1,
+      created_at: "",
+    },
+    {
+      id: "p_score",
+      database_id: "db1",
+      name: "Puntos",
+      type: "number",
+      config: {},
+      position: 2,
+      created_at: "",
+    },
+  ];
+
+  const rows: DatabaseRow[] = [
+    { id: "1", database_id: "db1", page_id: "pg1", title: "Beta", values: { p_status: "done", p_score: 5 }, cover_url: null, position: 1, created_by: "u1", created_at: "", updated_at: "" },
+    { id: "2", database_id: "db1", page_id: "pg2", title: "Alfa", values: { p_status: "todo", p_score: 20 }, cover_url: null, position: 2, created_by: "u1", created_at: "", updated_at: "" },
+    { id: "3", database_id: "db1", page_id: "pg3", title: "Gamma", values: { p_status: "done", p_score: 12 }, cover_url: null, position: 3, created_by: "u1", created_at: "", updated_at: "" },
+  ];
+
+  it("filtra por propiedad select y ordena por número descendente", () => {
+    const out = filterAndSortDatabaseRows(
+      rows,
+      props,
+      [{ id: "f1", propertyId: "p_status", operator: "equals", value: "done" }],
+      [{ propertyId: "p_score", direction: "desc" }]
+    );
+    expect(out.map((r) => r.title)).toEqual(["Gamma", "Beta"]);
+  });
+
+  it("ordena por título ascendente", () => {
+    const out = filterAndSortDatabaseRows(
+      rows,
+      props,
+      [],
+      [{ propertyId: "_title", direction: "asc" }]
+    );
+    expect(out.map((r) => r.title)).toEqual(["Alfa", "Beta", "Gamma"]);
+  });
+});

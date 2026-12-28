@@ -1,0 +1,376 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { apiFetch } from "@/lib/api-client";
+import { useWorkspace } from "@/components/layout/WorkspaceContext";
+import { useToast } from "@/components/layout/ToastProvider";
+import {
+  IMPORTANCE_META,
+  PROJECT_PHASE_META,
+  PROJECT_PLATFORM_META,
+  PROJECT_STATUS_META,
+} from "@/lib/domain";
+import { getInitials } from "@/lib/utils";
+import type {
+  ImportanceLevel,
+  Project,
+  ProjectPhase,
+  ProjectPlatform,
+  ProjectRole,
+  ProjectStatus,
+} from "@/types/database";
+
+interface CreateProjectModalProps {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (project: Project) => void;
+}
+
+export default function CreateProjectModal({
+  open,
+  onClose,
+  onCreated,
+}: CreateProjectModalProps) {
+  const { profile, profiles, refreshWorkspace } = useWorkspace();
+  const toast = useToast();
+  const [roles, setRoles] = useState<ProjectRole[]>([]);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [phase, setPhase] = useState<ProjectPhase>("diseno");
+  const [platform, setPlatform] = useState<ProjectPlatform>("revit");
+  const [activity, setActivity] = useState("");
+  const [statusNote, setStatusNote] = useState("");
+  const [status, setStatus] = useState<ProjectStatus>("planificacion");
+  const [importance, setImportance] = useState<ImportanceLevel>("media");
+  const [startDate, setStartDate] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [selectedMembers, setSelectedMembers] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    apiFetch<{ roles: ProjectRole[] }>("/api/roles")
+      .then((data) => setRoles(data.roles || []))
+      .catch(() => undefined);
+  }, [open]);
+
+  if (!open) return null;
+
+  const toggleMember = (userId: string) => {
+    setSelectedMembers((prev) => {
+      const next = { ...prev };
+      if (userId in next) {
+        delete next[userId];
+      } else {
+        next[userId] = roles[0]?.id ?? "";
+      }
+      return next;
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !title.trim()) return;
+    setSaving(true);
+    try {
+      const members = Object.entries(selectedMembers).map(([userId, roleId]) => ({
+        userId,
+        roleId: roleId || null,
+      }));
+      const { project } = await apiFetch<{ project: Project }>("/api/projects", {
+        method: "POST",
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          client_name: clientName.trim(),
+          phase,
+          platform,
+          activity: activity.trim(),
+          status_note: statusNote.trim(),
+          status,
+          importance,
+          start_date: startDate || null,
+          due_date: dueDate || null,
+          members,
+        }),
+      });
+
+      toast.success("Proyecto creado", project.title);
+      setTitle("");
+      setDescription("");
+      setClientName("");
+      setPhase("diseno");
+      setPlatform("revit");
+      setActivity("");
+      setStatusNote("");
+      setStatus("planificacion");
+      setImportance("media");
+      setStartDate("");
+      setDueDate("");
+      setSelectedMembers({});
+      await refreshWorkspace();
+      onCreated(project);
+      onClose();
+    } catch (err) {
+      toast.error("No se pudo crear el proyecto", (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] bg-neutral-950/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto card-flat shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-[#263D37]">
+          <div>
+            <p className="text-[10px] font-mono-tech uppercase tracking-widest text-[#0F5C4D] dark:text-emerald-400">
+              Gestión de proyectos
+            </p>
+            <h2 className="text-base font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
+              Nuevo proyecto
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+            aria-label="Cerrar modal"
+          >
+            <span className="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="proj-title" className="label-tech">
+                Título del proyecto
+              </label>
+              <input
+                id="proj-title"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ej. Plaza Mundo Ahuachapán"
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label htmlFor="proj-client" className="label-tech">
+                Cliente
+              </label>
+              <input
+                id="proj-client"
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                placeholder="Ej. AGRISAL, ROBLE, SFORMA…"
+                className="input-field"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label htmlFor="proj-phase" className="label-tech">
+                Fase
+              </label>
+              <select
+                id="proj-phase"
+                value={phase}
+                onChange={(e) => setPhase(e.target.value as ProjectPhase)}
+                className="input-field"
+              >
+                {Object.entries(PROJECT_PHASE_META).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="proj-platform" className="label-tech">
+                Plataforma
+              </label>
+              <select
+                id="proj-platform"
+                value={platform}
+                onChange={(e) => setPlatform(e.target.value as ProjectPlatform)}
+                className="input-field"
+              >
+                {Object.entries(PROJECT_PLATFORM_META).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="proj-activity" className="label-tech">
+                Actividad principal
+              </label>
+              <input
+                id="proj-activity"
+                value={activity}
+                onChange={(e) => setActivity(e.target.value)}
+                placeholder="Ej. Diseño/Modelado, Planos Taller, PCC…"
+                className="input-field"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="proj-status-note" className="label-tech">
+                Nota corta de estado
+              </label>
+              <input
+                id="proj-status-note"
+                value={statusNote}
+                onChange={(e) => setStatusNote(e.target.value)}
+                placeholder="Ej. En revisión de interferencias / espera arq."
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label htmlFor="proj-desc" className="label-tech">
+                Descripción / Alcance
+              </label>
+              <input
+                id="proj-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Objetivo principal y contexto…"
+                className="input-field"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label htmlFor="proj-status" className="label-tech">
+                Estado inicial
+              </label>
+              <select
+                id="proj-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ProjectStatus)}
+                className="input-field"
+              >
+                {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="proj-imp" className="label-tech">
+                Importancia
+              </label>
+              <select
+                id="proj-imp"
+                value={importance}
+                onChange={(e) => setImportance(e.target.value as ImportanceLevel)}
+                className="input-field"
+              >
+                {Object.entries(IMPORTANCE_META).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="proj-start" className="label-tech">
+                Inicio
+              </label>
+              <input
+                id="proj-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="input-field font-mono-tech text-xs"
+              />
+            </div>
+            <div>
+              <label htmlFor="proj-due" className="label-tech">
+                Fecha de entrega
+              </label>
+              <input
+                id="proj-due"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="input-field font-mono-tech text-xs"
+              />
+            </div>
+          </div>
+
+          <div>
+            <span className="label-tech">Asignar usuarios y rol por proyecto</span>
+            <div className="border border-neutral-200 dark:border-[#263D37] rounded-sm divide-y divide-neutral-100 dark:divide-[#263D37] max-h-52 overflow-y-auto">
+              {profiles.filter((u) => u.is_active).map((u) => {
+                const checked = u.id in selectedMembers;
+                return (
+                  <div
+                    key={u.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 hover:bg-neutral-50 dark:hover:bg-[#1C2E29]/40"
+                  >
+                    <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-[180px]">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleMember(u.id)}
+                        className="rounded-sm border-neutral-300 text-[#0F5C4D] focus:ring-[#0F5C4D]"
+                      />
+                      <span className="w-6 h-6 rounded-sm bg-[#0F5C4D] text-white text-[10px] font-mono-tech font-semibold flex items-center justify-center">
+                        {getInitials(u.full_name, u.email)}
+                      </span>
+                      <span className="text-xs font-medium text-neutral-900 dark:text-white truncate">
+                        {u.full_name || u.email}
+                      </span>
+                    </label>
+                    {checked && (
+                      <select
+                        value={selectedMembers[u.id]}
+                        onChange={(e) =>
+                          setSelectedMembers((prev) => ({
+                            ...prev,
+                            [u.id]: e.target.value,
+                          }))
+                        }
+                        className="input-field py-1 text-xs w-44"
+                      >
+                        {roles.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="btn-secondary">
+              Cancelar
+            </button>
+            <button type="submit" disabled={saving} className="btn-primary">
+              {saving ? "Creando…" : "Crear proyecto"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

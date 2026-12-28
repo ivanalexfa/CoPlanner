@@ -1,0 +1,153 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cp-forest: #0F5C4D;
+  --cp-forest-hover: #0A4338;
+  --cp-mint: #10B981;
+  --cp-sage: #34D399;
+  --cp-slate: #334155;
+  --cp-dark: #0E1715;
+  --cp-canvas: #FAFBF9;
+  --cp-surface: #FFFFFF;
+  --cp-subtle: #F2F5F3;
+  --cp-border: #e5e7eb;
+  --cp-border-strong: #171717;
+  --cp-ink: #0a0a0a;
+  --cp-ink-muted: #6b7280;
+}
+
+.dark {
+  --cp-canvas: #0E1715;
+  --cp-surface: #14211E;
+  --cp-subtle: #1C2E29;
+  --cp-border: #263D37;
+  --cp-border-strong: #34D399;
+  --cp-ink: #f3f4f6;
+  --cp-ink-muted: #9ca3af;
+}
+
+html,
+body {
+  font-family: "Hanken Grotesk", system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  background-color: var(--cp-canvas);
+  color: var(--cp-ink);
+}
+
+.font-mono-tech {
+  font-family: "Space Grotesk", monospace;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+  line-height: 1;
+  user-select: none;
+  vertical-align: middle;
+}
+
+/* Utilidades de diseño CoPlanner */
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-none bg-[#0F5C4D] hover:bg-[#0F5C4D]/90 active:bg-[#0F5C4D]/80 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold tracking-wider uppercase transition;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-none border border-neutral-300 dark:border-[#263D37] hover:bg-neutral-900/[0.05] dark:hover:bg-white/[0.06] hover:border-neutral-400 dark:hover:border-emerald-400/70 bg-white dark:bg-[#14211E] text-neutral-800 dark:text-neutral-100 text-xs font-medium transition disabled:opacity-40;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-none text-neutral-600 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-900/[0.05] dark:hover:bg-white/[0.06] text-xs font-medium transition;
+  }
+
+  .input-field {
+    @apply w-full border-neutral-300 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-neutral-900 dark:text-neutral-100 rounded-none text-sm focus:border-[#0F5C4D] focus:ring-[#0F5C4D] placeholder:text-neutral-400;
+  }
+
+  .label-tech {
+    @apply block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1.5;
+  }
+
+  .card-flat {
+    @apply bg-white dark:bg-[#14211E] border border-neutral-200 dark:border-[#263D37] rounded-none;
+  }
+
+  .kicker-line {
+    @apply inline-flex items-center gap-2 text-[11px] font-mono-tech font-semibold tracking-[0.14em] uppercase text-[#0F5C4D] dark:text-[#34D399];
+  }
+}
+
+/* Estilos limpios para TipTap inline dentro de bloques */
+.ProseMirror {
+  outline: none;
+  min-height: 1.4em;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #9ca3af;
+  pointer-events: none;
+  height: 0;
+}
+
+.ProseMirror a {
+  color: #0F5C4D;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dark .ProseMirror a {
+  color: #34D399;
+}
+
+.ProseMirror code {
+  background-color: #F2F5F3;
+  color: #0F5C4D;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0px;
+  font-family: "Space Grotesk", monospace;
+  font-size: 0.875em;
+}
+
+.dark .ProseMirror code {
+  background-color: #1C2E29;
+  color: #6EE7B7;
+}
+
+.ProseMirror mark {
+  background-color: #fef08a;
+  color: #0a0a0a;
+  padding: 0.05rem 0.15rem;
+  border-radius: 0px;
+}
+
+/* Scrollbar sutil */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(115, 115, 115, 0.3);
+  border-radius: 0px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(115, 115, 115, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

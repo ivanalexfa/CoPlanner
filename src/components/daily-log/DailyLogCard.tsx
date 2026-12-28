@@ -1,0 +1,621 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { apiFetch } from "@/lib/api-client";
+import { useToast } from "@/components/layout/ToastProvider";
+import { dailyLogSchema } from "@/lib/schemas";
+import { BLOCKER_CATEGORY_LABEL, IMPORTANCE_META, OUTCOME_META } from "@/lib/domain";
+import { formatDateTime, formatShortDate, safeUrl } from "@/lib/utils";
+import type {
+  BlockerCategory,
+  DailyLog,
+  DailyLogOutcome,
+  EvidenceFile,
+  EvidenceLink,
+  ImportanceLevel,
+} from "@/types/database";
+
+export interface DailyWorkItem {
+  kind: "task" | "deliverable";
+  id: string;
+  projectId: string;
+  taskId: string;
+  deliverableId: string | null;
+  title: string;
+  description: string;
+  date: string | null;
+  importance: ImportanceLevel;
+  isLocked: boolean;
+  taskTitle: string;
+  projectTitle: string;
+}
+
+interface DailyLogCardProps {
+  item: DailyWorkItem;
+  logDate: string;
+  userId: string;
+  existingLog?: DailyLog | null;
+  onSaved: () => void;
+  compact?: boolean;
+  defaultExpanded?: boolean;
+  mode?: "task" | "log";
+}
+
+export default function DailyLogCard({
+  item,
+  logDate,
+  userId,
+  existingLog,
+  onSaved,
+  compact = false,
+  defaultExpanded = false,
+  mode = "task",
+}: DailyLogCardProps) {
+  const toast = useToast();
+  const [outcome, setOutcome] = useState<DailyLogOutcome>(
+    existingLog?.outcome || "cumplido"
+  );
+  const [reason, setReason] = useState(existingLog?.reason || "");
+  const [blocker, setBlocker] = useState<BlockerCategory>(
+    existingLog?.blocker_category || "ninguno"
+  );
+  const [notes, setNotes] = useState(existingLog?.notes || "");
+  const [links, setLinks] = useState<EvidenceLink[]>(existingLog?.evidence_links || []);
+  const [files, setFiles] = useState<EvidenceFile[]>(existingLog?.evidence_files || []);
+  const [linkLabel, setLinkLabel] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [expanded, setExpanded] = useState(Boolean(defaultExpanded));
+
+  const fileUrl = (path: string) =>
+    `/api/files/log-evidences/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+  useEffect(() => {
+    setOutcome(existingLog?.outcome || "cumplido");
+    setReason(existingLog?.reason || "");
+    setBlocker(existingLog?.blocker_category || "ninguno");
+    setNotes(existingLog?.notes || "");
+    setLinks(existingLog?.evidence_links || []);
+    setFiles(existingLog?.evidence_files || []);
+  }, [existingLog]);
+
+  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("bucket", "log-evidences");
+      formData.append("folder", `${item.projectId}/${userId}`);
+      const saved = await apiFetch<{ path: string; fileName: string; size: number }>(
+        "/api/uploads",
+        { method: "POST", body: formData }
+      );
+      setFiles((prev) => [
+        ...prev,
+        {
+          name: file.name,
+          path: saved.path,
+          size: saved.size,
+          mimeType: file.type || "application/octet-stream",
+        },
+      ]);
+      toast.success("Evidencia adjunta", file.name);
+    } catch (err) {
+      toast.error("No se pudo subir la evidencia", (err as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleAddLink = () => {
+    if (!safeUrl(linkUrl)) {
+      toast.error("Enlace inválido", "Debe iniciar con https:// o http://");
+      return;
+    }
+    setLinks((prev) => [
+      ...prev,
+      { label: linkLabel.trim() || linkUrl.trim(), url: linkUrl.trim() },
+    ]);
+    setLinkLabel("");
+    setLinkUrl("");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+
+    const parsed = dailyLogSchema.safeParse({
+      project_id: item.projectId,
+      task_id: item.taskId,
+      deliverable_id: item.deliverableId,
+      log_date: logDate,
+      outcome,
+      reason,
+      blocker_category: blocker,
+      notes,
+      evidence_links: links,
+    });
+
+    if (!parsed.success) {
+      const firstErr = parsed.error.issues[0]?.message || "Revisa los campos obligatorios.";
+      setErrorMsg(firstErr);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        outcome: parsed.data.outcome,
+        reason: parsed.data.reason,
+        blocker_category: parsed.data.blocker_category,
+        notes: parsed.data.notes,
+        evidence_links: parsed.data.evidence_links,
+        evidence_files: files,
+      };
+
+      if (existingLog) {
+        await apiFetch(`/api/daily-logs/${existingLog.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+        toast.success("Bitácora actualizada", "Tu edición quedó registrada en el historial.");
+      } else {
+        await apiFetch("/api/daily-logs", {
+          method: "POST",
+          body: JSON.stringify({
+            project_id: item.projectId,
+            task_id: item.taskId,
+            deliverable_id: item.deliverableId,
+            log_date: logDate,
+            ...payload,
+          }),
+        });
+        toast.success("Reporte guardado", item.title);
+      }
+
+      setExpanded(false);
+      onSaved();
+    } catch (err) {
+      setErrorMsg((err as Error).message || "No se pudo guardar el reporte.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const imp = IMPORTANCE_META[item.importance];
+  const savedBadge = existingLog ? OUTCOME_META[existingLog.outcome] : null;
+  const needsReason = outcome === "parcial" || outcome === "no_cumplido";
+  const kindBadge =
+    item.kind === "task"
+      ? {
+          label: "Tarea",
+          cls: "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600",
+        }
+      : {
+          label: "Entregable",
+          cls: "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
+        };
+
+  // Vista compacta para tareas/entregables ya reportados dentro de la pestaña "Tareas"
+  if (compact && existingLog && !expanded) {
+    const commentCount = existingLog.comments?.length || 0;
+    return (
+      <div className="card-flat px-3.5 py-2.5 bg-neutral-50/70 dark:bg-[#0E1715]/40 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+          {savedBadge && (
+            <span
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold shrink-0 ${savedBadge.badgeClass}`}
+            >
+              <span className="material-symbols-outlined text-[13px]">{savedBadge.icon}</span>
+              {savedBadge.label}
+            </span>
+          )}
+          <Link
+            href={`/proyectos/${item.projectId}/tareas/${item.taskId}`}
+            className={`text-xs font-medium truncate hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition ${
+              existingLog.outcome === "cumplido"
+                ? "line-through text-neutral-500 dark:text-neutral-400"
+                : "text-neutral-800 dark:text-neutral-200"
+            }`}
+          >
+            {item.title}
+          </Link>
+          <span className="text-[11px] font-mono-tech text-neutral-400 truncate max-w-[180px]">
+            {item.projectTitle}
+          </span>
+          {commentCount > 0 && (
+            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 border border-[#0F5C4D]/30 bg-[#0F5C4D]/[0.06] text-[#0F5C4D] dark:text-emerald-400 text-[10px] font-mono-tech">
+              <span className="material-symbols-outlined text-[12px]">chat_bubble</span>
+              {commentCount}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="btn-ghost py-1 px-2 text-[11px] shrink-0"
+        >
+          Ver / Editar
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card-flat overflow-hidden">
+      <div className="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="space-y-1 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === "log" && existingLog && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[10px] font-mono-tech uppercase text-neutral-600 dark:text-neutral-300">
+                <span className="material-symbols-outlined text-[12px]">event</span>
+                {formatShortDate(existingLog.log_date)}
+              </span>
+            )}
+            <span className={`inline-flex items-center px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${kindBadge.cls}`}>
+              {kindBadge.label}
+            </span>
+            <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${imp.badgeClass}`}>
+              {imp.label}
+            </span>
+            <Link
+              href={`/proyectos/${item.projectId}/tareas/${item.taskId}`}
+              className="text-[11px] font-mono-tech text-neutral-500 hover:text-[#0F5C4D] dark:hover:text-emerald-400 truncate"
+            >
+              {item.kind === "task"
+                ? item.projectTitle
+                : `${item.projectTitle} / ${item.taskTitle}`}
+            </Link>
+            {mode !== "log" && item.date && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech text-neutral-400">
+                <span className="material-symbols-outlined text-[13px]">
+                  {item.isLocked ? "lock" : "event"}
+                </span>
+                {formatShortDate(item.date)}
+              </span>
+            )}
+          </div>
+
+          <Link
+            href={`/proyectos/${item.projectId}/tareas/${item.taskId}`}
+            className="block text-sm font-bold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition"
+          >
+            {item.title}
+          </Link>
+          {mode !== "log" && item.description && (
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              {item.description}
+            </p>
+          )}
+          {existingLog?.edited_at && (
+            <p className="text-[10px] font-mono-tech uppercase tracking-wider text-amber-700 dark:text-amber-400">
+              Editado el {formatDateTime(existingLog.edited_at)}
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {savedBadge && (
+            <span className={`inline-flex items-center gap-1 px-2 py-1 border text-[10px] font-mono-tech uppercase font-semibold ${savedBadge.badgeClass}`}>
+              <span className="material-symbols-outlined text-[14px]">{savedBadge.icon}</span>
+              {savedBadge.label}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="btn-secondary py-1.5 px-2.5 text-[11px]"
+          >
+            {existingLog
+              ? expanded
+                ? "Ocultar"
+                : "Editar explicación"
+              : expanded
+                ? "Cerrar"
+                : "Reportar"}
+          </button>
+        </div>
+      </div>
+
+      {/* Detalle estructurado de bitácora (visible en pestaña Bitácoras cuando no se está editando) */}
+      {mode === "log" && existingLog && !expanded && (
+        <div className="px-4 py-3 border-t border-neutral-100 dark:border-[#263D37] space-y-2.5 text-xs">
+          {(existingLog.reason || (existingLog.blocker_category && existingLog.blocker_category !== "ninguno")) && (
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-mono-tech uppercase tracking-widest text-[#B91C1C] font-semibold">
+                  Motivo / bloqueo
+                </span>
+                {existingLog.blocker_category && existingLog.blocker_category !== "ninguno" && (
+                  <span className="px-1.5 py-0.5 border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-[#B91C1C] dark:text-red-300 text-[10px] font-mono-tech uppercase">
+                    {BLOCKER_CATEGORY_LABEL[existingLog.blocker_category] || existingLog.blocker_category}
+                  </span>
+                )}
+              </div>
+              {existingLog.reason && (
+                <p className="text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap">
+                  {existingLog.reason}
+                </p>
+              )}
+            </div>
+          )}
+
+          {existingLog.notes && (
+            <div className="space-y-0.5">
+              <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-400">
+                Notas / avances
+              </span>
+              <p className="text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap">
+                {existingLog.notes}
+              </p>
+            </div>
+          )}
+
+          {((existingLog.evidence_files?.length || 0) > 0 || (existingLog.evidence_links?.length || 0) > 0) && (
+            <div className="space-y-1">
+              <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-400">
+                Evidencias
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {(existingLog.evidence_files || []).map((f) => (
+                  <a
+                    key={f.path}
+                    href={fileUrl(f.path)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#0F5C4D] transition"
+                  >
+                    <span className="material-symbols-outlined text-[14px] text-[#0F5C4D]">
+                      attach_file
+                    </span>
+                    <span className="max-w-[180px] truncate">{f.name}</span>
+                  </a>
+                ))}
+                {(existingLog.evidence_links || []).map((l, idx) => (
+                  <a
+                    key={`${l.url}-${idx}`}
+                    href={safeUrl(l.url) || "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#10B981] transition"
+                  >
+                    <span className="material-symbols-outlined text-[14px] text-[#10B981]">
+                      link
+                    </span>
+                    <span className="max-w-[180px] truncate">{l.label}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!existingLog.reason &&
+            !existingLog.notes &&
+            (!existingLog.evidence_files || existingLog.evidence_files.length === 0) &&
+            (!existingLog.evidence_links || existingLog.evidence_links.length === 0) && (
+              <p className="text-[11px] text-neutral-400 italic">
+                Reporte registrado sin notas adicionales.
+              </p>
+            )}
+        </div>
+      )}
+
+      {/* Comentarios del Admin visibles siempre */}
+      {existingLog?.comments && existingLog.comments.length > 0 && (
+        <div className="px-4 py-3 bg-[#0F5C4D]/[0.04] border-t border-neutral-200 dark:border-[#263D37] space-y-2">
+          <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-[#0F5C4D] dark:text-emerald-400">
+            Comentarios de administración
+          </span>
+          {existingLog.comments.map((c) => (
+            <div key={c.id} className="text-xs space-y-0.5">
+              <p className="text-neutral-800 dark:text-neutral-200">{c.body}</p>
+              <p className="text-[10px] font-mono-tech text-neutral-400">
+                {c.author?.full_name || "Admin"} · {formatDateTime(c.created_at)}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {expanded && (
+        <form
+          onSubmit={handleSubmit}
+          className="px-4 pb-4 pt-3 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/70 dark:bg-[#0E1715]/40 space-y-4"
+        >
+          <div className="space-y-1.5">
+            <span className="label-tech">
+              {item.kind === "task"
+                ? "¿Se cumplió la tarea del día?"
+                : "¿Se cumplió el entregable del día?"}
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {(["cumplido", "parcial", "no_cumplido"] as DailyLogOutcome[]).map((opt) => {
+                const meta = OUTCOME_META[opt];
+                const active = outcome === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setOutcome(opt)}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 border text-xs font-semibold transition ${
+                      active
+                        ? `${meta.badgeClass} ring-1 ring-current`
+                        : "bg-white dark:bg-[#14211E] border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[16px]">{meta.icon}</span>
+                    {meta.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {needsReason && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="md:col-span-2">
+                <label className="label-tech text-[#B91C1C]">
+                  ¿Por qué no se cumplió / qué falta? (Obligatorio)
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Explica brevemente el bloqueo o la razón del retraso…"
+                  className="input-field text-xs"
+                />
+              </div>
+              <div>
+                <label className="label-tech">Categoría de bloqueo</label>
+                <select
+                  value={blocker}
+                  onChange={(e) => setBlocker(e.target.value as BlockerCategory)}
+                  className="input-field text-xs"
+                >
+                  {Object.entries(BLOCKER_CATEGORY_LABEL).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="label-tech">Notas / avances del día (opcional)</label>
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Resumen de lo realizado, acuerdos o siguiente paso…"
+              className="input-field text-xs"
+            />
+          </div>
+
+          {/* Evidencias */}
+          <div className="space-y-2">
+            <span className="label-tech">Evidencias (archivos, imágenes o enlaces)</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="btn-secondary py-1.5 px-2.5 text-[11px] cursor-pointer">
+                <span className="material-symbols-outlined text-[15px]">upload</span>
+                {uploading ? "Subiendo…" : "Adjuntar archivo / imagen"}
+                <input
+                  type="file"
+                  className="sr-only"
+                  disabled={uploading}
+                  onChange={handleUploadFile}
+                />
+              </label>
+
+              <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[240px]">
+                <input
+                  type="text"
+                  value={linkLabel}
+                  onChange={(e) => setLinkLabel(e.target.value)}
+                  placeholder="Etiqueta"
+                  className="input-field py-1.5 text-xs w-28"
+                />
+                <input
+                  type="url"
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  placeholder="https://enlace-evidencia…"
+                  className="input-field py-1.5 text-xs flex-1 min-w-[140px]"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddLink}
+                  className="btn-secondary py-1.5 px-2 text-[11px]"
+                >
+                  Añadir
+                </button>
+              </div>
+            </div>
+
+            {(files.length > 0 || links.length > 0) && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {files.map((f, idx) => (
+                  <span
+                    key={f.path}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-[11px]"
+                  >
+                    <span className="material-symbols-outlined text-[14px] text-[#0F5C4D]">
+                      attach_file
+                    </span>
+                    <a
+                      href={fileUrl(f.path)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:underline max-w-[160px] truncate"
+                    >
+                      {f.name}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
+                      className="text-neutral-400 hover:text-[#B91C1C]"
+                    >
+                      <span className="material-symbols-outlined text-[13px]">close</span>
+                    </button>
+                  </span>
+                ))}
+                {links.map((l, idx) => (
+                  <span
+                    key={`${l.url}-${idx}`}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-[11px]"
+                  >
+                    <span className="material-symbols-outlined text-[14px] text-[#10B981]">
+                      link
+                    </span>
+                    <a
+                      href={safeUrl(l.url) || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:underline max-w-[160px] truncate"
+                    >
+                      {l.label}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setLinks((prev) => prev.filter((_, i) => i !== idx))}
+                      className="text-neutral-400 hover:text-[#B91C1C]"
+                    >
+                      <span className="material-symbols-outlined text-[13px]">close</span>
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {errorMsg && (
+            <p className="text-xs text-[#B91C1C] bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 px-3 py-2">
+              {errorMsg}
+            </p>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <span className="text-[10px] font-mono-tech text-neutral-400">
+              Las fechas límite no pueden reprogramarse desde la bitácora.
+            </span>
+            <button type="submit" disabled={saving} className="btn-primary py-1.5">
+              {saving
+                ? "Guardando…"
+                : existingLog
+                  ? "Guardar cambios"
+                  : "Guardar en bitácora"}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
