@@ -2,9 +2,11 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { addDays, format, subDays } from "date-fns";
 import { apiFetch, subscribeRealtime } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import DailyLogCard, { type DailyWorkItem } from "@/components/daily-log/DailyLogCard";
+import { isItemOverdue } from "@/lib/domain";
 import { formatShortDate, getTodayISO } from "@/lib/utils";
 import type {
   DailyLog,
@@ -25,8 +27,16 @@ function MiDiaContent() {
 
   const initialTab: MiDiaTab =
     searchParams.get("tab") === "bitacoras" ? "bitacoras" : "tareas";
+  const todayISO = useMemo(() => getTodayISO(), []);
   const [activeTab, setActiveTab] = useState<MiDiaTab>(initialTab);
-  const [selectedDate, setSelectedDate] = useState(getTodayISO());
+  const [selectedDate, setSelectedDate] = useState(todayISO);
+  const isFutureDate = selectedDate > todayISO;
+  const isToday = selectedDate === todayISO;
+  const shiftDate = (delta: number) => {
+    const base = new Date(`${selectedDate}T12:00:00`);
+    const next = delta > 0 ? addDays(base, delta) : subDays(base, Math.abs(delta));
+    setSelectedDate(format(next, "yyyy-MM-dd"));
+  };
   const [showReportedCompact, setShowReportedCompact] = useState(true);
   const [logScope, setLogScope] = useState<LogScope>("day");
   const [outcomeFilter, setOutcomeFilter] = useState<"" | DailyLogOutcome>("");
@@ -214,26 +224,29 @@ function MiDiaContent() {
     );
 
     const overdueTasks = assignedTasks
-      .filter(
-        (t) =>
-          Boolean(t.due_date) &&
-          (t.due_date as string) < selectedDate &&
-          t.status !== "completada" &&
-          !loggedTaskIds.has(t.id)
+      .filter((t) =>
+        isItemOverdue(
+          t.due_date,
+          todayISO,
+          t.status === "completada",
+          loggedTaskIds.has(t.id)
+        )
       )
       .map(taskToItem);
 
     const overdueDelivs = deliverables
-      .filter(
-        (d) =>
-          d.target_date < selectedDate &&
-          d.status !== "cumplido" &&
-          !loggedDeliverableIds.has(d.id)
+      .filter((d) =>
+        isItemOverdue(
+          d.target_date,
+          todayISO,
+          d.status === "cumplido",
+          loggedDeliverableIds.has(d.id)
+        )
       )
       .map(deliverableToItem);
 
     return [...overdueTasks, ...overdueDelivs];
-  }, [assignedTasks, deliverables, logs, selectedDate, taskToItem, deliverableToItem]);
+  }, [assignedTasks, deliverables, logs, todayISO, taskToItem, deliverableToItem]);
 
   const undatedTasks = useMemo<DailyWorkItem[]>(() => {
     return assignedTasks
@@ -305,43 +318,85 @@ function MiDiaContent() {
 
         <div className="shrink-0 space-y-1">
           <label htmlFor="log-date" className="label-tech mb-1">
-            Fecha de reporte
+            {isFutureDate ? "Fecha a planear" : "Fecha de reporte"}
           </label>
-          <input
-            id="log-date"
-            type="date"
-            value={selectedDate}
-            max={getTodayISO()}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="input-field font-mono-tech text-xs"
-          />
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => shiftDate(-1)}
+              className="btn-secondary p-2"
+              aria-label="Día anterior"
+              title="Día anterior"
+            >
+              <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+            </button>
+            <input
+              id="log-date"
+              type="date"
+              value={selectedDate}
+              onChange={(e) => {
+                if (e.target.value) setSelectedDate(e.target.value);
+              }}
+              className="input-field font-mono-tech text-xs w-auto"
+            />
+            <button
+              type="button"
+              onClick={() => shiftDate(1)}
+              className="btn-secondary p-2"
+              aria-label="Día siguiente"
+              title="Día siguiente"
+            >
+              <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedDate(todayISO)}
+              disabled={isToday}
+              className="btn-secondary py-2 px-2.5 text-[11px] font-mono-tech uppercase"
+            >
+              Hoy
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Resumen — tira continua */}
-      <section className="border-y border-neutral-200/80 dark:border-[#263D37] bg-white dark:bg-[#14211E] py-5">
+      {isFutureDate && (
+        <div className="border border-[#0F5C4D]/30 dark:border-emerald-700/60 bg-[#0F5C4D]/[0.04] dark:bg-emerald-950/30 px-4 py-3 flex items-start gap-2.5 text-xs text-neutral-700 dark:text-neutral-200">
+          <span className="material-symbols-outlined text-[18px] text-[#0F5C4D] dark:text-emerald-400 shrink-0 mt-0.5">
+            event_upcoming
+          </span>
+          <p className="leading-relaxed">
+            <strong className="text-neutral-950 dark:text-white">Planeación futura</strong>
+            {" · "}
+            Si ya completaste una entrega programada para esta fecha, puedes reportarla anticipadamente como cumplida.
+          </p>
+        </div>
+      )}
+
+      {/* Resumen — tira continua compacta */}
+      <section className="border-y border-neutral-200/80 dark:border-[#263D37] bg-white dark:bg-[#14211E] py-3.5">
         <div className="grid grid-cols-3 divide-x divide-neutral-200/80 dark:divide-[#263D37]">
           <div className="px-4 sm:px-6">
-            <span className="block text-3xl font-light font-mono-tech tabular-nums text-neutral-950 dark:text-white">
+            <span className="block text-2xl font-light font-mono-tech tabular-nums text-neutral-950 dark:text-white">
               {pendingDayItems.length}
             </span>
-            <p className="text-xs uppercase tracking-wider text-neutral-400 font-medium mt-1 font-mono-tech">
-              Pendientes hoy
+            <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
+              {isFutureDate ? "Programadas" : isToday ? "Pendientes hoy" : "Pendientes del día"}
             </p>
           </div>
           <div className="px-4 sm:px-6">
-            <span className="block text-3xl font-light font-mono-tech tabular-nums text-[#0F5C4D] dark:text-emerald-400">
+            <span className="block text-2xl font-light font-mono-tech tabular-nums text-[#0F5C4D] dark:text-emerald-400">
               {reportedToday}/{dayItems.length}
             </span>
-            <p className="text-xs uppercase tracking-wider text-neutral-400 font-medium mt-1 font-mono-tech">
-              Reportadas
+            <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
+              {isFutureDate ? "Adelantadas" : "Reportadas"}
             </p>
           </div>
           <div className="px-4 sm:px-6">
-            <span className="block text-3xl font-light font-mono-tech tabular-nums text-[#B91C1C]">
+            <span className="block text-2xl font-light font-mono-tech tabular-nums text-[#B91C1C] dark:text-red-400">
               {overdueItems.length}
             </span>
-            <p className="text-xs uppercase tracking-wider text-neutral-400 font-medium mt-1 font-mono-tech">
+            <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
               Atrasadas
             </p>
           </div>
@@ -426,67 +481,86 @@ function MiDiaContent() {
       </div>
 
       {loading ? (
-        <div className="card-flat p-10 text-center text-xs font-mono-tech uppercase text-neutral-400">
+        <div className="card-flat p-10 text-center text-xs font-mono-tech uppercase text-neutral-500 dark:text-neutral-400">
           Cargando bitácora…
         </div>
       ) : activeTab === "tareas" ? (
         <div className="space-y-8">
           {/* Atrasadas sin reportar */}
-          {overdueItems.length > 0 && (
-            <section className="space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-[#B91C1C]">
-                  warning
+          {overdueItems.length > 0 &&
+            (isFutureDate ? (
+              <div className="border border-red-200 dark:border-red-900/70 bg-red-50/60 dark:bg-red-950/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-2 text-[#B91C1C] dark:text-red-300 font-medium">
+                  <span className="material-symbols-outlined text-[18px]">warning</span>
+                  Tienes {overdueItems.length}{" "}
+                  {overdueItems.length === 1 ? "entrega atrasada" : "entregas atrasadas"} sin reportar.
                 </span>
-                <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-[#B91C1C]">
-                  Atrasadas sin reportar ({overdueItems.length})
-                </h2>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(todayISO)}
+                  className="btn-secondary py-1 px-2.5 text-[11px]"
+                >
+                  Ir a hoy
+                </button>
               </div>
-              <div className="space-y-3">
-                {overdueItems.map((item) => (
-                  <DailyLogCard
-                    key={item.id}
-                    item={item}
-                    logDate={selectedDate}
-                    userId={profile!.id}
-                    existingLog={getLogForItem(item)}
-                    defaultExpanded={false}
-                    onSaved={loadData}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
+            ) : (
+              <section className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-[#B91C1C] dark:text-red-400">
+                    warning
+                  </span>
+                  <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-[#B91C1C] dark:text-red-400">
+                    Atrasadas sin reportar ({overdueItems.length})
+                  </h2>
+                </div>
+                <div className="space-y-3">
+                  {overdueItems.map((item) => (
+                    <DailyLogCard
+                      key={item.id}
+                      item={item}
+                      logDate={selectedDate}
+                      userId={profile!.id}
+                      existingLog={getLogForItem(item)}
+                      defaultExpanded={false}
+                      isFutureDate={false}
+                      onSaved={loadData}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
 
           {/* Pendientes del día */}
           <section className="space-y-3">
             <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-700 dark:text-neutral-200">
-              Pendientes para {formatShortDate(selectedDate)} ({pendingDayItems.length})
+              {isFutureDate ? "Programadas para" : "Pendientes para"}{" "}
+              {formatShortDate(selectedDate)} ({pendingDayItems.length})
             </h2>
             {dayItems.length === 0 ? (
               <div className="card-flat p-10 text-center space-y-2">
-                <span className="material-symbols-outlined text-[36px] text-neutral-300">
+                <span className="material-symbols-outlined text-[36px] text-neutral-300 dark:text-neutral-600">
                   event_available
                 </span>
                 <p className="text-sm font-semibold text-neutral-900 dark:text-white">
                   No tienes tareas ni entregables programados para esta fecha.
                 </p>
-                <p className="text-xs text-neutral-500">
-                  Cuando te asignen tareas o desgloses entregables diarios para hoy, aparecerán aquí.
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Cuando te asignen tareas o desgloses entregables diarios para esta fecha, aparecerán aquí.
                 </p>
               </div>
             ) : pendingDayItems.length === 0 ? (
               <div className="card-flat px-5 py-4 flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-xs font-medium text-[#0F5C4D] dark:text-emerald-400">
                   <span className="material-symbols-outlined text-[18px]">check_circle</span>
-                  Todas tus tareas de hoy ya tienen bitácora registrada.
+                  Todas tus tareas de {isToday ? "hoy" : formatShortDate(selectedDate)} ya tienen bitácora registrada.
                 </span>
                 <button
                   type="button"
                   onClick={() => setActiveTab("bitacoras")}
-                  className="text-[11px] font-mono-tech uppercase tracking-wider text-neutral-500 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
+                  className="inline-flex items-center gap-1 text-[11px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                 >
-                  Ver en Bitácoras →
+                  Ver en Bitácoras
+                  <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
                 </button>
               </div>
             ) : (
@@ -499,6 +573,7 @@ function MiDiaContent() {
                     userId={profile!.id}
                     existingLog={null}
                     defaultExpanded={false}
+                    isFutureDate={isFutureDate}
                     onSaved={loadData}
                   />
                 ))}
@@ -521,6 +596,7 @@ function MiDiaContent() {
                     userId={profile!.id}
                     existingLog={null}
                     defaultExpanded={false}
+                    isFutureDate={isFutureDate}
                     onSaved={loadData}
                   />
                 ))}
@@ -528,7 +604,7 @@ function MiDiaContent() {
             </section>
           )}
 
-          {/* Ya reportadas hoy (vista compacta colapsable) */}
+          {/* Ya reportadas en la fecha (vista compacta colapsable) */}
           {reportedTodayEntries.length > 0 && (
             <section className="space-y-2.5 pt-2 border-t border-neutral-200 dark:border-[#263D37]">
               <button
@@ -540,9 +616,14 @@ function MiDiaContent() {
                   <span className="material-symbols-outlined text-[16px] text-[#0F5C4D] dark:text-emerald-400">
                     {showReportedCompact ? "expand_more" : "chevron_right"}
                   </span>
-                  Ya reportadas hoy ({reportedTodayEntries.length})
+                  {isFutureDate
+                    ? `Adelantadas para ${formatShortDate(selectedDate)}`
+                    : isToday
+                      ? "Ya reportadas hoy"
+                      : `Ya reportadas (${formatShortDate(selectedDate)})`}{" "}
+                  ({reportedTodayEntries.length})
                 </span>
-                <span className="text-[11px] font-mono-tech text-neutral-400">
+                <span className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
                   {showReportedCompact ? "Contraer" : "Mostrar"}
                 </span>
               </button>
@@ -558,6 +639,7 @@ function MiDiaContent() {
                       existingLog={log}
                       compact
                       defaultExpanded={false}
+                      isFutureDate={log.log_date > todayISO}
                       onSaved={loadData}
                     />
                   ))}
@@ -592,6 +674,7 @@ function MiDiaContent() {
                 existingLog={log}
                 mode="log"
                 defaultExpanded={false}
+                isFutureDate={log.log_date > todayISO}
                 onSaved={loadData}
               />
             ))
@@ -607,7 +690,7 @@ export default function MiDiaPage() {
     <Suspense
       fallback={
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="card-flat p-10 text-center text-xs font-mono-tech uppercase text-neutral-400">
+          <div className="card-flat p-10 text-center text-xs font-mono-tech uppercase text-neutral-500 dark:text-neutral-400">
             Cargando bitácora…
           </div>
         </div>

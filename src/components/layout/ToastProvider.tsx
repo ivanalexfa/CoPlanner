@@ -51,10 +51,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((item) => {
           const border =
             item.variant === "success"
-              ? "border-emerald-700/40"
+              ? "border-emerald-700/40 dark:border-emerald-600/50"
               : item.variant === "error"
-                ? "border-[#B91C1C]/40"
-                : "border-[#0F5C4D]/40";
+                ? "border-[#B91C1C]/40 dark:border-red-500/50"
+                : "border-[#0F5C4D]/40 dark:border-emerald-500/50";
           const icon =
             item.variant === "success"
               ? "check_circle"
@@ -63,10 +63,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 : "info";
           const iconColor =
             item.variant === "success"
-              ? "text-emerald-700"
+              ? "text-emerald-700 dark:text-emerald-400"
               : item.variant === "error"
-                ? "text-[#B91C1C]"
-                : "text-[#0F5C4D]";
+                ? "text-[#B91C1C] dark:text-red-400"
+                : "text-[#0F5C4D] dark:text-emerald-400";
 
           return (
             <div

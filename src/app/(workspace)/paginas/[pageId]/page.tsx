@@ -28,6 +28,7 @@ export default function DynamicPageView() {
   const [page, setPage] = useState<PageRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [showIcons, setShowIcons] = useState(false);
+  const [showCoverMenu, setShowCoverMenu] = useState(false);
 
   const loadPage = useCallback(async () => {
     setLoading(true);
@@ -185,7 +186,7 @@ export default function DynamicPageView() {
 
       <div className="max-w-4xl mx-auto px-4 sm:px-8 pt-6 space-y-6">
         {/* Breadcrumbs */}
-        <nav className="flex flex-wrap items-center gap-1 text-[11px] font-mono-tech text-neutral-400">
+        <nav className="flex flex-wrap items-center gap-1 text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
           <span className="uppercase tracking-wider">
             {page.scope === "private"
               ? "Privado"
@@ -214,7 +215,10 @@ export default function DynamicPageView() {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             type="button"
-            onClick={() => setShowIcons((v) => !v)}
+            onClick={() => {
+              setShowIcons((v) => !v);
+              setShowCoverMenu(false);
+            }}
             className="btn-ghost py-1 px-2 text-[11px]"
           >
             <span className="material-symbols-outlined text-[15px]">
@@ -222,23 +226,62 @@ export default function DynamicPageView() {
             </span>
             Cambiar ícono
           </button>
-          <label className="btn-ghost py-1 px-2 text-[11px] cursor-pointer">
-            <span className="material-symbols-outlined text-[15px]">wallpaper</span>
-            Subir portada
-            <input type="file" accept="image/*" className="sr-only" onChange={handleCoverUpload} />
-          </label>
-          <div className="flex items-center gap-1">
-            {COVER_GRADIENTS.map((grad, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => updateMeta({ cover_url: grad })}
-                style={{ background: grad }}
-                className="w-4 h-4 rounded-sm border border-neutral-200 dark:border-neutral-600"
-                title="Aplicar degradado corporativo"
-              />
-            ))}
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setShowCoverMenu((v) => !v);
+                setShowIcons(false);
+              }}
+              className="btn-ghost py-1 px-2 text-[11px]"
+              aria-expanded={showCoverMenu}
+            >
+              <span className="material-symbols-outlined text-[15px]">wallpaper</span>
+              Portada
+            </button>
+
+            {showCoverMenu && (
+              <div className="absolute left-0 top-full mt-1 z-30 w-56 card-flat p-3 shadow-lg space-y-3">
+                <label className="btn-secondary w-full py-1.5 text-[11px] cursor-pointer">
+                  <span className="material-symbols-outlined text-[15px]">upload</span>
+                  Subir imagen
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={(e) => {
+                      handleCoverUpload(e);
+                      setShowCoverMenu(false);
+                    }}
+                  />
+                </label>
+
+                <div className="space-y-1.5">
+                  <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                    Degradados corporativos
+                  </span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {COVER_GRADIENTS.map((grad, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          updateMeta({ cover_url: grad });
+                          setShowCoverMenu(false);
+                        }}
+                        style={{ background: grad }}
+                        className="h-6 border border-neutral-200 dark:border-[#263D37] hover:ring-1 hover:ring-[#0F5C4D] dark:hover:ring-emerald-400"
+                        title={`Degradado ${idx + 1}`}
+                        aria-label={`Aplicar degradado corporativo ${idx + 1}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
+
           <button
             type="button"
             onClick={handleCreateSubpage}
@@ -251,7 +294,7 @@ export default function DynamicPageView() {
             <button
               type="button"
               onClick={handleDeletePage}
-              className="btn-ghost py-1 px-2 text-[11px] hover:text-[#B91C1C] ml-auto"
+              className="btn-ghost py-1 px-2 text-[11px] hover:text-[#B91C1C] dark:hover:text-red-400 ml-auto"
             >
               <span className="material-symbols-outlined text-[15px]">delete</span>
               Eliminar
@@ -270,7 +313,7 @@ export default function DynamicPageView() {
                   setShowIcons(false);
                 }}
                 className={`w-8 h-8 rounded-sm flex items-center justify-center hover:bg-neutral-100 dark:hover:bg-[#1C2E29] ${
-                  page.icon === icon ? "bg-[#0F5C4D]/10 text-[#0F5C4D]" : "text-neutral-600 dark:text-neutral-300"
+                  page.icon === icon ? "bg-[#0F5C4D]/10 text-[#0F5C4D] dark:bg-emerald-950/50 dark:text-emerald-300" : "text-neutral-600 dark:text-neutral-300"
                 }`}
               >
                 <span className="material-symbols-outlined text-[18px]">{icon}</span>
@@ -302,9 +345,9 @@ export default function DynamicPageView() {
                 <Link
                   key={child.id}
                   href={`/paginas/${child.id}`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D] bg-white dark:bg-[#14211E] text-xs font-medium text-neutral-800 dark:text-neutral-200"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-none border border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D] bg-white dark:bg-[#14211E] text-xs font-medium text-neutral-800 dark:text-neutral-200"
                 >
-                  <span className="material-symbols-outlined text-[15px] text-[#0F5C4D]">
+                  <span className="material-symbols-outlined text-[15px] text-[#0F5C4D] dark:text-emerald-400">
                     {child.icon || "description"}
                   </span>
                   {child.title || "Sin título"}

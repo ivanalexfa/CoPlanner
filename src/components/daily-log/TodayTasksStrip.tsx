@@ -93,7 +93,7 @@ export default function TodayTasksStrip() {
     for (const t of assignedTasks) {
       if (!t.due_date) continue;
       if (t.due_date === today) {
-        if (loggedTaskToday.has(t.id)) {
+        if (loggedTaskToday.has(t.id) || t.status === "completada") {
           reportedCount += 1;
         } else {
           items.push({
@@ -125,7 +125,7 @@ export default function TodayTasksStrip() {
 
     for (const d of deliverables) {
       if (d.target_date === today) {
-        if (loggedDeliverableToday.has(d.id)) {
+        if (loggedDeliverableToday.has(d.id) || d.status === "cumplido") {
           reportedCount += 1;
         } else {
           items.push({
@@ -195,7 +195,7 @@ export default function TodayTasksStrip() {
                 {pendingItems.length} {pendingItems.length === 1 ? "pendiente" : "pendientes"}
               </span>
               {overdueCount > 0 && (
-                <span className="text-[#B91C1C] font-semibold">
+                <span className="text-[#B91C1C] dark:text-red-400 font-semibold">
                   · {overdueCount} {overdueCount === 1 ? "atrasada" : "atrasadas"}
                 </span>
               )}
@@ -222,9 +222,10 @@ export default function TodayTasksStrip() {
               </span>
               <Link
                 href="/mi-dia?tab=bitacoras"
-                className="text-[11px] font-mono-tech uppercase tracking-wider text-neutral-500 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
+                className="inline-flex items-center gap-1 text-[11px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
               >
-                Ver bitácoras →
+                Ver bitácoras
+                <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
               </Link>
             </>
           ) : (
@@ -257,7 +258,7 @@ export default function TodayTasksStrip() {
                   >
                     {item.title}
                   </Link>
-                  <span className="hidden md:inline text-[11px] font-mono-tech text-neutral-400 truncate shrink-0 max-w-[160px]">
+                  <span className="hidden md:inline text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate shrink-0 max-w-[160px]">
                     · {item.projectTitle}
                   </span>
                 </div>
@@ -266,7 +267,7 @@ export default function TodayTasksStrip() {
                   <span
                     className={`text-[11px] font-mono-tech ${
                       item.overdue
-                        ? "text-[#B91C1C] font-semibold"
+                        ? "text-[#B91C1C] dark:text-red-400 font-semibold"
                         : "text-neutral-500 dark:text-neutral-400"
                     }`}
                   >
@@ -287,9 +288,10 @@ export default function TodayTasksStrip() {
             <div className="px-4 sm:px-5 py-2 bg-neutral-50/50 dark:bg-[#0E1715]/30 text-right">
               <Link
                 href="/mi-dia"
-                className="text-[11px] font-mono-tech font-medium text-[#0F5C4D] dark:text-emerald-400 hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-mono-tech font-medium text-[#0F5C4D] dark:text-emerald-400 hover:underline"
               >
-                +{remaining} {remaining === 1 ? "pendiente más" : "pendientes más"} en Mi Día →
+                +{remaining} {remaining === 1 ? "pendiente más" : "pendientes más"} en Mi Día
+                <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
               </Link>
             </div>
           )}

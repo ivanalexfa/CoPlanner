@@ -328,7 +328,7 @@ export default function CreateProjectModal({
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleMember(u.id)}
-                        className="rounded-sm border-neutral-300 text-[#0F5C4D] focus:ring-[#0F5C4D]"
+                        className="rounded-sm border-neutral-300 text-[#0F5C4D] focus:ring-[#0F5C4D] dark:border-[#263D37] dark:text-emerald-500 dark:focus:ring-emerald-400"
                       />
                       <span className="w-6 h-6 rounded-sm bg-[#0F5C4D] text-white text-[10px] font-mono-tech font-semibold flex items-center justify-center">
                         {getInitials(u.full_name, u.email)}

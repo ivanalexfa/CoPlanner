@@ -27,14 +27,14 @@ export async function GET(request: Request) {
     ),
     query<{ id: string }>(
       `SELECT id FROM public.deliverables
-       WHERE assignee_id = $1 AND target_date = $2`,
+       WHERE assignee_id = $1 AND target_date = $2 AND status <> 'cumplido'`,
       [user.id, today]
     ),
     query<{ id: string }>(
       `SELECT t.id
        FROM public.tasks t
        JOIN public.task_assignees ta ON ta.task_id = t.id
-       WHERE ta.user_id = $1 AND t.due_date = $2`,
+       WHERE ta.user_id = $1 AND t.due_date = $2 AND t.status <> 'completada'`,
       [user.id, today]
     ),
     query<{ deliverable_id: string | null; task_id: string }>(

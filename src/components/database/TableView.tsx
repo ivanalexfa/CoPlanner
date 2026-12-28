@@ -70,7 +70,7 @@ export default function TableView({
                 <button
                   type="button"
                   onClick={() => onDeleteRow(row.id)}
-                  className="opacity-0 group-hover:opacity-100 text-neutral-400 hover:text-[#B91C1C] p-1"
+                  className="opacity-0 group-hover:opacity-100 text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400 p-1"
                   title="Eliminar fila"
                 >
                   <span className="material-symbols-outlined text-[15px]">delete</span>

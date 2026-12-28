@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { canAccessDeliverable, canAccessTask, isProjectMember, requireUser } from "@/lib/auth";
+import { canSubmitDailyLogForDate } from "@/lib/domain";
 import { dailyLogSchema } from "@/lib/schemas";
 import { publishEvent } from "@/lib/realtime";
+import { getTodayISO } from "@/lib/utils";
 
 export async function GET(request: Request) {
   const auth = await requireUser();
@@ -19,10 +21,9 @@ export async function GET(request: Request) {
     await Promise.all([
       query(
         `SELECT * FROM public.deliverables
-         WHERE (assignee_id = $1 OR created_by = $1)
-           AND target_date <= $2
+         WHERE assignee_id = $1 OR (assignee_id IS NULL AND created_by = $1)
          ORDER BY target_date ASC`,
-        [user.id, date]
+        [user.id]
       ),
       query(
         `SELECT t.*
@@ -84,6 +85,15 @@ export async function POST(request: Request) {
       { error: parsed.error.issues[0]?.message || "Datos inválidos." },
       { status: 400 }
     );
+  }
+
+  const dateCheck = canSubmitDailyLogForDate(
+    parsed.data.log_date,
+    parsed.data.outcome,
+    getTodayISO()
+  );
+  if (!dateCheck.ok) {
+    return NextResponse.json({ error: dateCheck.error }, { status: 400 });
   }
 
   if (!(await isProjectMember(auth.user, parsed.data.project_id))) {

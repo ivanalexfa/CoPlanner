@@ -84,6 +84,7 @@ export default function ProjectDetailPage() {
   const [addUserId, setAddUserId] = useState("");
   const [addRoleId, setAddRoleId] = useState("");
   const [addCustomLabel, setAddCustomLabel] = useState("");
+  const [editingProps, setEditingProps] = useState(false);
 
   useEffect(() => {
     const t = searchParams.get("tab") as TabKey | null;
@@ -314,12 +315,13 @@ export default function ProjectDetailPage() {
 
   const filteredLogs = useMemo(() => {
     return logs.filter((l) => {
+      if (!isAdmin && profile && l.user_id !== profile.id) return false;
       if (logUserFilter && l.user_id !== logUserFilter) return false;
       if (logOutcomeFilter && l.outcome !== logOutcomeFilter) return false;
       if (logDateFilter && l.log_date !== logDateFilter) return false;
       return true;
     });
-  }, [logs, logUserFilter, logOutcomeFilter, logDateFilter]);
+  }, [logs, isAdmin, profile, logUserFilter, logOutcomeFilter, logDateFilter]);
 
   if (loading) {
     return (
@@ -360,12 +362,12 @@ export default function ProjectDetailPage() {
             Proyecto
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono-tech text-neutral-500">
+            <span className="text-xs font-mono-tech text-neutral-500 dark:text-neutral-400">
               Progreso:{" "}
               <strong className="text-neutral-950 dark:text-white">{progress}%</strong>
             </span>
-            <div className="w-24 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-sm overflow-hidden">
-              <div className="h-full bg-[#0F5C4D]" style={{ width: `${progress}%` }} />
+            <div className="w-24 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden">
+              <div className="h-full bg-[#0F5C4D] dark:bg-emerald-500" style={{ width: `${progress}%` }} />
             </div>
           </div>
         </div>
@@ -389,175 +391,172 @@ export default function ProjectDetailPage() {
           </p>
         </div>
 
-        {/* Propiedades */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-          <div>
-            <span className="label-tech">Cliente</span>
-            {isAdmin ? (
-              <input
-                type="text"
-                value={project.client_name || ""}
-                onChange={(e) => setProject({ ...project, client_name: e.target.value })}
-                onBlur={(e) => updateProject({ client_name: e.target.value.trim() })}
-                placeholder="Ej. AGRISAL, ROBLE…"
-                className="input-field py-1.5 text-xs"
-              />
-            ) : (
-              <span className="text-xs font-mono-tech uppercase text-neutral-700 dark:text-neutral-200">
-                {project.client_name || "—"}
-              </span>
-            )}
-          </div>
-          <div>
-            <span className="label-tech">Fase</span>
-            {isAdmin ? (
-              <select
-                value={project.phase || "diseno"}
-                onChange={(e) => updateProject({ phase: e.target.value as ProjectPhase })}
-                className="input-field py-1.5 text-xs"
-              >
-                {Object.entries(PROJECT_PHASE_META).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className={`inline-flex px-2 py-1 border text-[11px] font-mono-tech uppercase ${PROJECT_PHASE_META[(project.phase || "diseno") as ProjectPhase].badgeClass}`}>
-                {PROJECT_PHASE_META[(project.phase || "diseno") as ProjectPhase].label}
-              </span>
-            )}
-          </div>
-          <div>
-            <span className="label-tech">Plataforma</span>
-            {isAdmin ? (
-              <select
-                value={project.platform || "revit"}
-                onChange={(e) => updateProject({ platform: e.target.value as ProjectPlatform })}
-                className="input-field py-1.5 text-xs"
-              >
-                {Object.entries(PROJECT_PLATFORM_META).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className={`inline-flex px-2 py-1 border text-[11px] font-mono-tech uppercase ${PROJECT_PLATFORM_META[(project.platform || "revit") as ProjectPlatform].badgeClass}`}>
-                {PROJECT_PLATFORM_META[(project.platform || "revit") as ProjectPlatform].label}
-              </span>
-            )}
-          </div>
-          <div>
-            <span className="label-tech">Actividad principal</span>
-            {isAdmin ? (
-              <input
-                type="text"
-                value={project.activity || ""}
-                onChange={(e) => setProject({ ...project, activity: e.target.value })}
-                onBlur={(e) => updateProject({ activity: e.target.value.trim() })}
-                placeholder="Ej. Diseño/Modelado, PCC…"
-                className="input-field py-1.5 text-xs"
-              />
-            ) : (
-              <span className="text-xs text-neutral-700 dark:text-neutral-200">
-                {project.activity || "—"}
-              </span>
-            )}
-          </div>
-          <div>
-            <span className="label-tech">Estado</span>
-            {isAdmin ? (
-              <select
-                value={project.status}
-                onChange={(e) =>
-                  updateProject({ status: e.target.value as ProjectStatus })
-                }
-                className="input-field py-1.5 text-xs"
-              >
-                {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className={`inline-flex px-2 py-1 rounded-sm border text-[11px] font-mono-tech uppercase ${PROJECT_STATUS_META[project.status].badgeClass}`}>
-                {PROJECT_STATUS_META[project.status].label}
-              </span>
-            )}
-          </div>
-          <div>
-            <span className="label-tech">Importancia</span>
-            {isAdmin ? (
-              <select
-                value={project.importance}
-                onChange={(e) =>
-                  updateProject({ importance: e.target.value as ImportanceLevel })
-                }
-                className="input-field py-1.5 text-xs"
-              >
-                {Object.entries(IMPORTANCE_META).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className={`inline-flex px-2 py-1 rounded-sm border text-[11px] font-mono-tech uppercase ${IMPORTANCE_META[project.importance].badgeClass}`}>
-                {IMPORTANCE_META[project.importance].label}
-              </span>
-            )}
-          </div>
-          <div>
-            <span className="label-tech">Fecha de inicio</span>
-            {isAdmin ? (
-              <input
-                type="date"
-                value={project.start_date || ""}
-                onChange={(e) => updateProject({ start_date: e.target.value || null })}
-                className="input-field py-1.5 text-xs font-mono-tech"
-              />
-            ) : (
-              <span className="text-xs font-mono-tech text-neutral-700 dark:text-neutral-200">
-                {formatShortDate(project.start_date)}
-              </span>
-            )}
-          </div>
-          <div>
-            <span className="label-tech">Fecha de entrega</span>
-            {isAdmin ? (
-              <input
-                type="date"
-                value={project.due_date || ""}
-                onChange={(e) => updateProject({ due_date: e.target.value || null })}
-                className="input-field py-1.5 text-xs font-mono-tech"
-              />
-            ) : (
-              <span className="text-xs font-mono-tech text-neutral-700 dark:text-neutral-200">
+        {/* Resumen compacto de propiedades + editor desplegable */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+            <span className={`inline-flex px-2 py-0.5 border text-[10px] font-mono-tech uppercase ${PROJECT_STATUS_META[project.status].badgeClass}`}>
+              {PROJECT_STATUS_META[project.status].label}
+            </span>
+            <span className={`inline-flex px-2 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${IMPORTANCE_META[project.importance].badgeClass}`}>
+              {IMPORTANCE_META[project.importance].label}
+            </span>
+            <span className="text-[11px] font-mono-tech text-neutral-600 dark:text-neutral-300">
+              {[
+                project.client_name,
+                PROJECT_PHASE_META[(project.phase || "diseno") as ProjectPhase].label,
+                PROJECT_PLATFORM_META[(project.platform || "revit") as ProjectPlatform].label,
+                project.activity,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {(project.start_date || project.due_date) && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
+                <span className="material-symbols-outlined text-[14px]">event</span>
+                {project.start_date ? `${formatShortDate(project.start_date)} – ` : "Entrega: "}
                 {formatShortDate(project.due_date)}
               </span>
             )}
           </div>
-        </div>
 
-        <div className="pt-1">
-          <span className="label-tech">Nota corta de estado</span>
-          {isAdmin ? (
-            <input
-              type="text"
-              value={project.status_note || ""}
-              onChange={(e) => setProject({ ...project, status_note: e.target.value })}
-              onBlur={(e) => updateProject({ status_note: e.target.value.trim() })}
-              placeholder="Ej. En espera de nuevo diseño arq. / Revisión de interferencias…"
-              className="input-field py-1.5 text-xs"
-            />
-          ) : (
-            <p className="text-xs text-neutral-600 dark:text-neutral-300">
-              {project.status_note || "Sin nota de estado"}
-            </p>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setEditingProps((v) => !v)}
+              className="btn-secondary py-1 px-2.5 text-[11px] shrink-0"
+              aria-expanded={editingProps}
+            >
+              <span className="material-symbols-outlined text-[14px]">
+                {editingProps ? "expand_less" : "tune"}
+              </span>
+              {editingProps ? "Ocultar propiedades" : "Editar propiedades"}
+            </button>
           )}
         </div>
+
+        {project.status_note && !editingProps && (
+          <p className="text-xs text-neutral-600 dark:text-neutral-300 border-l-2 border-[#0F5C4D] dark:border-emerald-400 pl-3 py-0.5">
+            {project.status_note}
+          </p>
+        )}
+
+        {isAdmin && editingProps && (
+          <div className="bg-neutral-50/70 dark:bg-[#0E1715]/40 border border-neutral-200 dark:border-[#263D37] p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <span className="label-tech">Cliente</span>
+                <input
+                  type="text"
+                  value={project.client_name || ""}
+                  onChange={(e) => setProject({ ...project, client_name: e.target.value })}
+                  onBlur={(e) => updateProject({ client_name: e.target.value.trim() })}
+                  placeholder="Ej. AGRISAL, ROBLE…"
+                  className="input-field py-1.5 text-xs"
+                />
+              </div>
+              <div>
+                <span className="label-tech">Fase</span>
+                <select
+                  value={project.phase || "diseno"}
+                  onChange={(e) => updateProject({ phase: e.target.value as ProjectPhase })}
+                  className="input-field py-1.5 text-xs"
+                >
+                  {Object.entries(PROJECT_PHASE_META).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <span className="label-tech">Plataforma</span>
+                <select
+                  value={project.platform || "revit"}
+                  onChange={(e) => updateProject({ platform: e.target.value as ProjectPlatform })}
+                  className="input-field py-1.5 text-xs"
+                >
+                  {Object.entries(PROJECT_PLATFORM_META).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <span className="label-tech">Actividad principal</span>
+                <input
+                  type="text"
+                  value={project.activity || ""}
+                  onChange={(e) => setProject({ ...project, activity: e.target.value })}
+                  onBlur={(e) => updateProject({ activity: e.target.value.trim() })}
+                  placeholder="Ej. Diseño/Modelado, PCC…"
+                  className="input-field py-1.5 text-xs"
+                />
+              </div>
+              <div>
+                <span className="label-tech">Estado</span>
+                <select
+                  value={project.status}
+                  onChange={(e) =>
+                    updateProject({ status: e.target.value as ProjectStatus })
+                  }
+                  className="input-field py-1.5 text-xs"
+                >
+                  {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <span className="label-tech">Importancia</span>
+                <select
+                  value={project.importance}
+                  onChange={(e) =>
+                    updateProject({ importance: e.target.value as ImportanceLevel })
+                  }
+                  className="input-field py-1.5 text-xs"
+                >
+                  {Object.entries(IMPORTANCE_META).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <span className="label-tech">Fecha de inicio</span>
+                <input
+                  type="date"
+                  value={project.start_date || ""}
+                  onChange={(e) => updateProject({ start_date: e.target.value || null })}
+                  className="input-field py-1.5 text-xs font-mono-tech"
+                />
+              </div>
+              <div>
+                <span className="label-tech">Fecha de entrega</span>
+                <input
+                  type="date"
+                  value={project.due_date || ""}
+                  onChange={(e) => updateProject({ due_date: e.target.value || null })}
+                  className="input-field py-1.5 text-xs font-mono-tech"
+                />
+              </div>
+            </div>
+            <div>
+              <span className="label-tech">Nota corta de estado</span>
+              <input
+                type="text"
+                value={project.status_note || ""}
+                onChange={(e) => setProject({ ...project, status_note: e.target.value })}
+                onBlur={(e) => updateProject({ status_note: e.target.value.trim() })}
+                placeholder="Ej. En espera de nuevo diseño arq. / Revisión de interferencias…"
+                className="input-field py-1.5 text-xs"
+              />
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Pestañas */}
@@ -601,7 +600,7 @@ export default function ProjectDetailPage() {
                   href={`/paginas/${sp.id}`}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D] bg-white dark:bg-[#14211E] text-xs font-medium"
                 >
-                  <span className="material-symbols-outlined text-[15px] text-[#0F5C4D]">
+                  <span className="material-symbols-outlined text-[15px] text-[#0F5C4D] dark:text-emerald-400">
                     {sp.icon || "description"}
                   </span>
                   {sp.title || "Sin título"}
@@ -917,6 +916,11 @@ export default function ProjectDetailPage() {
                 Limpiar filtros
               </button>
             )}
+            {!isAdmin && (
+              <span className="ml-auto text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
+                Mostrando únicamente tus bitácoras en este proyecto
+              </span>
+            )}
           </div>
 
           {filteredLogs.length === 0 ? (
@@ -958,7 +962,7 @@ export default function ProjectDetailPage() {
                           {log.edited_at && (
                             <span
                               title={`Editado el ${formatDateTime(log.edited_at)}`}
-                              className="text-[10px] font-mono-tech uppercase px-1.5 py-0.5 rounded-sm bg-amber-50 text-amber-800 border border-amber-200"
+                              className="text-[10px] font-mono-tech uppercase px-1.5 py-0.5 rounded-none bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700"
                             >
                               Editado
                             </span>
@@ -978,7 +982,7 @@ export default function ProjectDetailPage() {
 
                     {log.reason && (
                       <div className="text-xs bg-red-50/60 dark:bg-red-950/20 border border-red-200 dark:border-red-900 px-3 py-2">
-                        <span className="font-semibold text-[#B91C1C] block text-[10px] font-mono-tech uppercase">
+                        <span className="font-semibold text-[#B91C1C] dark:text-red-400 block text-[10px] font-mono-tech uppercase">
                           Motivo / ¿Por qué?
                         </span>
                         <p className="text-neutral-800 dark:text-neutral-200 mt-0.5">
@@ -1004,7 +1008,7 @@ export default function ProjectDetailPage() {
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 border border-neutral-200 dark:border-[#263D37] text-[11px] hover:border-[#0F5C4D]"
                           >
-                            <span className="material-symbols-outlined text-[14px] text-[#0F5C4D]">
+                            <span className="material-symbols-outlined text-[14px] text-[#0F5C4D] dark:text-emerald-400">
                               attach_file
                             </span>
                             {f.name}
@@ -1129,7 +1133,7 @@ export default function ProjectDetailPage() {
             {members.map((m) => (
               <div key={m.id} className="card-flat p-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-sm bg-[#0F5C4D] text-white flex items-center justify-center text-xs font-mono-tech font-semibold shrink-0">
+                  <div className="w-9 h-9 rounded-none bg-[#0F5C4D] text-white flex items-center justify-center text-xs font-mono-tech font-semibold shrink-0">
                     {getInitials(m.profile?.full_name, m.profile?.email)}
                   </div>
                   <div className="min-w-0">
@@ -1151,7 +1155,7 @@ export default function ProjectDetailPage() {
                   <button
                     type="button"
                     onClick={() => handleRemoveMember(m)}
-                    className="text-neutral-400 hover:text-[#B91C1C]"
+                    className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
                     title="Quitar del proyecto"
                   >
                     <span className="material-symbols-outlined text-[18px]">person_remove</span>

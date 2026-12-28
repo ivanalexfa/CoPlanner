@@ -26,8 +26,6 @@ import {
   CALENDAR_EVENT_META,
   DEPARTMENT_PRESETS,
   IMPORTANCE_META,
-  PROJECT_PHASE_META,
-  PROJECT_PLATFORM_META,
   PROJECT_STATUS_META,
   TASK_STATUS_META,
 } from "@/lib/domain";
@@ -130,6 +128,7 @@ export default function AdminCalendarioPage() {
   const [mode, setMode] = useState<CalendarMode>("monthly");
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(todayISO);
+  const [inspectorTab, setInspectorTab] = useState<"day" | "priority">("day");
 
   const [projects, setProjects] = useState<CalendarProject[]>([]);
   const [projectMembers, setProjectMembers] = useState<{ project_id: string; user_id: string }[]>([]);
@@ -535,43 +534,54 @@ export default function AdminCalendarioPage() {
     return list.sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 10);
   }, [projects, tasks, in14DaysISO]);
 
+  const hasActiveFilters =
+    Boolean(projectFilter) ||
+    hideCompleted ||
+    importanceFilter !== "all" ||
+    (mode === "monthly" ? typeFilter !== "all" : Boolean(departmentFilter));
+
+  const clearFilters = () => {
+    setTypeFilter("all");
+    setDepartmentFilter("");
+    setImportanceFilter("all");
+    setProjectFilter("");
+    setHideCompleted(false);
+  };
+
   const pillClass = (entry: MonthlyEntry) => {
     if (entry.completed) {
-      return "bg-neutral-100 dark:bg-[#1C2E29] text-neutral-400 dark:text-neutral-500 border-neutral-200 dark:border-[#263D37] line-through";
+      return "bg-neutral-100/80 dark:bg-[#1C2E29]/60 text-neutral-400 dark:text-neutral-500 border-l-neutral-300 dark:border-l-[#263D37] line-through";
     }
     if (entry.kind === "project") {
-      return "bg-[#0F5C4D] text-white border-[#0F5C4D] hover:bg-[#0F5C4D]/90";
+      return "bg-[#0F5C4D] text-white border-l-[#0A4338] dark:bg-[#12705E] dark:border-l-[#34D399] hover:bg-[#0F5C4D]/90 dark:hover:bg-[#15836E]";
     }
     if (entry.importance === "critica") {
-      return "bg-[#B91C1C] text-white border-[#B91C1C] hover:bg-[#B91C1C]/90";
+      return "bg-red-50 text-[#991B1B] border-l-[#B91C1C] dark:bg-red-950/50 dark:text-red-200 dark:border-l-red-500";
     }
     if (entry.importance === "alta") {
-      return "bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700";
+      return "bg-amber-50 text-amber-900 border-l-amber-500 dark:bg-amber-950/45 dark:text-amber-200 dark:border-l-amber-400";
     }
-    return "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600";
+    return "bg-slate-100/90 text-[#334155] border-l-slate-400 dark:bg-slate-800/80 dark:text-slate-200 dark:border-l-slate-500";
   };
 
   const jumpToDate = (iso: string) => {
     setSelectedDate(iso);
     setCursor(new Date(`${iso}T00:00:00`));
+    setInspectorTab("day");
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-neutral-200 dark:border-[#263D37] pb-6">
-        <div className="space-y-2">
-          <div className="kicker-line">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4">
+      {/* Cabecera compacta en 1 fila */}
+      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-neutral-200 dark:border-[#263D37] pb-4">
+        <div className="min-w-0">
+          <div className="kicker-line text-[10px]">
             <span className="w-2 h-[2px] bg-[#0F5C4D]" />
-            Panel de Administración
+            Calendario
           </div>
-          <h1 className="text-3xl font-bold uppercase tracking-tight text-neutral-950 dark:text-white leading-tight">
-            {mode === "monthly" ? "Tareas y Entregas" : "Calendario de Colaboradores"}
+          <h1 className="text-2xl font-bold uppercase tracking-tight text-neutral-950 dark:text-white leading-tight mt-0.5">
+            {mode === "monthly" ? "Tareas y Entregas" : "Colaboradores"}
           </h1>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            {mode === "monthly"
-              ? "Vista mensual enfocada en fechas límite de proyectos y tareas. Selecciona cualquier día para inspeccionarlo o crear tareas."
-              : "Programación semanal por área y colaborador, entregas de proyectos, reuniones, visitas técnicas y ausencias."}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -582,11 +592,11 @@ export default function AdminCalendarioPage() {
               className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
                 mode === "monthly"
                   ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                  : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+                  : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
               <span className="material-symbols-outlined text-[15px]">calendar_month</span>
-              Tareas y Entregas
+              Mensual
             </button>
             <button
               type="button"
@@ -594,7 +604,7 @@ export default function AdminCalendarioPage() {
               className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
                 mode === "weekly"
                   ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                  : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+                  : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
               <span className="material-symbols-outlined text-[15px]">view_week</span>
@@ -606,7 +616,7 @@ export default function AdminCalendarioPage() {
             <button
               type="button"
               onClick={() => openNewTask(selectedDate)}
-              className="btn-primary"
+              className="btn-primary py-1.5"
             >
               <span className="material-symbols-outlined text-[16px]">add</span>
               Nueva tarea
@@ -616,7 +626,7 @@ export default function AdminCalendarioPage() {
               <button
                 type="button"
                 onClick={() => openNewTask(selectedDate)}
-                className="btn-secondary"
+                className="btn-secondary py-1.5"
               >
                 <span className="material-symbols-outlined text-[16px]">task_alt</span>
                 Nueva tarea
@@ -624,166 +634,158 @@ export default function AdminCalendarioPage() {
               <button
                 type="button"
                 onClick={() => openQuickEvent("", selectedDate)}
-                className="btn-primary"
+                className="btn-primary py-1.5"
               >
                 <span className="material-symbols-outlined text-[16px]">add</span>
-                Evento / Ausencia
+                Evento
               </button>
             </>
           )}
         </div>
       </header>
 
-      {/* KPIs del periodo activo */}
-      <section className="border-y border-neutral-200/80 dark:border-[#263D37] bg-white dark:bg-[#14211E] py-5">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200/80 dark:divide-[#263D37] gap-y-4 lg:gap-y-0">
-          {(mode === "monthly"
-            ? [
-                {
-                  label: "Proyectos este mes",
-                  value: kpis.projCount,
-                  accent: "text-[#0F5C4D] dark:text-emerald-400",
-                },
-                {
-                  label: "Tareas este mes",
-                  value: kpis.tasksInPeriod,
-                  accent: "text-amber-700 dark:text-amber-400",
-                },
-                {
-                  label: "Total entregas del mes",
-                  value: kpis.projCount + kpis.tasksInPeriod,
-                  accent: "text-neutral-950 dark:text-white",
-                },
-                {
-                  label: "Vencidas sin completar",
-                  value: kpis.overdue,
-                  accent: "text-[#B91C1C]",
-                },
-              ]
-            : [
-                {
-                  label: "Proyectos en semana",
-                  value: kpis.projCount,
-                  accent: "text-[#0F5C4D] dark:text-emerald-400",
-                },
-                {
-                  label: "Tareas en semana",
-                  value: kpis.tasksInPeriod,
-                  accent: "text-amber-700 dark:text-amber-400",
-                },
-                {
-                  label: "Eventos / Ausencias",
-                  value: kpis.eventsCount,
-                  accent: "text-neutral-950 dark:text-white",
-                },
-                {
-                  label: "Vencidas sin completar",
-                  value: kpis.overdue,
-                  accent: "text-[#B91C1C]",
-                },
-              ]
-          ).map((k, idx) => (
-            <div key={k.label} className={`px-4 sm:px-6 ${idx >= 2 ? "pt-3 lg:pt-0" : ""}`}>
-              <span
-                className={`block text-3xl font-light tracking-tight font-mono-tech tabular-nums ${k.accent}`}
-              >
-                {k.value}
+      {/* Cinta compacta: métricas inline + filtros en una sola zona */}
+      <section className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white dark:bg-[#14211E] border border-neutral-200 dark:border-[#263D37] px-3 py-2.5">
+        {/* Métricas inline */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-mono-tech shrink-0">
+          <span className="inline-flex items-baseline gap-1.5">
+            <strong className="text-base font-semibold tabular-nums text-[#0F5C4D] dark:text-emerald-400">
+              {kpis.projCount}
+            </strong>
+            <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+              Proyectos
+            </span>
+          </span>
+          <span className="text-neutral-200 dark:text-[#263D37]" aria-hidden="true">|</span>
+          <span className="inline-flex items-baseline gap-1.5">
+            <strong className="text-base font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+              {kpis.tasksInPeriod}
+            </strong>
+            <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+              Tareas
+            </span>
+          </span>
+          {mode === "weekly" && (
+            <>
+              <span className="text-neutral-200 dark:text-[#263D37]" aria-hidden="true">|</span>
+              <span className="inline-flex items-baseline gap-1.5">
+                <strong className="text-base font-semibold tabular-nums text-neutral-900 dark:text-white">
+                  {kpis.eventsCount}
+                </strong>
+                <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                  Eventos
+                </span>
               </span>
-              <p className="text-xs uppercase tracking-wider text-neutral-400 font-medium mt-1 font-mono-tech">
-                {k.label}
-              </p>
-            </div>
-          ))}
+            </>
+          )}
+          <span className="text-neutral-200 dark:text-[#263D37]" aria-hidden="true">|</span>
+          {mode === "monthly" && kpis.overdue > 0 ? (
+            <button
+              type="button"
+              onClick={() => setInspectorTab("priority")}
+              className="inline-flex items-baseline gap-1.5 hover:underline"
+              title="Ver entregas prioritarias y vencidas"
+            >
+              <strong className="text-base font-semibold tabular-nums text-[#B91C1C] dark:text-red-400">
+                {kpis.overdue}
+              </strong>
+              <span className="text-[10px] uppercase tracking-wider text-[#B91C1C] dark:text-red-400">
+                Vencidas
+              </span>
+            </button>
+          ) : (
+            <span className="inline-flex items-baseline gap-1.5">
+              <strong
+                className={`text-base font-semibold tabular-nums ${
+                  kpis.overdue > 0
+                    ? "text-[#B91C1C] dark:text-red-400"
+                    : "text-neutral-500 dark:text-neutral-400"
+                }`}
+              >
+                {kpis.overdue}
+              </strong>
+              <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                Vencidas
+              </span>
+            </span>
+          )}
         </div>
-      </section>
 
-      {/* Barra editorial de filtros */}
-      <section className="bg-white dark:bg-[#14211E] p-3 border border-neutral-200 dark:border-[#263D37] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-        {mode === "monthly" ? (
-          <div>
-            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
-              Tipo
-            </label>
+        {/* Filtros en 1 fila */}
+        <div className="flex flex-wrap items-center gap-2">
+          {mode === "monthly" ? (
             <select
+              aria-label="Filtrar por tipo"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as "all" | "project" | "task")}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2.5 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer"
             >
-              <option value="all">Todos (Proyectos y Tareas)</option>
+              <option value="all">Tipo: Todos</option>
               <option value="project">Solo proyectos</option>
               <option value="task">Solo tareas</option>
             </select>
-          </div>
-        ) : (
-          <div>
-            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
-              Área
-            </label>
+          ) : (
             <select
+              aria-label="Filtrar por área"
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2.5 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer"
             >
-              <option value="">Todas las áreas</option>
+              <option value="">Área: Todas</option>
               {departmentList.map((dept) => (
                 <option key={dept} value={dept}>
                   {dept}
                 </option>
               ))}
             </select>
-          </div>
-        )}
+          )}
 
-        <div>
-          <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
-            Importancia (tareas)
-          </label>
           <select
+            aria-label="Filtrar por importancia"
             value={importanceFilter}
             onChange={(e) =>
               setImportanceFilter(e.target.value as "all" | "high_critical" | "critical")
             }
-            className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+            className="bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2.5 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer"
           >
-            <option value="all">Todas</option>
+            <option value="all">Importancia: Todas</option>
             <option value="high_critical">Alta y Crítica</option>
             <option value="critical">Solo Crítica</option>
           </select>
-        </div>
 
-        <div>
-          <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
-            Proyecto
-          </label>
           <select
+            aria-label="Filtrar por proyecto"
             value={projectFilter}
             onChange={(e) => setProjectFilter(e.target.value)}
-            className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+            className="bg-neutral-50 dark:bg-[#0E1715] border border-neutral-200 dark:border-[#263D37] text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2.5 focus:border-[#0F5C4D] focus:ring-1 focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 cursor-pointer max-w-[190px]"
           >
-            <option value="">Todos los proyectos</option>
+            <option value="">Proyecto: Todos</option>
             {projectOptions.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
               </option>
             ))}
           </select>
-        </div>
 
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 dark:text-neutral-200 py-1.5 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={hideCompleted}
-            onChange={(e) => setHideCompleted(e.target.checked)}
-            className="rounded-none border-neutral-300 text-[#0F5C4D] focus:ring-[#0F5C4D]"
-          />
-          Ocultar completados
-        </label>
+          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 px-1.5 py-1 cursor-pointer select-none whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={hideCompleted}
+              onChange={(e) => setHideCompleted(e.target.checked)}
+              className="rounded-none border-neutral-300 dark:border-[#263D37] text-[#0F5C4D] dark:text-emerald-500 focus:ring-[#0F5C4D] dark:focus:ring-emerald-400"
+            />
+            Ocultar completados
+          </label>
 
-        <div className="flex justify-start lg:justify-end">
-          <Link href="/admin/dashboard" className="btn-ghost text-xs py-1.5">
-            <span className="material-symbols-outlined text-[15px]">arrow_back</span>
-            Dashboard
-          </Link>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="btn-ghost py-1 px-2 text-[11px] text-neutral-500 dark:text-neutral-400"
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
       </section>
 
@@ -793,9 +795,9 @@ export default function AdminCalendarioPage() {
         </div>
       ) : mode === "monthly" ? (
         /* =================== VISTA 1: TAREAS Y ENTREGAS (MENSUAL) =================== */
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <div className="xl:col-span-8 card-flat overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-neutral-50 dark:bg-[#1C2E29]/40 border-b border-neutral-200 dark:border-[#263D37]">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-9 card-flat overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-neutral-50 dark:bg-[#1C2E29]/40 border-b border-neutral-200 dark:border-[#263D37]">
               <span className="text-sm font-bold uppercase tracking-wider font-mono-tech text-neutral-900 dark:text-white capitalize">
                 {format(cursor, "MMMM yyyy", { locale: es })}
               </span>
@@ -814,6 +816,7 @@ export default function AdminCalendarioPage() {
                     const now = new Date();
                     setCursor(now);
                     setSelectedDate(todayISO);
+                    setInspectorTab("day");
                   }}
                   className="btn-secondary py-1 px-2.5 text-[10px] font-mono-tech uppercase"
                 >
@@ -834,7 +837,7 @@ export default function AdminCalendarioPage() {
               {WEEKDAYS.map((wd) => (
                 <div
                   key={wd}
-                  className="px-2 py-2 text-[10px] font-mono-tech uppercase tracking-wider text-neutral-400 text-center"
+                  className="px-2 py-2 text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400 text-center"
                 >
                   {wd}
                 </div>
@@ -854,10 +857,13 @@ export default function AdminCalendarioPage() {
                 return (
                   <div
                     key={iso}
-                    onClick={() => setSelectedDate(iso)}
-                    className={`group/day min-h-[100px] p-1.5 flex flex-col gap-1 cursor-pointer transition ${
+                    onClick={() => {
+                      setSelectedDate(iso);
+                      setInspectorTab("day");
+                    }}
+                    className={`group/day min-h-[104px] p-1.5 flex flex-col gap-1 cursor-pointer transition ${
                       isSelected
-                        ? "bg-[#0F5C4D]/[0.07] dark:bg-[#0F5C4D]/20 ring-1 ring-inset ring-[#0F5C4D]"
+                        ? "bg-[#0F5C4D]/[0.06] dark:bg-[#0F5C4D]/20 ring-1 ring-inset ring-[#0F5C4D] dark:ring-emerald-400"
                         : inMonth
                           ? "bg-white dark:bg-[#14211E] hover:bg-neutral-50 dark:hover:bg-[#1C2E29]/40"
                           : "bg-neutral-50/60 dark:bg-[#0E1715]/40 hover:bg-neutral-100/70 dark:hover:bg-[#1C2E29]/25"
@@ -865,12 +871,12 @@ export default function AdminCalendarioPage() {
                   >
                     <div className="flex items-center justify-between w-full">
                       <span
-                        className={`text-[10px] font-mono-tech px-1.5 py-0.5 tabular-nums ${
+                        className={`text-[11px] font-mono-tech px-1.5 py-0.5 tabular-nums ${
                           isDayToday
-                            ? "bg-[#0F5C4D] text-white font-semibold"
+                            ? "bg-[#0F5C4D] dark:bg-emerald-500 text-white dark:text-neutral-950 font-semibold"
                             : inMonth
                               ? "text-neutral-700 dark:text-neutral-200"
-                              : "text-neutral-400"
+                              : "text-neutral-400 dark:text-neutral-500"
                         }`}
                       >
                         {format(day, "d")}
@@ -882,7 +888,7 @@ export default function AdminCalendarioPage() {
                           setSelectedDate(iso);
                           openNewTask(iso);
                         }}
-                        className="opacity-0 group-hover/day:opacity-100 w-5 h-5 flex items-center justify-center text-neutral-400 hover:text-[#0F5C4D] hover:bg-[#0F5C4D]/10 transition"
+                        className="opacity-0 group-hover/day:opacity-100 focus:opacity-100 w-5 h-5 flex items-center justify-center text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-[#0F5C4D]/10 dark:hover:bg-emerald-500/15 transition"
                         title={`Nueva tarea para ${formatShortDate(iso)}`}
                         aria-label={`Nueva tarea para ${iso}`}
                       >
@@ -894,10 +900,10 @@ export default function AdminCalendarioPage() {
                       {shown.map((entry) => (
                         <div
                           key={entry.id}
-                          className={`w-full px-1 py-0.5 border text-[10px] font-medium truncate ${pillClass(entry)}`}
+                          className={`w-full px-1.5 py-0.5 border-l-2 text-[10px] font-medium truncate ${pillClass(entry)}`}
                           title={`${entry.kind === "project" ? "Proyecto" : "Tarea"}: ${entry.title}`}
                         >
-                          {entry.kind === "project" ? `■ ${entry.title}` : entry.title}
+                          {entry.title}
                         </div>
                       ))}
                       {extra > 0 && (
@@ -911,193 +917,191 @@ export default function AdminCalendarioPage() {
               })}
             </div>
 
-            <div className="px-4 py-2.5 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/60 dark:bg-[#0E1715]/30 flex flex-wrap items-center gap-4 text-[10px] font-mono-tech text-neutral-500">
+            <div className="px-4 py-2 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/60 dark:bg-[#0E1715]/30 flex flex-wrap items-center gap-4 text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-[#0F5C4D]" />
+                <span className="w-2.5 h-2.5 bg-[#0F5C4D] dark:bg-[#12705E]" />
                 Proyecto
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-[#B91C1C]" />
-                Tarea crítica
+                <span className="w-1.5 h-3 bg-[#B91C1C] dark:bg-red-500" />
+                Crítica
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-amber-200 border border-amber-400" />
-                Tarea alta
+                <span className="w-1.5 h-3 bg-amber-500 dark:bg-amber-400" />
+                Alta
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 bg-slate-200 border border-slate-400" />
+                <span className="w-1.5 h-3 bg-slate-400 dark:bg-slate-500" />
                 Media / Baja
-              </span>
-              <span className="text-neutral-400">
-                Pasa el cursor por cualquier día y pulsa + para crear una tarea.
               </span>
             </div>
           </div>
 
-          <aside className="xl:col-span-4 space-y-5">
-            {/* Agenda del día seleccionado */}
-            <section className="card-flat overflow-hidden">
-              <div className="px-4 py-3 border-b border-neutral-200 dark:border-[#263D37] bg-neutral-50/70 dark:bg-[#0E1715]/40 flex items-center justify-between gap-2">
-                <div>
-                  <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-400">
-                    Agenda del día
-                  </span>
-                  <h2 className="text-sm font-bold text-neutral-950 dark:text-white mt-0.5">
-                    {formatShortDate(selectedDate)}
+          {/* Inspector derecho unificado con 2 pestañas */}
+          <aside className="xl:col-span-3 card-flat overflow-hidden">
+            <div className="grid grid-cols-2 border-b border-neutral-200 dark:border-[#263D37] bg-neutral-50/70 dark:bg-[#0E1715]/40">
+              <button
+                type="button"
+                onClick={() => setInspectorTab("day")}
+                className={`px-3 py-2.5 text-[11px] font-semibold border-b-2 transition truncate ${
+                  inspectorTab === "day"
+                    ? "border-[#0F5C4D] dark:border-emerald-400 text-neutral-950 dark:text-white bg-white dark:bg-[#14211E]"
+                    : "border-transparent text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                }`}
+              >
+                Día ({selectedDayEntries.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectorTab("priority")}
+                className={`px-3 py-2.5 text-[11px] font-semibold border-b-2 transition truncate ${
+                  inspectorTab === "priority"
+                    ? "border-[#0F5C4D] dark:border-emerald-400 text-neutral-950 dark:text-white bg-white dark:bg-[#14211E]"
+                    : "border-transparent text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                }`}
+              >
+                Prioritarias ({upcomingPriority.length})
+              </button>
+            </div>
+
+            {inspectorTab === "day" ? (
+              <div>
+                <div className="px-4 py-3 border-b border-neutral-100 dark:border-[#263D37] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-bold text-neutral-950 dark:text-white truncate">
+                      {formatShortDate(selectedDate)}
+                    </h2>
                     {selectedDate === todayISO && (
-                      <span className="ml-2 text-[10px] font-mono-tech uppercase text-[#0F5C4D] dark:text-emerald-400">
+                      <span className="text-[10px] font-mono-tech uppercase text-[#0F5C4D] dark:text-emerald-400 font-semibold">
                         Hoy
                       </span>
                     )}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openNewTask(selectedDate)}
-                  className="btn-secondary py-1 px-2 text-[10px]"
-                >
-                  + Nueva tarea
-                </button>
-              </div>
-
-              {selectedDayEntries.length === 0 ? (
-                <div className="p-6 text-center space-y-2">
-                  <p className="text-xs text-neutral-500">
-                    Sin proyectos ni tareas con entrega para esta fecha.
-                  </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => openNewTask(selectedDate)}
-                    className="text-[11px] font-mono-tech uppercase tracking-wider text-[#0F5C4D] dark:text-emerald-400 hover:underline font-semibold"
+                    className="btn-secondary py-1 px-2 text-[10px] shrink-0"
                   >
-                    + Definir tarea para este día
+                    + Tarea
                   </button>
                 </div>
-              ) : (
-                <div className="divide-y divide-neutral-100 dark:divide-[#263D37]">
-                  {selectedDayEntries.map((entry) => {
-                    const imp = IMPORTANCE_META[entry.importance];
-                    const isOverdue = entry.date < todayISO && !entry.completed;
-                    return (
-                      <div key={entry.id} className="p-3.5 space-y-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${
-                              entry.kind === "project"
-                                ? "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
-                                : "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600"
-                            }`}
-                          >
-                            {entry.kind === "project" ? "Proyecto" : "Tarea"}
-                          </span>
-                          <span
-                            className={`inline-flex items-center px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${imp.badgeClass}`}
-                          >
-                            {imp.label}
-                          </span>
-                          <span
-                            className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${entry.statusClass}`}
-                          >
-                            {entry.statusLabel}
-                          </span>
-                          {entry.phase && (
-                            <span
-                              className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${PROJECT_PHASE_META[entry.phase].badgeClass}`}
-                            >
-                              {PROJECT_PHASE_META[entry.phase].label}
-                            </span>
-                          )}
-                          {entry.platform && (
-                            <span
-                              className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${PROJECT_PLATFORM_META[entry.platform].badgeClass}`}
-                            >
-                              {PROJECT_PLATFORM_META[entry.platform].label}
-                            </span>
-                          )}
-                          {isOverdue && (
-                            <span className="inline-flex px-1.5 py-0.5 border border-[#B91C1C] bg-[#B91C1C]/10 text-[#B91C1C] text-[10px] font-mono-tech uppercase font-semibold">
-                              Vencida
-                            </span>
-                          )}
-                        </div>
 
-                        <div>
+                {selectedDayEntries.length === 0 ? (
+                  <div className="p-6 text-center space-y-2">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      Sin entregas programadas para esta fecha.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openNewTask(selectedDate)}
+                      className="text-[11px] font-mono-tech uppercase tracking-wider text-[#0F5C4D] dark:text-emerald-400 hover:underline font-semibold"
+                    >
+                      Crear tarea para este día
+                    </button>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-neutral-100 dark:divide-[#263D37] max-h-[540px] overflow-y-auto">
+                    {selectedDayEntries.map((entry) => {
+                      const imp = IMPORTANCE_META[entry.importance];
+                      const isOverdue = entry.date < todayISO && !entry.completed;
+                      return (
+                        <div key={entry.id} className="p-3.5 space-y-1.5">
                           <Link
                             href={entry.href}
-                            className="text-xs font-bold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400"
+                            className="block text-xs font-bold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 leading-snug"
                           >
                             {entry.title}
                           </Link>
-                          <p className="text-[11px] font-mono-tech text-neutral-400">
+                          <p className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate">
                             {entry.clientName
                               ? `${entry.clientName} · ${entry.projectTitle}`
                               : entry.kind === "project"
                                 ? "Entrega de proyecto"
                                 : entry.projectTitle}
                           </p>
-                          {entry.reviewer && (
-                            <p className="text-[10px] font-mono-tech text-[#0F5C4D] dark:text-emerald-400">
-                              Revisa: {entry.reviewer.full_name || entry.reviewer.email}
-                            </p>
-                          )}
+
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span
+                              className={`inline-flex px-1.5 py-0.5 border text-[9px] font-mono-tech uppercase font-semibold ${
+                                entry.kind === "project"
+                                  ? "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
+                                  : imp.badgeClass
+                              }`}
+                            >
+                              {entry.kind === "project" ? "Proyecto" : imp.label}
+                            </span>
+                            {isOverdue ? (
+                              <span className="inline-flex px-1.5 py-0.5 border border-[#B91C1C] dark:border-red-500 bg-[#B91C1C]/10 dark:bg-red-950/50 text-[#B91C1C] dark:text-red-300 text-[9px] font-mono-tech uppercase font-semibold">
+                                Vencida
+                              </span>
+                            ) : (
+                              <span
+                                className={`inline-flex px-1.5 py-0.5 border text-[9px] font-mono-tech uppercase ${entry.statusClass}`}
+                              >
+                                {entry.statusLabel}
+                              </span>
+                            )}
+                          </div>
+
                           {entry.observations && (
-                            <p className="text-[11px] text-neutral-500 italic mt-0.5">
+                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 italic line-clamp-2">
                               {entry.observations}
                             </p>
                           )}
-                        </div>
 
-                        {entry.assignees.length > 0 && (
-                          <div className="flex flex-wrap gap-1 pt-0.5">
-                            {entry.assignees.map((u) => (
-                              <span
-                                key={u.id}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-neutral-100 dark:bg-[#1C2E29] text-[10px] font-mono-tech text-neutral-700 dark:text-neutral-200"
-                              >
-                                <span className="font-semibold text-[#0F5C4D] dark:text-emerald-400">
+                          {entry.assignees.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                              {entry.assignees.slice(0, 4).map((u) => (
+                                <span
+                                  key={u.id}
+                                  title={u.full_name || u.email}
+                                  className="inline-flex items-center px-1.5 py-0.5 bg-neutral-100 dark:bg-[#1C2E29] text-[10px] font-mono-tech font-semibold text-[#0F5C4D] dark:text-emerald-400"
+                                >
                                   {getInitials(u.full_name, u.email)}
                                 </span>
-                                <span className="truncate max-w-[110px]">
-                                  {u.full_name || u.email}
+                              ))}
+                              {entry.assignees.length > 4 && (
+                                <span className="text-[10px] font-mono-tech text-neutral-400">
+                                  +{entry.assignees.length - 4}
                                 </span>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
-            {/* Entregas prioritarias */}
-            <section className="card-flat overflow-hidden">
-              <div className="px-4 py-3 border-b border-neutral-200 dark:border-[#263D37] bg-neutral-50/70 dark:bg-[#0E1715]/40">
-                <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-400">
-                  Próximos 14 días + vencidas
-                </span>
-                <h2 className="text-sm font-bold text-neutral-950 dark:text-white mt-0.5">
-                  Entregas prioritarias
-                </h2>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-
-              {upcomingPriority.length === 0 ? (
-                <div className="p-6 text-center text-xs text-neutral-500">
-                  No hay proyectos ni tareas críticas/altas pendientes en los próximos 14 días.
+            ) : (
+              <div>
+                <div className="px-4 py-2.5 border-b border-neutral-100 dark:border-[#263D37]">
+                  <p className="text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                    Próximos 14 días y vencidas
+                  </p>
                 </div>
-              ) : (
-                <div className="divide-y divide-neutral-100 dark:divide-[#263D37]">
-                  {upcomingPriority.map((ev) => {
-                    const isOverdue = ev.dueDate < todayISO;
-                    const imp = IMPORTANCE_META[ev.importance];
-                    return (
-                      <div
-                        key={ev.id}
-                        className="px-4 py-2.5 flex items-start justify-between gap-2 hover:bg-neutral-50 dark:hover:bg-[#1C2E29]/30 transition"
-                      >
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center gap-1.5">
+
+                {upcomingPriority.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
+                    No hay entregas críticas o altas pendientes en los próximos 14 días.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-neutral-100 dark:divide-[#263D37] max-h-[540px] overflow-y-auto">
+                    {upcomingPriority.map((ev) => {
+                      const isOverdue = ev.dueDate < todayISO;
+                      const imp = IMPORTANCE_META[ev.importance];
+                      return (
+                        <div
+                          key={ev.id}
+                          className="px-4 py-3 space-y-1 hover:bg-neutral-50 dark:hover:bg-[#1C2E29]/30 transition"
+                        >
+                          <Link
+                            href={ev.href}
+                            className="block text-xs font-semibold text-neutral-900 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 leading-snug"
+                          >
+                            {ev.title}
+                          </Link>
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={`inline-flex px-1 py-0.5 border text-[9px] font-mono-tech uppercase font-semibold ${imp.badgeClass}`}
                             >
@@ -1107,7 +1111,9 @@ export default function AdminCalendarioPage() {
                               type="button"
                               onClick={() => jumpToDate(ev.dueDate)}
                               className={`text-[10px] font-mono-tech hover:underline ${
-                                isOverdue ? "text-[#B91C1C] font-semibold" : "text-neutral-500"
+                                isOverdue
+                                  ? "text-[#B91C1C] dark:text-red-400 font-semibold"
+                                  : "text-neutral-500 dark:text-neutral-400"
                               }`}
                             >
                               {isOverdue
@@ -1115,28 +1121,22 @@ export default function AdminCalendarioPage() {
                                 : formatShortDate(ev.dueDate)}
                             </button>
                           </div>
-                          <Link
-                            href={ev.href}
-                            className="block text-xs font-semibold text-neutral-900 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 truncate"
-                          >
-                            {ev.title}
-                          </Link>
-                          <p className="text-[10px] font-mono-tech text-neutral-400 truncate">
+                          <p className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate">
                             {ev.subtitle}
                           </p>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </aside>
         </div>
       ) : (
         /* =================== VISTA 2: CALENDARIO DE COLABORADORES (SEMANAL) =================== */
         <section className="card-flat overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-neutral-50 dark:bg-[#1C2E29]/40 border-b border-neutral-200 dark:border-[#263D37]">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-neutral-50 dark:bg-[#1C2E29]/40 border-b border-neutral-200 dark:border-[#263D37]">
             <span className="text-xs sm:text-sm font-bold uppercase tracking-wider font-mono-tech text-neutral-900 dark:text-white">
               Semana del {format(weekDays[0], "d MMM", { locale: es })} al{" "}
               {format(weekDays[6], "d MMM yyyy", { locale: es })}
@@ -1172,13 +1172,10 @@ export default function AdminCalendarioPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1120px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[980px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-neutral-200 dark:border-[#263D37] bg-neutral-50/80 dark:bg-[#0E1715]/60">
-                  <th className="sticky left-0 z-20 w-28 min-w-[112px] bg-neutral-50 dark:bg-[#14211E] px-3 py-2.5 border-r border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500">
-                    Área
-                  </th>
-                  <th className="sticky left-28 z-20 w-44 min-w-[176px] bg-neutral-50 dark:bg-[#14211E] px-3 py-2.5 border-r border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500">
+                  <th className="sticky left-0 z-20 w-48 min-w-[192px] bg-neutral-50 dark:bg-[#14211E] px-3 py-2.5 border-r border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                     Colaborador
                   </th>
                   {weekDays.map((day) => {
@@ -1187,7 +1184,7 @@ export default function AdminCalendarioPage() {
                     return (
                       <th
                         key={iso}
-                        className={`px-2 py-2 border-r last:border-r-0 border-neutral-200 dark:border-[#263D37] text-center align-middle w-[132px] min-w-[132px] ${
+                        className={`px-2 py-2 border-r last:border-r-0 border-neutral-200 dark:border-[#263D37] text-center align-middle min-w-[120px] ${
                           isDayToday ? "bg-[#0F5C4D]/10 dark:bg-[#0F5C4D]/25" : ""
                         }`}
                       >
@@ -1195,15 +1192,15 @@ export default function AdminCalendarioPage() {
                           className={`block text-[10px] font-mono-tech uppercase tracking-wider ${
                             isDayToday
                               ? "text-[#0F5C4D] dark:text-emerald-300 font-bold"
-                              : "text-neutral-400"
+                              : "text-neutral-500 dark:text-neutral-400"
                           }`}
                         >
-                          {format(day, "EEEE", { locale: es })}
+                          {format(day, "EEE", { locale: es })}
                         </span>
                         <span
                           className={`inline-block mt-0.5 text-xs font-mono-tech font-semibold tabular-nums px-1.5 py-0.5 ${
                             isDayToday
-                              ? "bg-[#0F5C4D] text-white"
+                              ? "bg-[#0F5C4D] dark:bg-emerald-500 text-white dark:text-neutral-950"
                               : "text-neutral-800 dark:text-neutral-100"
                           }`}
                         >
@@ -1218,12 +1215,14 @@ export default function AdminCalendarioPage() {
               <tbody className="divide-y divide-neutral-200/80 dark:divide-[#263D37]">
                 {/* Fila dedicada: Entregas de Proyectos en la semana */}
                 {weekProjects.length > 0 && (
-                  <tr className="bg-[#0F5C4D]/[0.05] dark:bg-[#0F5C4D]/15">
-                    <td className="sticky left-0 z-10 bg-[#eef5f3] dark:bg-[#14211E] px-3 py-2 border-r border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase font-bold text-[#0F5C4D] dark:text-emerald-400">
-                      Proyectos
-                    </td>
-                    <td className="sticky left-28 z-10 bg-[#eef5f3] dark:bg-[#14211E] px-3 py-2 border-r border-neutral-200 dark:border-[#263D37] text-xs font-semibold text-neutral-900 dark:text-white">
-                      Entregas de la semana
+                  <tr className="bg-[#0F5C4D]/[0.04] dark:bg-[#0F5C4D]/15">
+                    <td className="sticky left-0 z-10 bg-[#eef5f3] dark:bg-[#14211E] px-3 py-2 border-r border-neutral-200 dark:border-[#263D37]">
+                      <span className="block text-[9px] font-mono-tech uppercase tracking-wider font-bold text-[#0F5C4D] dark:text-emerald-400">
+                        Proyectos
+                      </span>
+                      <span className="text-xs font-semibold text-neutral-900 dark:text-white">
+                        Entregas semanales
+                      </span>
                     </td>
                     {weekDays.map((day) => {
                       const iso = format(day, "yyyy-MM-dd");
@@ -1240,15 +1239,12 @@ export default function AdminCalendarioPage() {
                               <Link
                                 key={p.id}
                                 href={`/proyectos/${p.id}`}
-                                className={`block px-1.5 py-1 border text-[10px] leading-tight transition ${
+                                className={`block px-1.5 py-1 border-l-2 text-[10px] leading-tight transition ${
                                   completed
-                                    ? "bg-neutral-100 dark:bg-[#1C2E29] border-neutral-200 dark:border-[#263D37] text-neutral-400 line-through"
-                                    : "bg-[#0F5C4D] border-[#0F5C4D] text-white hover:bg-[#0F5C4D]/90"
+                                    ? "bg-neutral-100 dark:bg-[#1C2E29] border-l-neutral-400 text-neutral-400 line-through"
+                                    : "bg-[#0F5C4D] dark:bg-[#12705E] border-l-[#0A4338] dark:border-l-[#34D399] text-white hover:bg-[#0F5C4D]/90 dark:hover:bg-[#15836E]"
                                 }`}
                               >
-                                <span className="inline-block text-[8px] font-mono-tech uppercase tracking-wider font-bold opacity-90">
-                                  Entrega proyecto
-                                </span>
                                 <span className="font-semibold block break-words">
                                   {p.title}
                                 </span>
@@ -1269,11 +1265,13 @@ export default function AdminCalendarioPage() {
                 {/* Fila de eventos globales de equipo */}
                 {globalWeekEvents.length > 0 && (
                   <tr className="bg-emerald-50/40 dark:bg-[#0F5C4D]/10">
-                    <td className="sticky left-0 z-10 bg-emerald-50/95 dark:bg-[#14211E] px-3 py-2 border-r border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase font-semibold text-[#0F5C4D] dark:text-emerald-400">
-                      General
-                    </td>
-                    <td className="sticky left-28 z-10 bg-emerald-50/95 dark:bg-[#14211E] px-3 py-2 border-r border-neutral-200 dark:border-[#263D37] text-xs font-semibold text-neutral-800 dark:text-neutral-200">
-                      Todo el equipo
+                    <td className="sticky left-0 z-10 bg-emerald-50/95 dark:bg-[#14211E] px-3 py-2 border-r border-neutral-200 dark:border-[#263D37]">
+                      <span className="block text-[9px] font-mono-tech uppercase tracking-wider font-semibold text-[#0F5C4D] dark:text-emerald-400">
+                        General
+                      </span>
+                      <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                        Todo el equipo
+                      </span>
                     </td>
                     {weekDays.map((day) => {
                       const iso = format(day, "yyyy-MM-dd");
@@ -1288,19 +1286,18 @@ export default function AdminCalendarioPage() {
                             return (
                               <div
                                 key={ev.id}
-                                className={`group/ev px-1.5 py-1 border text-[10px] flex items-start justify-between gap-1 ${meta.cellClass}`}
+                                className={`group/ev px-1.5 py-1 border-l-2 text-[10px] flex items-start justify-between gap-1 ${meta.cellClass}`}
                               >
-                                <div className="min-w-0">
-                                  <span className="font-semibold block leading-tight">
-                                    {ev.event_time ? `${ev.event_time} · ` : ""}
-                                    {ev.title}
-                                  </span>
-                                </div>
+                                <span className="font-semibold block leading-tight min-w-0">
+                                  {ev.event_time ? `${ev.event_time} · ` : ""}
+                                  {ev.title}
+                                </span>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteEvent(ev)}
-                                  className="opacity-0 group-hover/ev:opacity-100 hover:text-[#B91C1C] shrink-0"
+                                  className="opacity-0 group-hover/ev:opacity-100 focus:opacity-100 hover:text-[#B91C1C] dark:hover:text-red-400 shrink-0"
                                   title="Eliminar evento"
+                                  aria-label={`Eliminar ${ev.title}`}
                                 >
                                   <span className="material-symbols-outlined text-[12px]">close</span>
                                 </button>
@@ -1315,245 +1312,221 @@ export default function AdminCalendarioPage() {
 
                 {groupedUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="p-10 text-center text-xs text-neutral-500">
+                    <td colSpan={8} className="p-10 text-center text-xs text-neutral-500 dark:text-neutral-400">
                       No hay colaboradores activos para el área seleccionada.
                     </td>
                   </tr>
                 ) : (
-                  groupedUsers.map(([dept, deptUsers]) =>
-                    deptUsers.map((user, uIdx) => (
-                      <tr
-                        key={user.id}
-                        className="hover:bg-neutral-50/40 dark:hover:bg-[#1C2E29]/20"
-                      >
-                        {uIdx === 0 && (
-                          <td
-                            rowSpan={deptUsers.length}
-                            className="sticky left-0 z-10 bg-white dark:bg-[#14211E] px-3 py-2.5 border-r border-neutral-200 dark:border-[#263D37] align-top"
-                          >
-                            <span className="text-[10px] font-mono-tech uppercase tracking-wider font-bold text-[#0F5C4D] dark:text-emerald-400">
+                  groupedUsers.map(([dept, deptUsers]) => (
+                    <React.Fragment key={dept}>
+                      {/* Separador de grupo por área (libera 112px de columna sticky) */}
+                      <tr className="bg-neutral-100/80 dark:bg-[#1C2E29]/70">
+                        <td
+                          colSpan={8}
+                          className="px-3 py-1.5 border-y border-neutral-200 dark:border-[#263D37]"
+                        >
+                          <div className="sticky left-3 inline-flex items-center gap-2">
+                            <span className="text-[10px] font-mono-tech uppercase tracking-widest font-bold text-[#0F5C4D] dark:text-emerald-400">
                               {dept}
                             </span>
-                            <span className="block text-[10px] font-mono-tech text-neutral-400 mt-0.5">
-                              {deptUsers.length}{" "}
+                            <span className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
+                              · {deptUsers.length}{" "}
                               {deptUsers.length === 1 ? "persona" : "personas"}
                             </span>
-                          </td>
-                        )}
-
-                        <td className="sticky left-28 z-10 bg-white dark:bg-[#14211E] px-3 py-2.5 border-r border-neutral-200 dark:border-[#263D37] align-top">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-6 h-6 bg-[#0F5C4D] text-white text-[10px] font-mono-tech font-semibold flex items-center justify-center shrink-0">
-                              {getInitials(user.full_name, user.email)}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-neutral-900 dark:text-white truncate">
-                                {user.full_name || user.email}
-                              </p>
-                              <p className="text-[10px] font-mono-tech text-neutral-400 truncate">
-                                {user.system_role === "admin" ? "Admin" : "Miembro"}
-                              </p>
-                            </div>
                           </div>
                         </td>
+                      </tr>
 
-                        {weekDays.map((day) => {
-                          const iso = format(day, "yyyy-MM-dd");
-                          const isDayToday = iso === todayISO;
-                          const cellEvents = events.filter(
-                            (ev) => ev.user_id === user.id && eventActiveOnDay(ev, iso)
-                          );
-                          const cellProjects = weekProjects.filter((p) => {
-                            if (p.due_date !== iso) return false;
-                            const members = memberIdsByProject.get(p.id);
-                            return Boolean(members && members.has(user.id));
-                          });
-                          const cellTasks = filteredTasks.filter((t) => {
-                            const assignees = assigneeIdsByTask.get(t.id);
-                            if (!assignees || !assignees.has(user.id)) return false;
-                            return taskActiveOnDay(t, iso);
-                          });
-                          const cellDelivs = filteredDeliverables.filter(
-                            (d) => d.assignee_id === user.id && d.target_date === iso
-                          );
-                          const hasAbsence = cellEvents.some(
-                            (ev) => CALENDAR_EVENT_META[ev.event_type].isAbsence
-                          );
+                      {deptUsers.map((user) => (
+                        <tr
+                          key={user.id}
+                          className="hover:bg-neutral-50/40 dark:hover:bg-[#1C2E29]/20"
+                        >
+                          <td className="sticky left-0 z-10 bg-white dark:bg-[#14211E] px-3 py-2.5 border-r border-neutral-200 dark:border-[#263D37] align-top">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-6 h-6 bg-[#0F5C4D] dark:bg-[#12705E] text-white text-[10px] font-mono-tech font-semibold flex items-center justify-center shrink-0">
+                                {getInitials(user.full_name, user.email)}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-neutral-900 dark:text-white truncate">
+                                  {user.full_name || user.email}
+                                </p>
+                                <p className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate">
+                                  {user.system_role === "admin" ? "Admin" : "Miembro"}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
 
-                          return (
-                            <td
-                              key={`${user.id}-${iso}`}
-                              className={`group/cell p-1.5 border-r last:border-r-0 border-neutral-200/70 dark:border-[#263D37] align-top relative min-h-[76px] ${
-                                hasAbsence
-                                  ? "bg-amber-50/35 dark:bg-amber-950/10"
-                                  : isDayToday
-                                    ? "bg-[#0F5C4D]/[0.04] dark:bg-[#0F5C4D]/10"
-                                    : ""
-                              }`}
-                            >
-                              <div className="space-y-1 min-h-[58px]">
-                                {/* Entregas de proyecto asignadas al colaborador */}
-                                {cellProjects.map((p) => (
-                                  <Link
-                                    key={`cp-${p.id}`}
-                                    href={`/proyectos/${p.id}`}
-                                    className="block px-1.5 py-1 border border-[#0F5C4D] bg-[#0F5C4D]/10 text-neutral-950 dark:text-white text-[10px] leading-tight hover:bg-[#0F5C4D]/20 transition"
-                                  >
-                                    <span className="inline-block mb-0.5 px-1 bg-[#0F5C4D] text-white text-[8px] font-mono-tech uppercase font-bold">
-                                      Proyecto · Entrega
-                                    </span>
-                                    <span className="font-semibold block break-words">
-                                      {p.title}
-                                    </span>
-                                  </Link>
-                                ))}
+                          {weekDays.map((day) => {
+                            const iso = format(day, "yyyy-MM-dd");
+                            const isDayToday = iso === todayISO;
+                            const cellEvents = events.filter(
+                              (ev) => ev.user_id === user.id && eventActiveOnDay(ev, iso)
+                            );
+                            const cellProjects = weekProjects.filter((p) => {
+                              if (p.due_date !== iso) return false;
+                              const members = memberIdsByProject.get(p.id);
+                              return Boolean(members && members.has(user.id));
+                            });
+                            const cellTasks = filteredTasks.filter((t) => {
+                              const assignees = assigneeIdsByTask.get(t.id);
+                              if (!assignees || !assignees.has(user.id)) return false;
+                              return taskActiveOnDay(t, iso);
+                            });
+                            const cellDelivs = filteredDeliverables.filter(
+                              (d) => d.assignee_id === user.id && d.target_date === iso
+                            );
+                            const hasAbsence = cellEvents.some(
+                              (ev) => CALENDAR_EVENT_META[ev.event_type].isAbsence
+                            );
 
-                                {/* Eventos / Ausencias */}
-                                {cellEvents.map((ev) => {
-                                  const meta = CALENDAR_EVENT_META[ev.event_type];
-                                  return (
-                                    <div
-                                      key={ev.id}
-                                      className={`group/ev px-1.5 py-1 border text-[10px] flex items-start justify-between gap-1 ${meta.cellClass}`}
-                                      title={ev.notes || meta.label}
+                            return (
+                              <td
+                                key={`${user.id}-${iso}`}
+                                className={`group/cell p-1.5 border-r last:border-r-0 border-neutral-200/70 dark:border-[#263D37] align-top relative min-h-[72px] ${
+                                  hasAbsence
+                                    ? "bg-amber-50/35 dark:bg-amber-950/15"
+                                    : isDayToday
+                                      ? "bg-[#0F5C4D]/[0.04] dark:bg-[#0F5C4D]/10"
+                                      : ""
+                                }`}
+                              >
+                                <div className="space-y-1 min-h-[52px]">
+                                  {cellProjects.map((p) => (
+                                    <Link
+                                      key={`cp-${p.id}`}
+                                      href={`/proyectos/${p.id}`}
+                                      className="block px-1.5 py-1 border-l-2 border-l-[#0F5C4D] dark:border-l-emerald-400 bg-[#0F5C4D]/10 dark:bg-emerald-950/40 text-neutral-950 dark:text-white text-[10px] leading-tight hover:bg-[#0F5C4D]/15 dark:hover:bg-emerald-950/60 transition"
+                                      title={`Entrega de proyecto: ${p.title}`}
                                     >
-                                      <div className="min-w-0">
-                                        <span className="font-semibold block leading-tight break-words">
+                                      <span className="font-semibold block break-words">
+                                        {p.title}
+                                      </span>
+                                    </Link>
+                                  ))}
+
+                                  {cellEvents.map((ev) => {
+                                    const meta = CALENDAR_EVENT_META[ev.event_type];
+                                    return (
+                                      <div
+                                        key={ev.id}
+                                        className={`group/ev px-1.5 py-1 border-l-2 text-[10px] flex items-start justify-between gap-1 ${meta.cellClass}`}
+                                        title={ev.notes || meta.label}
+                                      >
+                                        <span className="font-semibold block leading-tight break-words min-w-0">
                                           {ev.event_time ? `${ev.event_time} · ` : ""}
                                           {ev.title}
                                         </span>
-                                        <span className="text-[9px] uppercase font-mono-tech opacity-80">
-                                          {meta.label}
-                                        </span>
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteEvent(ev)}
-                                        className="opacity-0 group-hover/ev:opacity-100 hover:text-[#B91C1C] shrink-0"
-                                        title="Eliminar evento"
-                                      >
-                                        <span className="material-symbols-outlined text-[12px]">
-                                          close
-                                        </span>
-                                      </button>
-                                    </div>
-                                  );
-                                })}
-
-                                {/* Tareas asignadas */}
-                                {cellTasks.map((t) => {
-                                  const isDue = t.due_date === iso;
-                                  const isCompleted = t.status === "completada";
-                                  const reviewer = t.reviewer_id
-                                    ? profMap.get(t.reviewer_id)
-                                    : null;
-                                  return (
-                                    <Link
-                                      key={`t-${t.id}`}
-                                      href={`/proyectos/${t.project_id}/tareas/${t.id}`}
-                                      className={`block px-1.5 py-1 border text-[10px] leading-tight transition hover:border-[#0F5C4D] ${
-                                        isCompleted
-                                          ? "bg-neutral-100 dark:bg-[#1C2E29] border-neutral-200 dark:border-[#263D37] text-neutral-400 line-through"
-                                          : isDue
-                                            ? t.importance === "critica"
-                                              ? "bg-[#B91C1C]/10 border-[#B91C1C] text-neutral-900 dark:text-white"
-                                              : "bg-[#0F5C4D]/10 border-[#0F5C4D] text-neutral-900 dark:text-white"
-                                            : "bg-white dark:bg-[#1C2E29]/60 border-neutral-200 dark:border-[#263D37] text-neutral-800 dark:text-neutral-200"
-                                      }`}
-                                      title={t.observations || t.title}
-                                    >
-                                      {isDue && !isCompleted && (
-                                        <span
-                                          className={`inline-block mb-0.5 px-1 py-0 text-[9px] font-mono-tech uppercase font-bold ${
-                                            t.importance === "critica"
-                                              ? "bg-[#B91C1C] text-white"
-                                              : "bg-[#0F5C4D] text-white"
-                                          }`}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteEvent(ev)}
+                                          className="opacity-0 group-hover/ev:opacity-100 focus:opacity-100 hover:text-[#B91C1C] dark:hover:text-red-400 shrink-0"
+                                          title="Eliminar evento"
+                                          aria-label={`Eliminar ${ev.title}`}
                                         >
-                                          Entrega
+                                          <span className="material-symbols-outlined text-[12px]">
+                                            close
+                                          </span>
+                                        </button>
+                                      </div>
+                                    );
+                                  })}
+
+                                  {cellTasks.map((t) => {
+                                    const isDue = t.due_date === iso;
+                                    const isCompleted = t.status === "completada";
+                                    return (
+                                      <Link
+                                        key={`t-${t.id}`}
+                                        href={`/proyectos/${t.project_id}/tareas/${t.id}`}
+                                        className={`block px-1.5 py-1 border-l-2 text-[10px] leading-tight transition ${
+                                          isCompleted
+                                            ? "bg-neutral-100 dark:bg-[#1C2E29] border-l-neutral-400 text-neutral-400 line-through"
+                                            : isDue
+                                              ? t.importance === "critica"
+                                                ? "bg-red-50/90 dark:bg-red-950/40 border-l-[#B91C1C] dark:border-l-red-500 text-neutral-900 dark:text-white"
+                                                : "bg-[#0F5C4D]/[0.08] dark:bg-emerald-950/40 border-l-[#0F5C4D] dark:border-l-emerald-400 text-neutral-900 dark:text-white"
+                                              : "bg-slate-50 dark:bg-[#1C2E29]/60 border-l-slate-300 dark:border-l-slate-600 text-neutral-800 dark:text-neutral-200"
+                                        }`}
+                                        title={`${t.project_title}${t.observations ? ` · ${t.observations}` : ""}`}
+                                      >
+                                        <span className="font-semibold block break-words">
+                                          {t.title}
                                         </span>
-                                      )}
-                                      <span className="font-semibold block break-words">
-                                        {t.title}
-                                      </span>
-                                      <span className="text-[9px] font-mono-tech text-neutral-500 dark:text-neutral-400 block truncate">
-                                        {t.project_title}
-                                      </span>
-                                      {reviewer && (
-                                        <span className="text-[9px] font-mono-tech text-[#0F5C4D] dark:text-emerald-400 block truncate">
-                                          &lt;{reviewer.full_name || reviewer.email}&gt;
+                                        <span className="text-[9px] font-mono-tech text-neutral-500 dark:text-neutral-400 block truncate">
+                                          {isDue && !isCompleted ? `Entrega · ${t.project_title}` : t.project_title}
                                         </span>
-                                      )}
+                                      </Link>
+                                    );
+                                  })}
+
+                                  {cellDelivs.map((d) => (
+                                    <Link
+                                      key={`d-${d.id}`}
+                                      href={`/proyectos/${d.project_id}/tareas/${d.task_id}`}
+                                      className={`block px-1.5 py-0.5 border-l-2 text-[10px] truncate transition ${
+                                        d.status === "cumplido"
+                                          ? "bg-emerald-50/60 dark:bg-emerald-950/30 border-l-emerald-400 text-emerald-700 dark:text-emerald-300 line-through"
+                                          : "bg-slate-50 dark:bg-[#0E1715]/60 border-l-slate-300 dark:border-l-slate-600 text-neutral-700 dark:text-neutral-200"
+                                      }`}
+                                      title={`Entregable: ${d.title}`}
+                                    >
+                                      {d.title}
                                     </Link>
-                                  );
-                                })}
+                                  ))}
+                                </div>
 
-                                {/* Entregables diarios */}
-                                {cellDelivs.map((d) => (
-                                  <Link
-                                    key={`d-${d.id}`}
-                                    href={`/proyectos/${d.project_id}/tareas/${d.task_id}`}
-                                    className={`block px-1.5 py-0.5 border text-[10px] truncate transition hover:border-[#10B981] ${
-                                      d.status === "cumplido"
-                                        ? "bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 line-through"
-                                        : "bg-slate-50 dark:bg-[#0E1715]/60 border-slate-300 dark:border-slate-700 text-neutral-700 dark:text-neutral-200"
-                                    }`}
-                                    title={`Entregable: ${d.title}`}
+                                <div className="opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100 mt-1 grid grid-cols-2 gap-1 transition">
+                                  <button
+                                    type="button"
+                                    onClick={() => openNewTask(iso, user.id)}
+                                    className="py-0.5 border border-dashed border-neutral-300 dark:border-[#263D37] text-[9px] font-mono-tech text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:border-[#0F5C4D] dark:hover:border-emerald-400"
+                                    title="Asignar nueva tarea"
                                   >
-                                    • {d.title}
-                                  </Link>
-                                ))}
-                              </div>
-
-                              <div className="opacity-0 group-hover/cell:opacity-100 mt-1 grid grid-cols-2 gap-1 transition">
-                                <button
-                                  type="button"
-                                  onClick={() => openNewTask(iso, user.id)}
-                                  className="py-0.5 border border-dashed border-neutral-300 dark:border-[#263D37] text-[9px] font-mono-tech text-neutral-500 hover:text-[#0F5C4D] hover:border-[#0F5C4D]"
-                                  title="Asignar nueva tarea"
-                                >
-                                  + Tarea
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openQuickEvent(user.id, iso)}
-                                  className="py-0.5 border border-dashed border-neutral-300 dark:border-[#263D37] text-[9px] font-mono-tech text-neutral-500 hover:text-[#0F5C4D] hover:border-[#0F5C4D]"
-                                  title="Agendar evento o ausencia"
-                                >
-                                  + Evento
-                                </button>
-                              </div>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))
-                  )
+                                    + Tarea
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openQuickEvent(user.id, iso)}
+                                    className="py-0.5 border border-dashed border-neutral-300 dark:border-[#263D37] text-[9px] font-mono-tech text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:border-[#0F5C4D] dark:hover:border-emerald-400"
+                                    title="Agendar evento o ausencia"
+                                  >
+                                    + Evento
+                                  </button>
+                                </div>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  ))
                 )}
               </tbody>
             </table>
           </div>
 
-          <div className="px-4 py-2.5 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/60 dark:bg-[#0E1715]/30 flex flex-wrap items-center gap-4 text-[10px] font-mono-tech text-neutral-500">
+          <div className="px-4 py-2 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/60 dark:bg-[#0E1715]/30 flex flex-wrap items-center gap-4 text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
             <span className="inline-flex items-center gap-1.5">
-              <span className="px-1 bg-[#0F5C4D] text-white text-[9px] uppercase">Proyecto</span>
-              Entrega de proyecto
+              <span className="w-2.5 h-2.5 bg-[#0F5C4D] dark:bg-[#12705E]" />
+              Proyecto
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="px-1 bg-[#0F5C4D] text-white text-[9px] uppercase">Entrega</span>
-              Día límite de tarea
+              <span className="w-1.5 h-3 bg-[#B91C1C] dark:bg-red-500" />
+              Tarea crítica
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 bg-violet-100 border border-violet-300" />
+              <span className="w-2.5 h-2.5 bg-violet-100 dark:bg-violet-950/60 border border-violet-300 dark:border-violet-700" />
               Reunión
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 bg-sky-100 border border-sky-300" />
-              Visita técnica
+              <span className="w-2.5 h-2.5 bg-sky-100 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-700" />
+              Visita
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 bg-amber-100 border border-amber-300" />
-              Vacaciones / Ausencia
+              <span className="w-2.5 h-2.5 bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700" />
+              Ausencia
             </span>
           </div>
         </section>

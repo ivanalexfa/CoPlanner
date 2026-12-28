@@ -12,6 +12,8 @@ interface RichTextBlockProps {
   content: string;
   placeholder?: string;
   className?: string;
+  autoFocus?: boolean;
+  onFocused?: () => void;
   onChange: (html: string) => void;
   onEnter?: () => void;
   onBackspaceEmpty?: () => void;
@@ -23,6 +25,8 @@ function RichTextBlockInner({
   content,
   placeholder = "Escribe algo o usa / para insertar bloques…",
   className = "",
+  autoFocus = false,
+  onFocused,
   onChange,
   onEnter,
   onBackspaceEmpty,
@@ -36,12 +40,14 @@ function RichTextBlockInner({
   const onEnterRef = useRef(onEnter);
   const onBackspaceRef = useRef(onBackspaceEmpty);
   const onSlashRef = useRef(onSlashTrigger);
+  const onFocusedRef = useRef(onFocused);
 
   useEffect(() => {
     onChangeRef.current = onChange;
     onEnterRef.current = onEnter;
     onBackspaceRef.current = onBackspaceEmpty;
     onSlashRef.current = onSlashTrigger;
+    onFocusedRef.current = onFocused;
   });
 
   const updateToolbar = useCallback(
@@ -137,10 +143,26 @@ function RichTextBlockInner({
   useEffect(() => {
     if (!editor) return;
     const current = editor.getHTML();
+    const isSlashResidue =
+      !content &&
+      editor.state.doc.textContent.trim() === "/";
+    if (isSlashResidue) {
+      editor.commands.setContent("<p></p>", false);
+      return;
+    }
     if (content !== current && !editor.isFocused) {
       editor.commands.setContent(content || "<p></p>", false);
     }
   }, [content, editor]);
+
+  useEffect(() => {
+    if (!autoFocus || !editor || readOnly) return;
+    const raf = requestAnimationFrame(() => {
+      editor.commands.focus("end");
+      onFocusedRef.current?.();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [autoFocus, editor, readOnly]);
 
   useEffect(() => {
     if (readOnly) setToolbarPos(null);

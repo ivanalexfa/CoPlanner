@@ -20,17 +20,16 @@ export default function CoPlannerLogo({
 }: CoPlannerLogoProps) {
   const monogram = (
     <g>
-      {/* Trazo 1: "C" arquitectónica (#0F5C4D) */}
+      {/* Trazo 1: "C" arquitectónica */}
       <path
         d="M1 5H17V9.2H5.4V22.8H17V27H1Z"
-        fill="#0F5C4D"
+        className="fill-[#0F5C4D] dark:fill-[#34D399]"
       />
-      {/* Trazo 2: módulo "o" geométrico (#10B981) que encaja en la C */}
+      {/* Trazo 2: módulo "o" geométrico que encaja en la C */}
       <path
         d="M14.5 11.5H29.5V27H14.5ZM18.7 15.7V22.8H25.3V15.7Z"
-        fill="#10B981"
         fillRule="evenodd"
-        className="transition-transform duration-200 group-hover:-translate-x-[1.5px] motion-reduce:transition-none"
+        className="fill-[#10B981] dark:fill-[#A7F3D0] transition-transform duration-200 group-hover:-translate-x-[1.5px] motion-reduce:transition-none"
       />
     </g>
   );

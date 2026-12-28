@@ -72,7 +72,7 @@ export default function NotificationBell() {
       >
         <span className="material-symbols-outlined text-[20px]">notifications</span>
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 bg-[#0F5C4D] text-white text-[10px] font-semibold leading-4 text-center font-mono-tech">
+          <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 bg-[#0F5C4D] dark:bg-emerald-500 text-white dark:text-neutral-950 text-[10px] font-semibold leading-4 text-center font-mono-tech">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -102,7 +102,7 @@ export default function NotificationBell() {
                 onClick={() => setOpen(false)}
                 className="flex items-start gap-3 px-4 py-3 bg-[#0F5C4D]/5 hover:bg-[#0F5C4D]/10 transition"
               >
-                <span className="material-symbols-outlined text-[18px] text-[#0F5C4D] mt-0.5">
+                <span className="material-symbols-outlined text-[18px] text-[#0F5C4D] dark:text-emerald-400 mt-0.5">
                   today
                 </span>
                 <div className="flex-1 min-w-0">
@@ -133,11 +133,11 @@ export default function NotificationBell() {
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                       {!n.is_read && (
-                        <span className="inline-block w-1.5 h-1.5 bg-[#0F5C4D] mr-1.5 align-middle" />
+                        <span className="inline-block w-1.5 h-1.5 bg-[#0F5C4D] dark:bg-emerald-400 mr-1.5 align-middle" />
                       )}
                       {n.title}
                     </p>
-                    <span className="text-[10px] font-mono-tech text-neutral-400 shrink-0">
+                    <span className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400 shrink-0">
                       {formatDateTime(n.created_at)}
                     </span>
                   </div>

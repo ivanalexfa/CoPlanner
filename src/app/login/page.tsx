@@ -10,6 +10,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [checkingSetup, setCheckingSetup] = useState(true);
@@ -79,7 +80,7 @@ export default function LoginPage() {
             </p>
             <Link
               href="/setup"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C4D] hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C4D] dark:text-emerald-400 hover:underline"
             >
               <span>Crear primer administrador</span>
               <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
@@ -108,15 +109,27 @@ export default function LoginPage() {
             <label htmlFor="password" className="label-tech">
               Contraseña
             </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input-field"
-            />
+            <div className="relative">
+              <input
+                id="password"
+                type={showPass ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input-field pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPass((v) => !v)}
+                className="absolute inset-y-0 right-0 px-3 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                aria-label={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}
+              >
+                <span className="material-symbols-outlined text-[18px]">
+                  {showPass ? "visibility_off" : "visibility"}
+                </span>
+              </button>
+            </div>
           </div>
 
           {error && (

@@ -194,20 +194,20 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
 
       {!adminMode && <TodayTasksStrip />}
 
-      {/* KPIs ejecutivos — tira continua estilo Scrapi */}
-      <section className="border-y border-neutral-200/80 dark:border-[#263D37] bg-white dark:bg-[#14211E] py-6">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200/80 dark:divide-[#263D37] gap-y-6 lg:gap-y-0">
+      {/* KPIs ejecutivos — tira continua compacta */}
+      <section className="border-y border-neutral-200/80 dark:border-[#263D37] bg-white dark:bg-[#14211E] py-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200/80 dark:divide-[#263D37] gap-y-4 lg:gap-y-0">
           {[
             { label: "Total proyectos", value: kpis.total, accent: "text-neutral-950 dark:text-white" },
             { label: "En progreso", value: kpis.active, accent: "text-[#334155] dark:text-slate-300" },
             { label: "Completados", value: kpis.completed, accent: "text-[#0F5C4D] dark:text-emerald-400" },
             { label: "Entregables hoy", value: kpis.dueToday, accent: "text-amber-700 dark:text-amber-400" },
           ].map((k, idx) => (
-            <div key={k.label} className={`px-4 sm:px-6 ${idx >= 2 ? "pt-4 lg:pt-0" : ""}`}>
-              <span className={`block text-3xl sm:text-4xl font-light tracking-tight font-mono-tech tabular-nums ${k.accent}`}>
+            <div key={k.label} className={`px-4 sm:px-6 ${idx >= 2 ? "pt-3 lg:pt-0" : ""}`}>
+              <span className={`block text-2xl sm:text-3xl font-light tracking-tight font-mono-tech tabular-nums ${k.accent}`}>
                 {k.value}
               </span>
-              <p className="text-xs uppercase tracking-wider text-neutral-400 font-medium mt-1 font-mono-tech">
+              <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
                 {k.label}
               </p>
             </div>
@@ -215,11 +215,11 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
         </div>
       </section>
 
-      {/* Filtros y conmutador de vista — barra editorial estilo Scrapi */}
+      {/* Filtros y conmutador de vista */}
       <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 bg-white dark:bg-[#14211E] p-3 border border-neutral-200 dark:border-[#263D37] flex-1">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${canManage ? "lg:grid-cols-6" : "lg:grid-cols-5"} gap-3 bg-white dark:bg-[#14211E] p-3 border border-neutral-200 dark:border-[#263D37] flex-1`}>
           <div>
-            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Búsqueda
             </label>
             <input
@@ -231,7 +231,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             />
           </div>
           <div>
-            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Fase
             </label>
             <select
@@ -248,7 +248,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             </select>
           </div>
           <div>
-            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Plataforma
             </label>
             <select
@@ -265,7 +265,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             </select>
           </div>
           <div>
-            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Estado
             </label>
             <select
@@ -282,7 +282,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             </select>
           </div>
           <div>
-            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+            <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Importancia
             </label>
             <select
@@ -298,9 +298,9 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
               ))}
             </select>
           </div>
-          {canManage ? (
+          {canManage && (
             <div>
-              <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-400 mb-1">
+              <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
                 Usuario
               </label>
               <select
@@ -316,8 +316,6 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                 ))}
               </select>
             </div>
-          ) : (
-            <div className="hidden lg:block" />
           )}
         </div>
 
@@ -351,7 +349,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
 
       {/* Contenido principal */}
       {loading ? (
-        <div className="card-flat p-12 text-center text-xs font-mono-tech uppercase tracking-widest text-neutral-400">
+        <div className="card-flat p-12 text-center text-xs font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
           Cargando proyectos…
         </div>
       ) : filtered.length === 0 ? (
@@ -384,39 +382,29 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                 className="card-flat p-5 flex flex-col justify-between gap-4 hover:border-neutral-900 dark:hover:border-emerald-400 transition group"
               >
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 border text-[10px] font-mono-tech uppercase tracking-wider ${st.badgeClass}`}>
-                        <span className={`w-1.5 h-1.5 ${st.dotClass}`} />
-                        {st.label}
-                      </span>
-                      <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${phaseMeta.badgeClass}`}>
-                        {phaseMeta.label}
-                      </span>
-                      <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${platMeta.badgeClass}`}>
-                        {platMeta.label}
-                      </span>
-                    </div>
-                    <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase tracking-wider font-semibold ${imp.badgeClass}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 border text-[10px] font-mono-tech uppercase tracking-wider ${st.badgeClass}`}>
+                      <span className={`w-1.5 h-1.5 ${st.dotClass}`} />
+                      {st.label}
+                    </span>
+                    <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase tracking-wider font-semibold ${imp.badgeClass}`}>
                       <span className="material-symbols-outlined text-[12px]">{imp.icon}</span>
                       {imp.label}
                     </span>
                   </div>
 
                   <div className="space-y-1">
-                    {p.client_name && (
-                      <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-[#0F5C4D] dark:text-emerald-400 font-semibold truncate">
-                        {p.client_name}
-                      </span>
-                    )}
                     <Link
                       href={`/proyectos/${p.id}`}
-                      className="text-base font-bold text-neutral-950 dark:text-white group-hover:text-[#0F5C4D] dark:group-hover:text-emerald-400 transition line-clamp-2"
+                      className="block text-base font-bold text-neutral-950 dark:text-white group-hover:text-[#0F5C4D] dark:group-hover:text-emerald-400 transition line-clamp-2"
                     >
                       {p.title}
                     </Link>
+                    <p className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate">
+                      {[p.client_name, phaseMeta.label, platMeta.label].filter(Boolean).join(" · ")}
+                    </p>
                     {p.activity && (
-                      <p className="text-[11px] font-mono-tech text-neutral-600 dark:text-neutral-300 truncate">
+                      <p className="text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
                         {p.activity}
                       </p>
                     )}
@@ -428,14 +416,14 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                   {/* Progreso */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] font-mono-tech">
-                      <span className="text-neutral-400 uppercase tracking-wider">Progreso</span>
+                      <span className="text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Progreso</span>
                       <span className="font-semibold text-neutral-900 dark:text-white tabular-nums">
                         {p.progress}%
                       </span>
                     </div>
-                    <div className="h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-sm overflow-hidden">
+                    <div className="h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden">
                       <div
-                        className="h-full bg-[#0F5C4D] transition-all duration-300"
+                        className="h-full bg-[#0F5C4D] dark:bg-emerald-500 transition-all duration-300"
                         style={{ width: `${p.progress}%` }}
                       />
                     </div>
@@ -443,32 +431,32 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
 
                   {/* Equipo y roles */}
                   <div className="space-y-1.5 pt-2 border-t border-neutral-100 dark:border-[#263D37]">
-                    <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-neutral-400">
+                    <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                       Equipo ({p.members.length})
                     </span>
                     {p.members.length === 0 ? (
-                      <p className="text-[11px] text-neutral-400">Sin usuarios asignados</p>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Sin usuarios asignados</p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {p.members.slice(0, 4).map((m) => (
                           <span
                             key={m.id}
-                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-neutral-50 dark:bg-[#1C2E29] border border-neutral-200 dark:border-[#263D37] text-[11px]"
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-none bg-neutral-50 dark:bg-[#1C2E29] border border-neutral-200 dark:border-[#263D37] text-[11px]"
                           >
                             <span
-                              className="w-2 h-2 rounded-sm"
+                              className="w-2 h-2 rounded-none"
                               style={{ backgroundColor: m.role?.color || "#0F5C4D" }}
                             />
                             <span className="font-medium text-neutral-800 dark:text-neutral-200 truncate max-w-[110px]">
                               {m.profile?.full_name || m.profile?.email || "Usuario"}
                             </span>
-                            <span className="text-[10px] font-mono-tech text-neutral-400">
+                            <span className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
                               {m.custom_role_label || m.role?.name || "Miembro"}
                             </span>
                           </span>
                         ))}
                         {p.members.length > 4 && (
-                          <span className="text-[10px] font-mono-tech text-neutral-400 self-center">
+                          <span className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400 self-center">
                             +{p.members.length - 4} más
                           </span>
                         )}
@@ -566,18 +554,18 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                           ))}
                         </select>
                       ) : (
-                        <span className={`inline-flex px-2 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase ${PROJECT_STATUS_META[p.status].badgeClass}`}>
+                        <span className={`inline-flex px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase ${PROJECT_STATUS_META[p.status].badgeClass}`}>
                           {PROJECT_STATUS_META[p.status].label}
                         </span>
                       )}
                       {p.status_note && (
-                        <p className="text-[10px] text-neutral-500 truncate mt-1" title={p.status_note}>
+                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate mt-1" title={p.status_note}>
                           {p.status_note}
                         </p>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase ${imp.badgeClass}`}>
+                      <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase ${imp.badgeClass}`}>
                         {imp.label}
                       </span>
                     </td>
@@ -586,9 +574,9 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                     </td>
                     <td className="px-4 py-3 w-36">
                       <div className="flex items-center gap-2">
-                        <div className="flex-1 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-sm overflow-hidden">
+                        <div className="flex-1 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden">
                           <div
-                            className="h-full bg-[#0F5C4D]"
+                            className="h-full bg-[#0F5C4D] dark:bg-emerald-500"
                             style={{ width: `${p.progress}%` }}
                           />
                         </div>
@@ -603,18 +591,18 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                           <span
                             key={m.id}
                             title={`${m.profile?.full_name || m.profile?.email} · ${m.custom_role_label || m.role?.name || "Miembro"}`}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-neutral-100 dark:bg-[#1C2E29] text-[10px] font-mono-tech"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none bg-neutral-100 dark:bg-[#1C2E29] text-[10px] font-mono-tech"
                           >
                             <span className="font-semibold text-[#0F5C4D] dark:text-emerald-400">
                               {getInitials(m.profile?.full_name, m.profile?.email)}
                             </span>
-                            <span className="text-neutral-500">
+                            <span className="text-neutral-500 dark:text-neutral-400">
                               {m.custom_role_label || m.role?.name || "Miembro"}
                             </span>
                           </span>
                         ))}
                         {p.members.length > 3 && (
-                          <span className="text-[10px] text-neutral-400 font-mono-tech self-center">
+                          <span className="text-[10px] text-neutral-500 dark:text-neutral-400 font-mono-tech self-center">
                             +{p.members.length - 3}
                           </span>
                         )}
@@ -624,7 +612,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                       <div className="inline-flex items-center gap-2">
                         <Link
                           href={`/proyectos/${p.id}?tab=bitacoras`}
-                          className="text-neutral-500 hover:text-[#0F5C4D] font-medium"
+                          className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 font-medium"
                         >
                           Bitácoras
                         </Link>

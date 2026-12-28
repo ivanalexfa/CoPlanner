@@ -461,7 +461,7 @@ export default function DatabaseBlock({
                 onClick={() =>
                   updateViewConfig({ filters: filters.filter((f) => f.id !== rule.id) })
                 }
-                className="text-neutral-400 hover:text-[#B91C1C]"
+                className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
               >
                 <span className="material-symbols-outlined text-[16px]">close</span>
               </button>
@@ -525,7 +525,7 @@ export default function DatabaseBlock({
                 onClick={() =>
                   updateViewConfig({ sorts: sorts.filter((_, i) => i !== idx) })
                 }
-                className="text-neutral-400 hover:text-[#B91C1C]"
+                className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
               >
                 <span className="material-symbols-outlined text-[16px]">close</span>
               </button>
@@ -563,7 +563,7 @@ export default function DatabaseBlock({
                   <button
                     type="button"
                     onClick={() => handleDeleteProperty(p.id)}
-                    className="text-neutral-400 hover:text-[#B91C1C]"
+                    className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
                     title="Eliminar propiedad"
                   >
                     <span className="material-symbols-outlined text-[15px]">delete</span>

@@ -173,12 +173,12 @@ export default function TaskDetailPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 pb-24">
-      <nav className="flex items-center gap-1.5 text-[11px] font-mono-tech text-neutral-400">
-        <Link href={`/proyectos/${projectId}`} className="hover:text-[#0F5C4D]">
+      <nav className="flex items-center gap-1.5 text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
+        <Link href={`/proyectos/${projectId}`} className="hover:text-[#0F5C4D] dark:hover:text-emerald-400">
           {project.title}
         </Link>
         <span>/</span>
-        <Link href={`/proyectos/${projectId}?tab=tareas`} className="hover:text-[#0F5C4D]">
+        <Link href={`/proyectos/${projectId}?tab=tareas`} className="hover:text-[#0F5C4D] dark:hover:text-emerald-400">
           Tareas
         </Link>
         <span>/</span>
@@ -199,7 +199,7 @@ export default function TaskDetailPage() {
             <button
               type="button"
               onClick={handleDeleteTask}
-              className="btn-ghost hover:text-[#B91C1C] shrink-0"
+              className="btn-ghost hover:text-[#B91C1C] dark:hover:text-red-400 shrink-0"
               title="Eliminar tarea"
             >
               <span className="material-symbols-outlined text-[18px]">delete</span>
@@ -216,7 +216,7 @@ export default function TaskDetailPage() {
           className="w-full bg-transparent border-0 p-0 text-sm text-neutral-600 dark:text-neutral-300 focus:ring-0 resize-none"
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
           <div>
             <span className="label-tech">Estado</span>
             <select
@@ -246,32 +246,16 @@ export default function TaskDetailPage() {
             </select>
           </div>
           <div>
-            <span className="label-tech">
-              Fecha inicio {!isAdmin && "(Admin)"}
-            </span>
-            <input
-              type="date"
-              disabled={!isAdmin}
-              value={task.start_date || ""}
-              onChange={(e) => updateTask({ start_date: e.target.value || null })}
-              className="input-field py-1.5 text-xs font-mono-tech disabled:opacity-60"
-            />
-          </div>
-          <div>
-            <span className="label-tech">
-              Fecha límite {!isAdmin && "(Admin)"}
-            </span>
-            <input
-              type="date"
-              disabled={!isAdmin}
-              value={task.due_date || ""}
-              onChange={(e) => updateTask({ due_date: e.target.value || null })}
-              className="input-field py-1.5 text-xs font-mono-tech disabled:opacity-60"
-            />
-          </div>
-          <div>
-            <span className="label-tech">
-              Revisor {!isAdmin && "(Admin)"}
+            <span className="label-tech flex items-center gap-1">
+              Revisor
+              {!isAdmin && (
+                <span
+                  className="material-symbols-outlined text-[12px] text-neutral-500 dark:text-neutral-400"
+                  title="Solo administradores pueden editar"
+                >
+                  lock
+                </span>
+              )}
             </span>
             <select
               disabled={!isAdmin}
@@ -287,18 +271,57 @@ export default function TaskDetailPage() {
               ))}
             </select>
           </div>
-        </div>
-
-        <div>
-          <span className="label-tech">Observaciones / Compromiso</span>
-          <input
-            type="text"
-            value={task.observations || ""}
-            onChange={(e) => setTask({ ...task, observations: e.target.value })}
-            onBlur={(e) => updateTask({ observations: e.target.value.trim() })}
-            placeholder="Ej. Reunión de revisión martes 2:30 pm, compromiso de entrega…"
-            className="input-field py-1.5 text-xs"
-          />
+          <div>
+            <span className="label-tech flex items-center gap-1">
+              Fecha inicio
+              {!isAdmin && (
+                <span
+                  className="material-symbols-outlined text-[12px] text-neutral-500 dark:text-neutral-400"
+                  title="Solo administradores pueden editar"
+                >
+                  lock
+                </span>
+              )}
+            </span>
+            <input
+              type="date"
+              disabled={!isAdmin}
+              value={task.start_date || ""}
+              onChange={(e) => updateTask({ start_date: e.target.value || null })}
+              className="input-field py-1.5 text-xs font-mono-tech disabled:opacity-60"
+            />
+          </div>
+          <div>
+            <span className="label-tech flex items-center gap-1">
+              Fecha límite
+              {!isAdmin && (
+                <span
+                  className="material-symbols-outlined text-[12px] text-neutral-500 dark:text-neutral-400"
+                  title="Solo administradores pueden editar"
+                >
+                  lock
+                </span>
+              )}
+            </span>
+            <input
+              type="date"
+              disabled={!isAdmin}
+              value={task.due_date || ""}
+              onChange={(e) => updateTask({ due_date: e.target.value || null })}
+              className="input-field py-1.5 text-xs font-mono-tech disabled:opacity-60"
+            />
+          </div>
+          <div>
+            <span className="label-tech">Observaciones / Compromiso</span>
+            <input
+              type="text"
+              value={task.observations || ""}
+              onChange={(e) => setTask({ ...task, observations: e.target.value })}
+              onBlur={(e) => updateTask({ observations: e.target.value.trim() })}
+              placeholder="Ej. Reunión de revisión martes 2:30 pm…"
+              className="input-field py-1.5 text-xs"
+            />
+          </div>
         </div>
       </div>
 
@@ -308,8 +331,12 @@ export default function TaskDetailPage() {
           <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-900 dark:text-white">
             Sub-tareas y entregables diarios ({deliverables.length})
           </h2>
-          <Link href="/mi-dia" className="text-xs font-medium text-[#0F5C4D] hover:underline">
-            Ir a bitácora →
+          <Link
+            href="/mi-dia"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#0F5C4D] dark:text-emerald-400 hover:underline"
+          >
+            Ir a bitácora
+            <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
           </Link>
         </div>
 
@@ -333,7 +360,7 @@ export default function TaskDetailPage() {
                 <div key={d.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className={`px-1.5 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase ${st.badgeClass}`}>
+                      <span className={`px-1.5 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase ${st.badgeClass}`}>
                         {st.label}
                       </span>
                       <span className="text-xs font-semibold text-neutral-900 dark:text-white truncate">
@@ -354,7 +381,7 @@ export default function TaskDetailPage() {
                         className="input-field py-1 text-[11px] font-mono-tech w-36"
                       />
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono-tech text-neutral-500 px-2 py-1 bg-neutral-100 dark:bg-[#1C2E29] rounded-sm">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 px-2 py-1 bg-neutral-100 dark:bg-[#1C2E29] rounded-none">
                         <span className="material-symbols-outlined text-[13px]">lock</span>
                         {formatShortDate(d.target_date)}
                       </span>
@@ -363,7 +390,7 @@ export default function TaskDetailPage() {
                       <button
                         type="button"
                         onClick={() => handleDeleteDeliverable(d)}
-                        className="text-neutral-400 hover:text-[#B91C1C] p-1"
+                        className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400 p-1"
                         title="Eliminar entregable"
                       >
                         <span className="material-symbols-outlined text-[16px]">delete</span>

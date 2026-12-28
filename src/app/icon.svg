@@ -1,8 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <path d="M1 5H17V9.2H5.4V22.8H17V27H1Z" fill="#0F5C4D" />
+  <style>
+    .cp-c { fill: #0F5C4D; }
+    .cp-o { fill: #10B981; }
+    @media (prefers-color-scheme: dark) {
+      .cp-c { fill: #34D399; }
+      .cp-o { fill: #A7F3D0; }
+    }
+  </style>
+  <path class="cp-c" d="M1 5H17V9.2H5.4V22.8H17V27H1Z" />
   <path
+    class="cp-o"
     d="M14.5 11.5H29.5V27H14.5ZM18.7 15.7V22.8H25.3V15.7Z"
-    fill="#10B981"
     fill-rule="evenodd"
   />
 </svg>

@@ -58,7 +58,7 @@ export default function TopBar({ onOpenMobileMenu }: TopBarProps) {
           <span
             className={`inline-flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider ${
               saveState === "error"
-                ? "text-[#B91C1C]"
+                ? "text-[#B91C1C] dark:text-red-400"
                 : saveState === "saving"
                   ? "text-[#0F5C4D] dark:text-emerald-400"
                   : "text-emerald-700 dark:text-emerald-400"
@@ -101,11 +101,11 @@ export default function TopBar({ onOpenMobileMenu }: TopBarProps) {
               <span className="text-xs font-semibold text-neutral-900 dark:text-white truncate max-w-[160px]">
                 {profile.full_name || profile.email}
               </span>
-              <span className="text-[10px] text-neutral-400 font-mono-tech uppercase tracking-wider">
+              <span className="text-[10px] text-neutral-500 dark:text-neutral-400 font-mono-tech uppercase tracking-wider">
                 {isAdmin ? "Administrador" : "Miembro"}
               </span>
             </div>
-            <div className="w-8 h-8 rounded-sm bg-[#0F5C4D] text-white flex items-center justify-center text-xs font-semibold font-mono-tech">
+            <div className="w-8 h-8 rounded-none bg-[#0F5C4D] text-white flex items-center justify-center text-xs font-semibold font-mono-tech">
               {getInitials(profile.full_name, profile.email)}
             </div>
             <button

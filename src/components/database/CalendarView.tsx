@@ -116,7 +116,7 @@ export default function CalendarView({
                 <button
                   type="button"
                   onClick={() => onAddRow({ [dateProp.id]: iso })}
-                  className="opacity-0 group-hover:opacity-100 text-neutral-400 hover:text-[#0F5C4D]"
+                  className="opacity-0 group-hover:opacity-100 text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                   title="Añadir registro este día"
                 >
                   <span className="material-symbols-outlined text-[14px]">add</span>

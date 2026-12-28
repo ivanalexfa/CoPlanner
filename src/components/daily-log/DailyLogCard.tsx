@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api-client";
 import { useToast } from "@/components/layout/ToastProvider";
 import { dailyLogSchema } from "@/lib/schemas";
 import { BLOCKER_CATEGORY_LABEL, IMPORTANCE_META, OUTCOME_META } from "@/lib/domain";
-import { formatDateTime, formatShortDate, safeUrl } from "@/lib/utils";
+import { formatDateTime, formatShortDate, getTodayISO, safeUrl } from "@/lib/utils";
 import type {
   BlockerCategory,
   DailyLog,
@@ -40,6 +40,7 @@ interface DailyLogCardProps {
   compact?: boolean;
   defaultExpanded?: boolean;
   mode?: "task" | "log";
+  isFutureDate?: boolean;
 }
 
 export default function DailyLogCard({
@@ -51,7 +52,9 @@ export default function DailyLogCard({
   compact = false,
   defaultExpanded = false,
   mode = "task",
+  isFutureDate: isFutureDateProp,
 }: DailyLogCardProps) {
+  const isFutureDate = isFutureDateProp ?? logDate > getTodayISO();
   const toast = useToast();
   const [outcome, setOutcome] = useState<DailyLogOutcome>(
     existingLog?.outcome || "cumplido"
@@ -80,7 +83,7 @@ export default function DailyLogCard({
     setNotes(existingLog?.notes || "");
     setLinks(existingLog?.evidence_links || []);
     setFiles(existingLog?.evidence_files || []);
-  }, [existingLog]);
+  }, [existingLog, logDate, isFutureDate]);
 
   const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -225,7 +228,7 @@ export default function DailyLogCard({
           >
             {item.title}
           </Link>
-          <span className="text-[11px] font-mono-tech text-neutral-400 truncate max-w-[180px]">
+          <span className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate max-w-[180px]">
             {item.projectTitle}
           </span>
           {commentCount > 0 && (
@@ -273,7 +276,7 @@ export default function DailyLogCard({
                 : `${item.projectTitle} / ${item.taskTitle}`}
             </Link>
             {mode !== "log" && item.date && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech text-neutral-400">
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
                 <span className="material-symbols-outlined text-[13px]">
                   {item.isLocked ? "lock" : "event"}
                 </span>
@@ -318,7 +321,9 @@ export default function DailyLogCard({
                 : "Editar explicación"
               : expanded
                 ? "Cerrar"
-                : "Reportar"}
+                : isFutureDate
+                  ? "Adelantar entrega"
+                  : "Reportar"}
           </button>
         </div>
       </div>
@@ -329,7 +334,7 @@ export default function DailyLogCard({
           {(existingLog.reason || (existingLog.blocker_category && existingLog.blocker_category !== "ninguno")) && (
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-mono-tech uppercase tracking-widest text-[#B91C1C] font-semibold">
+                <span className="text-[10px] font-mono-tech uppercase tracking-widest text-[#B91C1C] dark:text-red-400 font-semibold">
                   Motivo / bloqueo
                 </span>
                 {existingLog.blocker_category && existingLog.blocker_category !== "ninguno" && (
@@ -348,7 +353,7 @@ export default function DailyLogCard({
 
           {existingLog.notes && (
             <div className="space-y-0.5">
-              <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-400">
+              <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Notas / avances
               </span>
               <p className="text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap">
@@ -359,7 +364,7 @@ export default function DailyLogCard({
 
           {((existingLog.evidence_files?.length || 0) > 0 || (existingLog.evidence_links?.length || 0) > 0) && (
             <div className="space-y-1">
-              <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-400">
+              <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Evidencias
               </span>
               <div className="flex flex-wrap gap-2">
@@ -371,7 +376,7 @@ export default function DailyLogCard({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#0F5C4D] transition"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-[#0F5C4D]">
+                    <span className="material-symbols-outlined text-[14px] text-[#0F5C4D] dark:text-emerald-400">
                       attach_file
                     </span>
                     <span className="max-w-[180px] truncate">{f.name}</span>
@@ -415,7 +420,7 @@ export default function DailyLogCard({
           {existingLog.comments.map((c) => (
             <div key={c.id} className="text-xs space-y-0.5">
               <p className="text-neutral-800 dark:text-neutral-200">{c.body}</p>
-              <p className="text-[10px] font-mono-tech text-neutral-400">
+              <p className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
                 {c.author?.full_name || "Admin"} · {formatDateTime(c.created_at)}
               </p>
             </div>
@@ -434,16 +439,23 @@ export default function DailyLogCard({
                 ? "¿Se cumplió la tarea del día?"
                 : "¿Se cumplió el entregable del día?"}
             </span>
+            {isFutureDate && (
+              <p className="text-[11px] text-[#0F5C4D] dark:text-emerald-400">
+                Entrega anticipada: en fechas futuras solo se registran entregas ya completadas.
+              </p>
+            )}
             <div className="grid grid-cols-3 gap-2">
               {(["cumplido", "parcial", "no_cumplido"] as DailyLogOutcome[]).map((opt) => {
                 const meta = OUTCOME_META[opt];
                 const active = outcome === opt;
+                const disabledOpt = isFutureDate && opt !== "cumplido";
                 return (
                   <button
                     key={opt}
                     type="button"
+                    disabled={disabledOpt}
                     onClick={() => setOutcome(opt)}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 border text-xs font-semibold transition ${
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 border text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
                       active
                         ? `${meta.badgeClass} ring-1 ring-current`
                         : "bg-white dark:bg-[#14211E] border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
@@ -460,7 +472,7 @@ export default function DailyLogCard({
           {needsReason && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="md:col-span-2">
-                <label className="label-tech text-[#B91C1C]">
+                <label className="label-tech text-[#B91C1C] dark:text-red-400">
                   ¿Por qué no se cumplió / qué falta? (Obligatorio)
                 </label>
                 <textarea
@@ -547,7 +559,7 @@ export default function DailyLogCard({
                     key={f.path}
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-[11px]"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-[#0F5C4D]">
+                    <span className="material-symbols-outlined text-[14px] text-[#0F5C4D] dark:text-emerald-400">
                       attach_file
                     </span>
                     <a
@@ -561,7 +573,7 @@ export default function DailyLogCard({
                     <button
                       type="button"
                       onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-neutral-400 hover:text-[#B91C1C]"
+                      className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
                     >
                       <span className="material-symbols-outlined text-[13px]">close</span>
                     </button>
@@ -586,7 +598,7 @@ export default function DailyLogCard({
                     <button
                       type="button"
                       onClick={() => setLinks((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-neutral-400 hover:text-[#B91C1C]"
+                      className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
                     >
                       <span className="material-symbols-outlined text-[13px]">close</span>
                     </button>
@@ -603,7 +615,7 @@ export default function DailyLogCard({
           )}
 
           <div className="flex items-center justify-between gap-2 pt-1">
-            <span className="text-[10px] font-mono-tech text-neutral-400">
+            <span className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
               Las fechas límite no pueden reprogramarse desde la bitácora.
             </span>
             <button type="submit" disabled={saving} className="btn-primary py-1.5">

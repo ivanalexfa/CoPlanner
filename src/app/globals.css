@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --cp-forest: #0F5C4D;
   --cp-forest-hover: #0A4338;
   --cp-mint: #10B981;
@@ -19,6 +20,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --cp-canvas: #0E1715;
   --cp-surface: #14211E;
   --cp-subtle: #1C2E29;
@@ -50,7 +52,7 @@ body {
 /* Utilidades de diseño CoPlanner */
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-none bg-[#0F5C4D] hover:bg-[#0F5C4D]/90 active:bg-[#0F5C4D]/80 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold tracking-wider uppercase transition;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-none bg-[#0F5C4D] hover:bg-[#0F5C4D]/90 active:bg-[#0F5C4D]/80 dark:bg-[#12705E] dark:hover:bg-[#15836E] dark:active:bg-[#0F5C4D] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold tracking-wider uppercase transition;
   }
 
   .btn-secondary {
@@ -62,7 +64,7 @@ body {
   }
 
   .input-field {
-    @apply w-full border-neutral-300 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-neutral-900 dark:text-neutral-100 rounded-none text-sm focus:border-[#0F5C4D] focus:ring-[#0F5C4D] placeholder:text-neutral-400;
+    @apply w-full border-neutral-300 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-neutral-900 dark:text-neutral-100 rounded-none text-sm focus:border-[#0F5C4D] focus:ring-[#0F5C4D] dark:focus:border-emerald-400 dark:focus:ring-emerald-400 placeholder:text-neutral-400;
   }
 
   .label-tech {
@@ -75,6 +77,10 @@ body {
 
   .kicker-line {
     @apply inline-flex items-center gap-2 text-[11px] font-mono-tech font-semibold tracking-[0.14em] uppercase text-[#0F5C4D] dark:text-[#34D399];
+  }
+
+  .kicker-line > span {
+    @apply dark:bg-[#34D399];
   }
 }
 

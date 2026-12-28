@@ -12,6 +12,7 @@ export default function SetupPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -78,7 +79,7 @@ export default function SetupPage() {
         ) : !needsSetup ? (
           <div className="card-flat p-6 space-y-4 text-center">
             {error && (
-              <p className="text-xs text-[#B91C1C] bg-red-50 border border-red-200 px-3 py-2">
+              <p className="text-xs text-[#B91C1C] dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 px-3 py-2">
                 {error}
               </p>
             )}
@@ -127,15 +128,27 @@ export default function SetupPage() {
               <label htmlFor="setup-password" className="label-tech">
                 Contraseña (mínimo 8 caracteres)
               </label>
-              <input
-                id="setup-password"
-                type="password"
-                minLength={8}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="input-field"
-              />
+              <div className="relative">
+                <input
+                  id="setup-password"
+                  type={showPass ? "text" : "password"}
+                  minLength={8}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="input-field pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  className="absolute inset-y-0 right-0 px-3 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                  aria-label={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}
+                >
+                  <span className="material-symbols-outlined text-[18px]">
+                    {showPass ? "visibility_off" : "visibility"}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {error && (

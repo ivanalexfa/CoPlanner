@@ -47,6 +47,13 @@ export default function AdminUsersPage() {
   const [newRoleColor, setNewRoleColor] = useState("#0F5C4D");
   const [savingRole, setSavingRole] = useState(false);
 
+  // Edición de rol existente
+  const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
+  const [editRoleName, setEditRoleName] = useState("");
+  const [editRoleDesc, setEditRoleDesc] = useState("");
+  const [editRoleColor, setEditRoleColor] = useState("#0F5C4D");
+  const [updatingRole, setUpdatingRole] = useState(false);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -159,6 +166,43 @@ export default function AdminUsersPage() {
     }
   };
 
+  const startEditRole = (role: ProjectRole) => {
+    setEditingRoleId(role.id);
+    setEditRoleName(role.name);
+    setEditRoleDesc(role.description || "");
+    setEditRoleColor(role.color || "#0F5C4D");
+  };
+
+  const cancelEditRole = () => {
+    setEditingRoleId(null);
+    setEditRoleName("");
+    setEditRoleDesc("");
+    setEditRoleColor("#0F5C4D");
+  };
+
+  const handleUpdateRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRoleId || !editRoleName.trim()) return;
+    setUpdatingRole(true);
+    try {
+      await apiFetch(`/api/roles/${editingRoleId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: editRoleName.trim(),
+          description: editRoleDesc.trim(),
+          color: editRoleColor,
+        }),
+      });
+      toast.success("Rol actualizado", editRoleName.trim());
+      cancelEditRole();
+      loadData();
+    } catch (err) {
+      toast.error("No se pudo actualizar el rol", (err as Error).message);
+    } finally {
+      setUpdatingRole(false);
+    }
+  };
+
   const handleDeleteRole = async (role: ProjectRole) => {
     if (!confirm(`¿Eliminar el rol "${role.name}"? Los miembros conservarán su acceso al proyecto.`)) {
       return;
@@ -166,6 +210,7 @@ export default function AdminUsersPage() {
     try {
       await apiFetch(`/api/roles/${role.id}`, { method: "DELETE" });
       toast.success("Rol eliminado", role.name);
+      if (editingRoleId === role.id) cancelEditRole();
       loadData();
     } catch (err) {
       toast.error("No se pudo eliminar", (err as Error).message);
@@ -225,7 +270,7 @@ export default function AdminUsersPage() {
           {showCreateUser && (
             <form onSubmit={handleCreateUser} className="card-flat p-5 sm:p-6 space-y-5">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[20px] text-[#0F5C4D]">
+                <span className="material-symbols-outlined text-[20px] text-[#0F5C4D] dark:text-emerald-400">
                   person_add
                 </span>
                 <h2 className="text-sm font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
@@ -341,7 +386,7 @@ export default function AdminUsersPage() {
                         <span className="flex items-center gap-2 text-xs font-semibold text-neutral-900 dark:text-white">
                           <span
                             className={`material-symbols-outlined text-[18px] ${
-                              active ? "text-[#0F5C4D]" : "text-neutral-400"
+                              active ? "text-[#0F5C4D] dark:text-emerald-400" : "text-neutral-400"
                             }`}
                           >
                             {item.icon}
@@ -384,7 +429,7 @@ export default function AdminUsersPage() {
                     setResetTarget(null);
                     setResetPassword("");
                   }}
-                  className="text-neutral-400 hover:text-neutral-900"
+                  className="text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
                 >
                   <span className="material-symbols-outlined text-[18px]">close</span>
                 </button>
@@ -430,7 +475,7 @@ export default function AdminUsersPage() {
                       <tr key={u.id} className="hover:bg-neutral-50/70 dark:hover:bg-[#1C2E29]/40">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-sm bg-[#0F5C4D] text-white flex items-center justify-center text-[11px] font-semibold font-mono-tech shrink-0">
+                            <div className="w-8 h-8 rounded-none bg-[#0F5C4D] text-white flex items-center justify-center text-[11px] font-semibold font-mono-tech shrink-0">
                               {getInitials(u.full_name, u.email)}
                             </div>
                             <div className="min-w-0">
@@ -457,7 +502,7 @@ export default function AdminUsersPage() {
                                 `Área de ${u.full_name || u.email} actualizada.`
                               )
                             }
-                            className="input-field py-1 text-xs max-w-[150px]"
+                            className="input-field py-1.5 text-xs max-w-[150px]"
                           >
                             <option value="">Sin asignar</option>
                             {DEPARTMENT_PRESETS.map((dept) => (
@@ -483,7 +528,7 @@ export default function AdminUsersPage() {
                                 `Rol de ${u.full_name || u.email} actualizado.`
                               )
                             }
-                            className="input-field py-1 text-xs max-w-[140px]"
+                            className="input-field py-1.5 text-xs max-w-[140px]"
                           >
                             <option value="member">Miembro</option>
                             <option value="admin">Administrador</option>
@@ -491,7 +536,7 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="px-4 py-3">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase tracking-wider ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase tracking-wider ${
                               u.is_active
                                 ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
                                 : "bg-neutral-100 text-neutral-500 border-neutral-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
@@ -508,9 +553,9 @@ export default function AdminUsersPage() {
                             <button
                               type="button"
                               onClick={() => setResetTarget(u)}
-                              className="btn-secondary py-1 px-2 text-[11px]"
+                              className="btn-secondary py-1.5 px-2.5 text-[11px]"
                             >
-                              Clave
+                              Restablecer clave
                             </button>
                             {!isMe && (
                               <button
@@ -522,7 +567,7 @@ export default function AdminUsersPage() {
                                     u.is_active ? "Cuenta desactivada." : "Cuenta reactivada."
                                   )
                                 }
-                                className="btn-secondary py-1 px-2 text-[11px]"
+                                className="btn-secondary py-1.5 px-2.5 text-[11px]"
                               >
                                 {u.is_active ? "Desactivar" : "Activar"}
                               </button>
@@ -597,32 +642,111 @@ export default function AdminUsersPage() {
           </form>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {roles.map((r) => (
-              <div key={r.id} className="card-flat p-4 flex flex-col justify-between gap-3">
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white">
-                      <span
-                        className="w-2.5 h-2.5 rounded-sm shrink-0"
-                        style={{ backgroundColor: r.color }}
-                      />
-                      {r.name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteRole(r)}
-                      className="text-neutral-400 hover:text-[#B91C1C]"
-                      aria-label={`Eliminar rol ${r.name}`}
-                    >
-                      <span className="material-symbols-outlined text-[16px]">delete</span>
-                    </button>
-                  </div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-snug">
-                    {r.description || "Sin descripción"}
-                  </p>
+            {roles.map((r) => {
+              const isEditing = editingRoleId === r.id;
+              return (
+                <div key={r.id} className="card-flat p-4 flex flex-col justify-between gap-3">
+                  {isEditing ? (
+                    <form onSubmit={handleUpdateRole} className="space-y-3">
+                      <div>
+                        <label htmlFor={`edit-role-name-${r.id}`} className="label-tech">
+                          Nombre del rol
+                        </label>
+                        <input
+                          id={`edit-role-name-${r.id}`}
+                          required
+                          value={editRoleName}
+                          onChange={(e) => setEditRoleName(e.target.value)}
+                          className="input-field py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor={`edit-role-desc-${r.id}`} className="label-tech">
+                          Descripción
+                        </label>
+                        <input
+                          id={`edit-role-desc-${r.id}`}
+                          value={editRoleDesc}
+                          onChange={(e) => setEditRoleDesc(e.target.value)}
+                          placeholder="Responsabilidades principales"
+                          className="input-field py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <span className="label-tech">Color identificador</span>
+                        <div className="flex items-center gap-2 pt-0.5">
+                          {ROLE_COLORS.map((hex) => (
+                            <button
+                              key={hex}
+                              type="button"
+                              onClick={() => setEditRoleColor(hex)}
+                              style={{ backgroundColor: hex }}
+                              className={`w-5 h-5 rounded-sm transition ${
+                                editRoleColor === hex
+                                  ? "ring-2 ring-offset-2 ring-neutral-900 dark:ring-white dark:ring-offset-[#14211E]"
+                                  : ""
+                              }`}
+                              aria-label={`Color ${hex}`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={cancelEditRole}
+                          className="btn-secondary py-1 px-2.5 text-[11px]"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={updatingRole}
+                          className="btn-primary py-1 px-2.5 text-[11px]"
+                        >
+                          {updatingRole ? "Guardando…" : "Guardar"}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-sm shrink-0"
+                            style={{ backgroundColor: r.color }}
+                          />
+                          <span className="truncate">{r.name}</span>
+                        </span>
+                        <div className="inline-flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => startEditRole(r)}
+                            className="p-1 text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
+                            aria-label={`Editar rol ${r.name}`}
+                            title="Editar rol"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRole(r)}
+                            className="p-1 text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
+                            aria-label={`Eliminar rol ${r.name}`}
+                            title="Eliminar rol"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">delete</span>
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-snug">
+                        {r.description || "Sin descripción"}
+                      </p>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

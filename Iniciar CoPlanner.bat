@@ -4,7 +4,9 @@ title CoPlanner Server
 cd /d "%~dp0"
 
 set "PORT=3000"
-set "URL=http://localhost:%PORT%"
+set "MDNS_HOST=coplanner.local"
+set "URL=http://%MDNS_HOST%"
+set "FALLBACK_URL=http://localhost:%PORT%"
 set "MODE=%~1"
 
 echo ============================================
@@ -68,19 +70,24 @@ pause
 exit /b 1
 
 :ALREADY_RUNNING
-echo [INFO] CoPlanner ya esta ejecutandose en %URL%.
-echo Abriendo navegador...
-start "" "%URL%"
+echo [INFO] CoPlanner ya esta ejecutandose.
+netstat -ano | findstr ":80 " | findstr "LISTENING" >nul 2>nul
+if not errorlevel 1 (
+  echo Abriendo %URL% ...
+  start "" "%URL%"
+) else (
+  echo Abriendo %FALLBACK_URL% ...
+  start "" "%FALLBACK_URL%"
+)
 echo.
 pause
 exit /b 0
 
 :RUN_DEV
-echo [INFO] Iniciando en modo desarrollo rapido con Turbopack...
+echo [INFO] Iniciando en modo desarrollo rapido con Turbopack y %URL% ...
 if exist ".next\BUILD_ID" rmdir /s /q ".next" >nul 2>nul
-call :PRINT_LAN_URLS
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i=0; $i -lt 90; $i++) { Start-Sleep -Milliseconds 1000; try { $tc = New-Object Net.Sockets.TcpClient('127.0.0.1', %PORT%); $tc.Close(); Start-Process '%URL%'; exit 0 } catch {} }"
-call npm.cmd run dev
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i=0; $i -lt 90; $i++) { Start-Sleep -Milliseconds 1000; try { $tc = New-Object Net.Sockets.TcpClient('127.0.0.1', %PORT%); $tc.Close(); try { $t80 = New-Object Net.Sockets.TcpClient('127.0.0.1', 80); $t80.Close(); Start-Process '%URL%' } catch { Start-Process '%FALLBACK_URL%' }; exit 0 } catch {} }"
+call npm.cmd run dev:lan
 if errorlevel 1 goto :SERVER_FAIL
 exit /b 0
 
@@ -114,21 +121,13 @@ exit /b 1
 
 :START_PROD
 echo.
-echo [INFO] Levantando CoPlanner optimizado en red LAN (puerto %PORT%)...
-call :PRINT_LAN_URLS
-echo [INFO] Presiona Ctrl+C para detener el servidor.
+echo [INFO] Levantando CoPlanner optimizado en red LAN (%URL%)...
 echo.
 
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i=0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; try { $tc = New-Object Net.Sockets.TcpClient('127.0.0.1', %PORT%); $tc.Close(); Start-Process '%URL%'; exit 0 } catch {} }"
-call npm.cmd run start
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i=0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; try { $tc = New-Object Net.Sockets.TcpClient('127.0.0.1', %PORT%); $tc.Close(); try { $t80 = New-Object Net.Sockets.TcpClient('127.0.0.1', 80); $t80.Close(); Start-Process '%URL%' } catch { Start-Process '%FALLBACK_URL%' }; exit 0 } catch {} }"
+call npm.cmd run start:lan
 if errorlevel 1 goto :SERVER_FAIL
 exit /b 0
-
-:PRINT_LAN_URLS
-echo   Local : http://localhost:%PORT%
-node -e "const os=require('os');const n=os.networkInterfaces();for(const k of Object.keys(n)){for(const i of n[k]){if(i.family==='IPv4'&&!i.internal){console.log('  LAN   : http://'+i.address+':%PORT%');}}}"
-echo.
-goto :eof
 
 :SERVER_FAIL
 echo.

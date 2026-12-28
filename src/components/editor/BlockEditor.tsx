@@ -24,7 +24,12 @@ import RichTextBlock from "./RichTextBlock";
 import SlashCommandMenu from "./SlashCommandMenu";
 import MediaBlock from "./MediaBlock";
 import DatabaseBlock, { createDefaultDatabase } from "@/components/database/DatabaseBlock";
-import { createEmptyBlock } from "./types";
+import {
+  createEmptyBlock,
+  getNumberedListIndex,
+  isBlockContentEmpty,
+  isListBlockType,
+} from "./types";
 import type { BlockType, PageBlock, PageRecord, PageScope } from "@/types/database";
 
 const CALLOUT_COLORS: Record<string, string> = {
@@ -37,7 +42,9 @@ const CALLOUT_COLOR_FALLBACK = "bg-[#0F5C4D]/5 border-[#0F5C4D]/30 text-neutral-
 
 interface SortableBlockProps {
   block: PageBlock;
-  index: number;
+  listNumber: number;
+  autoFocus: boolean;
+  onFocused: () => void;
   pageId: string;
   hostScope: PageScope;
   hostProjectId: string | null;
@@ -50,7 +57,9 @@ interface SortableBlockProps {
 
 const SortableBlockItem = memo(function SortableBlockItem({
   block,
-  index,
+  listNumber,
+  autoFocus,
+  onFocused,
   pageId,
   hostScope,
   hostProjectId,
@@ -74,9 +83,12 @@ const SortableBlockItem = memo(function SortableBlockItem({
       case "heading_1":
         return (
           <RichTextBlock
+            key={block.type}
             content={block.content}
             placeholder="Encabezado 1"
             className="text-3xl font-bold tracking-tight text-neutral-950 dark:text-white leading-tight py-1"
+            autoFocus={autoFocus}
+            onFocused={onFocused}
             onChange={(html) => onUpdate(block.id, { content: html })}
             onEnter={() => onAddBelow(block.id)}
             onBackspaceEmpty={() => onDelete(block.id)}
@@ -87,9 +99,12 @@ const SortableBlockItem = memo(function SortableBlockItem({
       case "heading_2":
         return (
           <RichTextBlock
+            key={block.type}
             content={block.content}
             placeholder="Encabezado 2"
             className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-white leading-snug py-0.5"
+            autoFocus={autoFocus}
+            onFocused={onFocused}
             onChange={(html) => onUpdate(block.id, { content: html })}
             onEnter={() => onAddBelow(block.id)}
             onBackspaceEmpty={() => onDelete(block.id)}
@@ -100,9 +115,12 @@ const SortableBlockItem = memo(function SortableBlockItem({
       case "heading_3":
         return (
           <RichTextBlock
+            key={block.type}
             content={block.content}
             placeholder="Encabezado 3"
             className="text-lg font-semibold text-neutral-900 dark:text-white leading-snug py-0.5"
+            autoFocus={autoFocus}
+            onFocused={onFocused}
             onChange={(html) => onUpdate(block.id, { content: html })}
             onEnter={() => onAddBelow(block.id)}
             onBackspaceEmpty={() => onDelete(block.id)}
@@ -113,11 +131,14 @@ const SortableBlockItem = memo(function SortableBlockItem({
       case "bullet_list":
         return (
           <div className="flex items-start gap-2.5 w-full">
-            <span className="mt-2.5 w-1.5 h-1.5 rounded-full bg-[#0F5C4D] shrink-0" />
+            <span className="mt-2.5 w-1.5 h-1.5 rounded-full bg-[#0F5C4D] dark:bg-emerald-400 shrink-0" />
             <RichTextBlock
+              key={block.type}
               content={block.content}
               placeholder="Elemento de lista"
               className="text-[15px] leading-relaxed text-neutral-800 dark:text-neutral-200"
+              autoFocus={autoFocus}
+              onFocused={onFocused}
               onChange={(html) => onUpdate(block.id, { content: html })}
               onEnter={() => onAddBelow(block.id)}
               onBackspaceEmpty={() => onDelete(block.id)}
@@ -129,13 +150,16 @@ const SortableBlockItem = memo(function SortableBlockItem({
       case "numbered_list":
         return (
           <div className="flex items-start gap-2 w-full">
-            <span className="mt-0.5 text-sm font-mono-tech font-semibold text-[#0F5C4D] shrink-0 w-5">
-              {index + 1}.
+            <span className="mt-0.5 text-sm font-mono-tech font-semibold tabular-nums text-right text-[#0F5C4D] dark:text-emerald-400 shrink-0 min-w-[1.5rem]">
+              {listNumber}.
             </span>
             <RichTextBlock
+              key={block.type}
               content={block.content}
               placeholder="Elemento numerado"
               className="text-[15px] leading-relaxed text-neutral-800 dark:text-neutral-200"
+              autoFocus={autoFocus}
+              onFocused={onFocused}
               onChange={(html) => onUpdate(block.id, { content: html })}
               onEnter={() => onAddBelow(block.id)}
               onBackspaceEmpty={() => onDelete(block.id)}
@@ -152,16 +176,19 @@ const SortableBlockItem = memo(function SortableBlockItem({
               checked={Boolean(block.checked)}
               disabled={readOnly}
               onChange={(e) => onUpdate(block.id, { checked: e.target.checked })}
-              className="mt-1.5 rounded-sm border-neutral-300 text-[#0F5C4D] focus:ring-[#0F5C4D]"
+              className="mt-1.5 rounded-none border-neutral-300 text-[#0F5C4D] focus:ring-[#0F5C4D] dark:border-[#263D37] dark:text-emerald-500 dark:focus:ring-emerald-400"
             />
             <RichTextBlock
+              key={block.type}
               content={block.content}
               placeholder="Tarea por hacer"
               className={`text-[15px] leading-relaxed ${
                 block.checked
-                  ? "line-through text-neutral-400"
+                  ? "line-through text-neutral-500 dark:text-neutral-400"
                   : "text-neutral-800 dark:text-neutral-200"
               }`}
+              autoFocus={autoFocus}
+              onFocused={onFocused}
               onChange={(html) => onUpdate(block.id, { content: html })}
               onEnter={() => onAddBelow(block.id)}
               onBackspaceEmpty={() => onDelete(block.id)}
@@ -172,11 +199,14 @@ const SortableBlockItem = memo(function SortableBlockItem({
         );
       case "quote":
         return (
-          <div className="border-l-4 border-[#0F5C4D] pl-4 py-1 w-full bg-neutral-50/50 dark:bg-[#1C2E29]/20">
+          <div className="border-l-4 border-[#0F5C4D] dark:border-emerald-400 pl-4 py-1 w-full bg-neutral-50/50 dark:bg-[#1C2E29]/20">
             <RichTextBlock
+              key={block.type}
               content={block.content}
               placeholder="Cita destacada…"
               className="text-[15px] italic text-neutral-700 dark:text-neutral-200 leading-relaxed"
+              autoFocus={autoFocus}
+              onFocused={onFocused}
               onChange={(html) => onUpdate(block.id, { content: html })}
               onEnter={() => onAddBelow(block.id)}
               onBackspaceEmpty={() => onDelete(block.id)}
@@ -186,15 +216,18 @@ const SortableBlockItem = memo(function SortableBlockItem({
         );
       case "callout":
         return (
-          <div className={`w-full flex items-start gap-3 p-3.5 rounded-sm border ${CALLOUT_COLORS[block.color || "forest"] || CALLOUT_COLOR_FALLBACK}`}>
+          <div className={`w-full flex items-start gap-3 p-3.5 rounded-none border ${CALLOUT_COLORS[block.color || "forest"] || CALLOUT_COLOR_FALLBACK}`}>
             <span className="material-symbols-outlined text-[20px] text-[#0F5C4D] dark:text-emerald-400 mt-0.5 shrink-0">
               {block.icon || "info"}
             </span>
             <div className="flex-1 min-w-0 space-y-2">
               <RichTextBlock
+                key={block.type}
                 content={block.content}
                 placeholder="Escribe un aviso o nota importante…"
                 className="text-sm leading-relaxed"
+                autoFocus={autoFocus}
+                onFocused={onFocused}
                 onChange={(html) => onUpdate(block.id, { content: html })}
                 onEnter={() => onAddBelow(block.id)}
                 readOnly={readOnly}
@@ -234,9 +267,12 @@ const SortableBlockItem = memo(function SortableBlockItem({
                 </span>
               </button>
               <RichTextBlock
+                key={block.type}
                 content={block.content}
                 placeholder="Título del desplegable"
                 className="text-[15px] font-semibold text-neutral-900 dark:text-white"
+                autoFocus={autoFocus}
+                onFocused={onFocused}
                 onChange={(html) => onUpdate(block.id, { content: html })}
                 onEnter={() => onAddBelow(block.id)}
                 readOnly={readOnly}
@@ -343,9 +379,12 @@ const SortableBlockItem = memo(function SortableBlockItem({
       default:
         return (
           <RichTextBlock
+            key={block.type}
             content={block.content}
             placeholder="Escribe algo o pulsa / para ver los bloques…"
             className="text-[15px] leading-relaxed text-neutral-800 dark:text-neutral-200 py-0.5"
+            autoFocus={autoFocus}
+            onFocused={onFocused}
             onChange={(html) => onUpdate(block.id, { content: html })}
             onEnter={() => onAddBelow(block.id)}
             onBackspaceEmpty={() => onDelete(block.id)}
@@ -393,7 +432,7 @@ const SortableBlockItem = memo(function SortableBlockItem({
         <button
           type="button"
           onClick={() => onDelete(block.id)}
-          className="opacity-0 group-hover:opacity-100 mt-1 p-1 text-neutral-400 hover:text-[#B91C1C] shrink-0"
+          className="opacity-0 group-hover:opacity-100 mt-1 p-1 text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400 shrink-0"
           title="Quitar bloque"
         >
           <span className="material-symbols-outlined text-[15px]">close</span>
@@ -428,6 +467,11 @@ export default function BlockEditor({
     top: number;
     left: number;
   } | null>(null);
+  const [focusBlockId, setFocusBlockId] = useState<string | null>(null);
+
+  const handleBlockFocused = useCallback(() => {
+    setFocusBlockId(null);
+  }, []);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDirtyRef = useRef(false);
@@ -502,6 +546,7 @@ export default function BlockEditor({
         scheduleSave(next);
         return next;
       });
+      setFocusBlockId(newBlock.id);
     },
     [scheduleSave]
   );
@@ -509,13 +554,26 @@ export default function BlockEditor({
   const deleteBlock = useCallback(
     (id: string) => {
       setBlocks((prev) => {
+        const idx = prev.findIndex((b) => b.id === id);
+        const current = idx !== -1 ? prev[idx] : undefined;
+        if (current && isListBlockType(current.type)) {
+          const next = prev.map((b) =>
+            b.id === id ? { ...createEmptyBlock("paragraph"), id } : b
+          );
+          scheduleSave(next);
+          setFocusBlockId(id);
+          return next;
+        }
         if (prev.length <= 1) {
           const reset = [createEmptyBlock("paragraph")];
           scheduleSave(reset);
+          setFocusBlockId(reset[0].id);
           return reset;
         }
+        const focusPrev = prev[Math.max(0, idx - 1)]?.id ?? null;
         const next = prev.filter((b) => b.id !== id);
         scheduleSave(next);
+        if (focusPrev) setFocusBlockId(focusPrev);
         return next;
       });
     },
@@ -526,9 +584,37 @@ export default function BlockEditor({
     setSlashTarget({ blockId: id, top: rect.bottom, left: rect.left });
   }, []);
 
-  const handleAddParagraphBelow = useCallback(
-    (id: string) => addBlockBelow(id, "paragraph"),
-    [addBlockBelow]
+  const handleEnterBlock = useCallback(
+    (id: string) => {
+      setBlocks((prev) => {
+        const idx = prev.findIndex((b) => b.id === id);
+        if (idx === -1) return prev;
+        const current = prev[idx];
+        if (isListBlockType(current.type)) {
+          if (isBlockContentEmpty(current.content)) {
+            const next = prev.map((b) =>
+              b.id === id ? { ...createEmptyBlock("paragraph"), id } : b
+            );
+            scheduleSave(next);
+            setFocusBlockId(id);
+            return next;
+          }
+          const newBlock = createEmptyBlock(current.type);
+          const next = [...prev];
+          next.splice(idx + 1, 0, newBlock);
+          scheduleSave(next);
+          setFocusBlockId(newBlock.id);
+          return next;
+        }
+        const newBlock = createEmptyBlock("paragraph");
+        const next = [...prev];
+        next.splice(idx + 1, 0, newBlock);
+        scheduleSave(next);
+        setFocusBlockId(newBlock.id);
+        return next;
+      });
+    },
+    [scheduleSave]
   );
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -616,10 +702,13 @@ export default function BlockEditor({
         next = prev.map((b) =>
           b.id === targetId ? { ...createEmptyBlock(type), id: targetId } : b
         );
+        setFocusBlockId(targetId);
       } else {
+        const created = createEmptyBlock(type);
         const idx = prev.findIndex((b) => b.id === targetId);
         next = [...prev];
-        next.splice(idx + 1, 0, createEmptyBlock(type));
+        next.splice(idx + 1, 0, created);
+        setFocusBlockId(created.id);
       }
       scheduleSave(next);
       return next;
@@ -627,7 +716,7 @@ export default function BlockEditor({
   };
 
   return (
-    <div className="md:pl-12 space-y-1">
+    <div className="md:pl-8 space-y-1">
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -641,12 +730,14 @@ export default function BlockEditor({
             <SortableBlockItem
               key={block.id}
               block={block}
-              index={index}
+              listNumber={getNumberedListIndex(blocks, index)}
+              autoFocus={focusBlockId === block.id}
+              onFocused={handleBlockFocused}
               pageId={pageId}
               hostScope={hostScope}
               hostProjectId={hostProjectId}
               onUpdate={updateBlock}
-              onAddBelow={handleAddParagraphBelow}
+              onAddBelow={handleEnterBlock}
               onDelete={deleteBlock}
               onOpenSlash={handleOpenSlash}
               readOnly={readOnly}
@@ -660,7 +751,7 @@ export default function BlockEditor({
           <button
             type="button"
             onClick={() => addBlockBelow(blocks[blocks.length - 1]?.id || "", "paragraph")}
-            className="btn-ghost text-xs text-neutral-400 hover:text-[#0F5C4D]"
+            className="btn-ghost text-xs text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
           >
             <span className="material-symbols-outlined text-[16px]">add</span>
             Añadir bloque
@@ -675,7 +766,7 @@ export default function BlockEditor({
                 left: rect.left,
               });
             }}
-            className="btn-ghost text-xs text-neutral-400 hover:text-[#0F5C4D]"
+            className="btn-ghost text-xs text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
           >
             <span className="material-symbols-outlined text-[16px]">bolt</span>
             Insertar comando /

@@ -4,7 +4,9 @@ import {
   calculateProjectProgress,
   canDeleteDeliverable,
   canEditDeliverableDeadline,
+  canSubmitDailyLogForDate,
   filterAndSortDatabaseRows,
+  isItemOverdue,
 } from "@/lib/domain";
 import type { DatabaseProperty, DatabaseRow } from "@/types/database";
 
@@ -148,5 +150,35 @@ describe("Motor de filtros y ordenamiento de bases de datos", () => {
       [{ propertyId: "_title", direction: "asc" }]
     );
     expect(out.map((r) => r.title)).toEqual(["Alfa", "Beta", "Gamma"]);
+  });
+});
+
+describe("Reglas de fechas futuras y cálculo de atrasadas en Mi Día", () => {
+  const TODAY = "2026-12-28";
+
+  it("permite 'cumplido' en fechas futuras y rechaza 'parcial' o 'no_cumplido'", () => {
+    expect(canSubmitDailyLogForDate("2026-12-29", "cumplido", TODAY)).toEqual({ ok: true });
+    expect(canSubmitDailyLogForDate("2026-12-29", "parcial", TODAY).ok).toBe(false);
+    expect(canSubmitDailyLogForDate("2026-12-29", "no_cumplido", TODAY).ok).toBe(false);
+  });
+
+  it("permite cualquier resultado en hoy o fechas pasadas", () => {
+    expect(canSubmitDailyLogForDate(TODAY, "cumplido", TODAY)).toEqual({ ok: true });
+    expect(canSubmitDailyLogForDate(TODAY, "parcial", TODAY)).toEqual({ ok: true });
+    expect(canSubmitDailyLogForDate(TODAY, "no_cumplido", TODAY)).toEqual({ ok: true });
+    expect(canSubmitDailyLogForDate("2026-12-20", "no_cumplido", TODAY)).toEqual({ ok: true });
+  });
+
+  it("calcula atrasadas respecto a hoy y no respecto a una fecha futura seleccionada", () => {
+    // Hoy y mañana NO son atrasadas aunque se consulte una fecha futura
+    expect(isItemOverdue(TODAY, TODAY, false, false)).toBe(false);
+    expect(isItemOverdue("2026-12-29", TODAY, false, false)).toBe(false);
+    // Sin fecha no es atrasada
+    expect(isItemOverdue(null, TODAY, false, false)).toBe(false);
+    // Fecha pasada sin completar ni reportar SÍ es atrasada
+    expect(isItemOverdue("2026-12-27", TODAY, false, false)).toBe(true);
+    // Fecha pasada completada o reportada NO es atrasada
+    expect(isItemOverdue("2026-12-27", TODAY, true, false)).toBe(false);
+    expect(isItemOverdue("2026-12-27", TODAY, false, true)).toBe(false);
   });
 });

@@ -403,14 +403,37 @@ export function filterAndSortDatabaseRows(
   });
 }
 
+export function canSubmitDailyLogForDate(
+  logDate: string,
+  outcome: DailyLogOutcome,
+  todayISO: string
+): { ok: boolean; error?: string } {
+  if (logDate > todayISO && outcome !== "cumplido") {
+    return {
+      ok: false,
+      error: "En fechas futuras solo puedes registrar entregas ya completadas (Cumplido).",
+    };
+  }
+  return { ok: true };
+}
+
+export function isItemOverdue(
+  itemDate: string | null | undefined,
+  todayISO: string,
+  isCompleted: boolean,
+  hasLog: boolean
+): boolean {
+  return Boolean(itemDate && itemDate < todayISO && !isCompleted && !hasLog);
+}
+
 export const SELECT_COLOR_OPTIONS = [
-  { key: "forest", label: "Verde bosque", bg: "bg-[#0F5C4D]/15 text-[#0F5C4D] border-[#0F5C4D]/30" },
-  { key: "slate", label: "Pizarra", bg: "bg-slate-100 text-[#334155] border-slate-300" },
-  { key: "emerald", label: "Menta", bg: "bg-emerald-100 text-emerald-800 border-emerald-200" },
-  { key: "amber", label: "Ámbar", bg: "bg-amber-100 text-amber-800 border-amber-200" },
-  { key: "red", label: "Rojo", bg: "bg-red-100 text-[#B91C1C] border-red-200" },
-  { key: "violet", label: "Violeta", bg: "bg-violet-100 text-violet-800 border-violet-200" },
-  { key: "neutral", label: "Gris", bg: "bg-neutral-100 text-neutral-700 border-neutral-200" },
+  { key: "forest", label: "Verde bosque", bg: "bg-[#0F5C4D]/15 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700" },
+  { key: "slate", label: "Pizarra", bg: "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600" },
+  { key: "emerald", label: "Menta", bg: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700" },
+  { key: "amber", label: "Ámbar", bg: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700" },
+  { key: "red", label: "Rojo", bg: "bg-red-100 text-[#B91C1C] border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800" },
+  { key: "violet", label: "Violeta", bg: "bg-violet-100 text-violet-800 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-700" },
+  { key: "neutral", label: "Gris", bg: "bg-neutral-100 text-neutral-700 border-neutral-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" },
 ];
 
 export function getSelectOptionClass(colorKey?: string): string {

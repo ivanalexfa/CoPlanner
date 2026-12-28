@@ -64,7 +64,7 @@ export default function PropertyCell({
             type="checkbox"
             checked={Boolean(value)}
             onChange={(e) => onChange(e.target.checked)}
-            className="rounded-sm border-neutral-300 text-[#0F5C4D] focus:ring-[#0F5C4D]"
+            className="rounded-sm border-neutral-300 text-[#0F5C4D] focus:ring-[#0F5C4D] dark:border-[#263D37] dark:text-emerald-500 dark:focus:ring-emerald-400"
           />
         </div>
       );
@@ -85,7 +85,7 @@ export default function PropertyCell({
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#0F5C4D] hover:opacity-80 shrink-0 px-1"
+              className="text-[#0F5C4D] dark:text-emerald-400 hover:opacity-80 shrink-0 px-1"
               title="Abrir enlace"
             >
               <span className="material-symbols-outlined text-[14px]">open_in_new</span>

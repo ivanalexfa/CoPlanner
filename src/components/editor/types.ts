@@ -48,3 +48,31 @@ export function createEmptyBlock(type: BlockType = "paragraph"): PageBlock {
   }
   return base;
 }
+
+export function isListBlockType(type: BlockType): boolean {
+  return type === "bullet_list" || type === "numbered_list" || type === "todo";
+}
+
+export function getNumberedListIndex(
+  blocks: Pick<PageBlock, "type">[],
+  index: number
+): number {
+  let count = 0;
+  for (let i = index - 1; i >= 0; i--) {
+    if (blocks[i]?.type === "numbered_list") {
+      count += 1;
+    } else {
+      break;
+    }
+  }
+  return count + 1;
+}
+
+export function isBlockContentEmpty(html?: string | null): boolean {
+  if (!html) return true;
+  const plain = html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .trim();
+  return plain.length === 0;
+}

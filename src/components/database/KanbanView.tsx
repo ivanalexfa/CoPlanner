@@ -151,7 +151,7 @@ export default function KanbanView({
           ...profiles.map((u) => ({
             id: u.id,
             label: u.full_name || u.email,
-            colorClass: "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30",
+            colorClass: "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
           })),
           {
             id: "__empty__",

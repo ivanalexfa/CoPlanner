@@ -325,12 +325,12 @@ export default function Sidebar({
           {/* Proyectos */}
           <section>
             <div className="flex items-center justify-between px-2 mb-1">
-              <span className="text-[10px] font-mono-tech uppercase tracking-widest text-neutral-400">
+              <span className="text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Proyectos
               </span>
               <Link
                 href={isAdmin ? "/admin/dashboard" : "/proyectos"}
-                className="text-neutral-400 hover:text-[#0F5C4D]"
+                className="text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                 title="Ver todos los proyectos"
               >
                 <span className="material-symbols-outlined text-[14px]">open_in_new</span>
@@ -437,22 +437,27 @@ export default function Sidebar({
           {/* Espacio de trabajo compartido */}
           <section>
             <div className="flex items-center justify-between px-2 mb-1">
-              <span className="text-[10px] font-mono-tech uppercase tracking-widest text-neutral-400">
+              <span className="text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Espacio compartido
               </span>
               <button
                 type="button"
                 onClick={() => createPage({ scope: "workspace" })}
-                className="text-neutral-400 hover:text-[#0F5C4D]"
+                className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                 title="Nueva página compartida"
               >
                 <span className="material-symbols-outlined text-[15px]">add</span>
               </button>
             </div>
             {workspaceRoots.length === 0 ? (
-              <p className="px-2 py-1 text-[11px] text-neutral-400">
-                Crea una wiki o documento compartido.
-              </p>
+              <button
+                type="button"
+                onClick={() => createPage({ scope: "workspace" })}
+                className="w-full flex items-center gap-1.5 px-2 py-1 text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] transition text-left"
+              >
+                <span className="material-symbols-outlined text-[14px]">add</span>
+                Nueva página compartida
+              </button>
             ) : (
               <div className="space-y-0.5">
                 {workspaceRoots.map((pg) => (
@@ -474,22 +479,27 @@ export default function Sidebar({
           {/* Privado */}
           <section>
             <div className="flex items-center justify-between px-2 mb-1">
-              <span className="text-[10px] font-mono-tech uppercase tracking-widest text-neutral-400">
+              <span className="text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Privado
               </span>
               <button
                 type="button"
                 onClick={() => createPage({ scope: "private" })}
-                className="text-neutral-400 hover:text-[#0F5C4D]"
+                className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                 title="Nueva página privada"
               >
                 <span className="material-symbols-outlined text-[15px]">add</span>
               </button>
             </div>
             {privateRoots.length === 0 ? (
-              <p className="px-2 py-1 text-[11px] text-neutral-400">
-                Tus notas y borradores personales.
-              </p>
+              <button
+                type="button"
+                onClick={() => createPage({ scope: "private" })}
+                className="w-full flex items-center gap-1.5 px-2 py-1 text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] transition text-left"
+              >
+                <span className="material-symbols-outlined text-[14px]">add</span>
+                Nueva nota privada
+              </button>
             ) : (
               <div className="space-y-0.5">
                 {privateRoots.map((pg) => (
