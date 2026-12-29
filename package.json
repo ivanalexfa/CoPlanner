@@ -1,6 +1,6 @@
 {
   "name": "coplanner",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -H 0.0.0.0",
@@ -14,7 +14,8 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "setup": "node scripts/setup-wizard.mjs",
     "build:ico": "node scripts/generate-ico.mjs",
-    "build:installer": "node scripts/build-installer.mjs"
+    "build:installer": "node scripts/build-installer.mjs",
+    "update:local": "node scripts/update-installed.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

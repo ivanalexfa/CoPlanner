@@ -28,7 +28,25 @@ export function generateSessionToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
+let ephemeralSecret: string | null = null;
+let warnedMissingSecret = false;
+
+function getSessionSecret(): string {
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured) return configured;
+
+  if (!ephemeralSecret) {
+    ephemeralSecret = randomBytes(32).toString("hex");
+    if (!warnedMissingSecret && process.env.NODE_ENV !== "test") {
+      warnedMissingSecret = true;
+      console.warn(
+        "[auth] SESSION_SECRET no está configurado; usando un secreto efímero en memoria (las sesiones se invalidarán al reiniciar)."
+      );
+    }
+  }
+  return ephemeralSecret;
+}
+
 export function hashSessionToken(token: string): string {
-  const secret = process.env.SESSION_SECRET || "coplanner-local-default-secret";
-  return createHash("sha256").update(`${secret}:${token}`).digest("hex");
+  return createHash("sha256").update(`${getSessionSecret()}:${token}`).digest("hex");
 }

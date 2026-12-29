@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db";
+import { query, withTransaction } from "@/lib/db";
 import { attachSessionCookie, createSession } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
+
+const SETUP_ADVISORY_LOCK_KEY = 73910421;
 
 export async function GET() {
   try {
@@ -20,16 +22,6 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const countRes = await query<{ count: string }>(
-      "SELECT count(*)::text AS count FROM public.profiles"
-    );
-    if (Number(countRes.rows[0]?.count ?? 0) > 0) {
-      return NextResponse.json(
-        { error: "El workspace ya tiene una cuenta administradora configurada." },
-        { status: 409 }
-      );
-    }
-
     const body = (await request.json().catch(() => ({}))) as {
       email?: string;
       password?: string;
@@ -60,14 +52,34 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = hashPassword(password);
-    const inserted = await query<{ id: string }>(
-      `INSERT INTO public.profiles (email, password_hash, full_name, system_role, is_active)
-       VALUES ($1, $2, $3, 'admin', true)
-       RETURNING id`,
-      [email, passwordHash, fullName]
-    );
+    const result = await withTransaction(async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock($1)", [
+        SETUP_ADVISORY_LOCK_KEY,
+      ]);
+      const countRes = await client.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM public.profiles"
+      );
+      if (Number(countRes.rows[0]?.count ?? 0) > 0) {
+        return { alreadyConfigured: true as const };
+      }
 
-    const userId = inserted.rows[0].id;
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO public.profiles (email, password_hash, full_name, system_role, is_active)
+         VALUES ($1, $2, $3, 'admin', true)
+         RETURNING id`,
+        [email, passwordHash, fullName]
+      );
+      return { alreadyConfigured: false as const, userId: inserted.rows[0].id };
+    });
+
+    if (result.alreadyConfigured) {
+      return NextResponse.json(
+        { error: "El workspace ya tiene una cuenta administradora configurada." },
+        { status: 409 }
+      );
+    }
+
+    const userId = result.userId;
     const { token, expiresAt } = await createSession(userId);
     const response = NextResponse.json({ ok: true, userId }, { status: 201 });
     attachSessionCookie(response, token, expiresAt);

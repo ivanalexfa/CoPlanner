@@ -267,6 +267,11 @@ function main() {
   ensureExternalServerPackages(["exceljs", "pg"]);
   verifyStagedRuntime();
 
+  if (process.argv.includes("--stage-only")) {
+    console.log(`[build:installer] Staging listo en ${STAGE_DIR} (--stage-only).`);
+    return;
+  }
+
   // 4. Verificar que Inno Setup 6 esté instalado y compilar el .exe
   const iscc = findIscc();
   if (!iscc) {
