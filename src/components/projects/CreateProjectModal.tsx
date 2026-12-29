@@ -188,7 +188,7 @@ export default function CreateProjectModal({
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ej. Plaza Mundo Ahuachapán"
+                placeholder="Ej. Torre Norte / Proyecto Alpha"
                 className="input-field"
               />
             </div>
@@ -200,7 +200,7 @@ export default function CreateProjectModal({
                 id="proj-client"
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
-                placeholder="Ej. AGRISAL, ROBLE, SFORMA…"
+                placeholder="Ej. Constructora Norte, Estudio A…"
                 className="input-field"
               />
             </div>

@@ -561,7 +561,7 @@ export default function ProjectDetailPage() {
                   value={project.client_name || ""}
                   onChange={(e) => setProject({ ...project, client_name: e.target.value })}
                   onBlur={(e) => updateProject({ client_name: e.target.value.trim() })}
-                  placeholder="Ej. AGRISAL, ROBLE…"
+                  placeholder="Ej. Constructora Norte, Estudio A…"
                   className="input-field py-1.5 text-xs"
                 />
               </div>
