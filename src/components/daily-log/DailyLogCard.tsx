@@ -15,6 +15,7 @@ import type {
   EvidenceLink,
   ImportanceLevel,
 } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 export interface DailyWorkItem {
   kind: "task" | "deliverable" | "extra";
@@ -246,7 +247,7 @@ export default function DailyLogCard({
             <span
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold shrink-0 ${savedBadge.badgeClass}`}
             >
-              <span className="material-symbols-outlined text-[13px]">{savedBadge.icon}</span>
+              <AppIcon name={savedBadge.icon} size={14} />
               {savedBadge.label}
             </span>
           )}
@@ -278,7 +279,7 @@ export default function DailyLogCard({
           </span>
           {commentCount > 0 && (
             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 border border-[#0F5C4D]/30 bg-[#0F5C4D]/[0.06] text-[#0F5C4D] dark:text-emerald-400 text-[10px] font-mono-tech">
-              <span className="material-symbols-outlined text-[12px]">chat_bubble</span>
+              <AppIcon name="chat_bubble" size={12} />
               {commentCount}
             </span>
           )}
@@ -302,7 +303,7 @@ export default function DailyLogCard({
           <div className="flex flex-wrap items-center gap-2">
             {mode === "log" && existingLog && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[10px] font-mono-tech uppercase text-neutral-600 dark:text-neutral-300">
-                <span className="material-symbols-outlined text-[12px]">event</span>
+                <AppIcon name="event" size={12} />
                 {formatShortDate(existingLog.log_date)}
               </span>
             )}
@@ -330,9 +331,7 @@ export default function DailyLogCard({
             )}
             {mode !== "log" && item.date && (
               <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
-                <span className="material-symbols-outlined text-[13px]">
-                  {item.isLocked ? "lock" : "event"}
-                </span>
+                <AppIcon name={item.isLocked ? "lock" : "event"} size={14} />
                 {formatShortDate(item.date)}
               </span>
             )}
@@ -352,9 +351,7 @@ export default function DailyLogCard({
           )}
           {isExtra && (existingLog?.affected_file || item.affectedFile) && (
             <p className="inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-cyan-800 dark:text-cyan-300 break-all">
-              <span className="material-symbols-outlined text-[14px] shrink-0">
-                folder_open
-              </span>
+              <AppIcon name="folder_open" size={14} className="shrink-0" />
               {existingLog?.affected_file || item.affectedFile}
             </p>
           )}
@@ -364,7 +361,8 @@ export default function DailyLogCard({
             </p>
           )}
           {existingLog?.edited_at && (
-            <p className="text-[10px] font-mono-tech uppercase tracking-wider text-amber-700 dark:text-amber-400">
+            <p className="inline-flex items-center gap-1 text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+              <AppIcon name="history" size={12} />
               Editado el {formatDateTime(existingLog.edited_at)}
             </p>
           )}
@@ -373,7 +371,7 @@ export default function DailyLogCard({
         <div className="flex items-center gap-2 shrink-0">
           {savedBadge && (
             <span className={`inline-flex items-center gap-1 px-2 py-1 border text-[10px] font-mono-tech uppercase font-semibold ${savedBadge.badgeClass}`}>
-              <span className="material-symbols-outlined text-[14px]">{savedBadge.icon}</span>
+              <AppIcon name={savedBadge.icon} size={14} />
               {savedBadge.label}
             </span>
           )}
@@ -443,9 +441,7 @@ export default function DailyLogCard({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#0F5C4D] transition"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-[#0F5C4D] dark:text-emerald-400">
-                      attach_file
-                    </span>
+                    <AppIcon name="attach_file" size={14} className="text-[#0F5C4D] dark:text-emerald-400" />
                     <span className="max-w-[180px] truncate">{f.name}</span>
                   </a>
                 ))}
@@ -457,9 +453,7 @@ export default function DailyLogCard({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#10B981] transition"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-[#10B981]">
-                      link
-                    </span>
+                    <AppIcon name="link" size={14} className="text-[#10B981]" />
                     <span className="max-w-[180px] truncate">{l.label}</span>
                   </a>
                 ))}
@@ -555,7 +549,7 @@ export default function DailyLogCard({
                         : "bg-white dark:bg-[#14211E] border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[16px]">{meta.icon}</span>
+                    <AppIcon name={meta.icon} size={16} />
                     {meta.label}
                   </button>
                 );
@@ -611,7 +605,7 @@ export default function DailyLogCard({
             <span className="label-tech">Evidencias (archivos, imágenes o enlaces)</span>
             <div className="flex flex-wrap items-center gap-2">
               <label className="btn-secondary py-1.5 px-2.5 text-[11px] cursor-pointer">
-                <span className="material-symbols-outlined text-[15px]">upload</span>
+                <AppIcon name="upload" size={16} />
                 {uploading ? "Subiendo…" : "Adjuntar archivo / imagen"}
                 <input
                   type="file"
@@ -653,9 +647,7 @@ export default function DailyLogCard({
                     key={f.path}
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-[11px]"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-[#0F5C4D] dark:text-emerald-400">
-                      attach_file
-                    </span>
+                    <AppIcon name="attach_file" size={14} className="text-[#0F5C4D] dark:text-emerald-400" />
                     <a
                       href={fileUrl(f.path)}
                       target="_blank"
@@ -669,7 +661,7 @@ export default function DailyLogCard({
                       onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
                       className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
                     >
-                      <span className="material-symbols-outlined text-[13px]">close</span>
+                      <AppIcon name="close" size={14} />
                     </button>
                   </span>
                 ))}
@@ -678,9 +670,7 @@ export default function DailyLogCard({
                     key={`${l.url}-${idx}`}
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-[11px]"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-[#10B981]">
-                      link
-                    </span>
+                    <AppIcon name="link" size={14} className="text-[#10B981]" />
                     <a
                       href={safeUrl(l.url) || "#"}
                       target="_blank"
@@ -694,7 +684,7 @@ export default function DailyLogCard({
                       onClick={() => setLinks((prev) => prev.filter((_, i) => i !== idx))}
                       className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
                     >
-                      <span className="material-symbols-outlined text-[13px]">close</span>
+                      <AppIcon name="close" size={14} />
                     </button>
                   </span>
                 ))}

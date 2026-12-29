@@ -15,6 +15,7 @@ import {
 } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DatabaseViewProps } from "./PropertyCell";
+import AppIcon from "@/components/ui/AppIcon";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -58,7 +59,7 @@ export default function CalendarView({
             className="btn-ghost p-1"
             aria-label="Mes anterior"
           >
-            <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+            <AppIcon name="chevron_left" size={16} />
           </button>
           <button
             type="button"
@@ -73,7 +74,7 @@ export default function CalendarView({
             className="btn-ghost p-1"
             aria-label="Mes siguiente"
           >
-            <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+            <AppIcon name="chevron_right" size={16} />
           </button>
         </div>
       </div>
@@ -119,7 +120,7 @@ export default function CalendarView({
                   className="opacity-0 group-hover:opacity-100 text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                   title="Añadir registro este día"
                 >
-                  <span className="material-symbols-outlined text-[14px]">add</span>
+                  <AppIcon name="add" size={14} />
                 </button>
               </div>
               <div className="space-y-1">

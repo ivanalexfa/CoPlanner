@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import CoPlannerLogo from "@/components/brand/CoPlannerLogo";
+import AppIcon from "@/components/ui/AppIcon";
 
 export default function SetupPage() {
   const router = useRouter();
@@ -144,9 +145,7 @@ export default function SetupPage() {
                   className="absolute inset-y-0 right-0 px-3 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
                   aria-label={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}
                 >
-                  <span className="material-symbols-outlined text-[18px]">
-                    {showPass ? "visibility_off" : "visibility"}
-                  </span>
+                  <AppIcon name={showPass ? "visibility_off" : "visibility"} size={18} />
                 </button>
               </div>
             </div>

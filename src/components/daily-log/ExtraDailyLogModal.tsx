@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { useToast } from "@/components/layout/ToastProvider";
+import Modal from "@/components/ui/Modal";
 import { dailyLogSchema } from "@/lib/schemas";
 import { BLOCKER_CATEGORY_LABEL, OUTCOME_META } from "@/lib/domain";
 import { getTodayISO, safeUrl } from "@/lib/utils";
@@ -13,6 +14,7 @@ import type {
   EvidenceLink,
   Project,
 } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface ExtraDailyLogModalProps {
   open: boolean;
@@ -174,21 +176,33 @@ export default function ExtraDailyLogModal({
     }
   };
 
+  const isDirty = Boolean(
+    extraTaskTitle.trim() ||
+      affectedFile.trim() ||
+      reason.trim() ||
+      notes.trim() ||
+      files.length > 0 ||
+      links.length > 0
+  );
+
   return (
-    <div
-      className="fixed inset-0 z-[80] bg-neutral-950/45 backdrop-blur-[2px] flex items-center justify-center p-4"
-      onClick={onClose}
+    <Modal
+      open={open}
+      onClose={onClose}
+      closeDisabled={saving}
+      hasUnsavedChanges={isDirty}
+      ariaLabelledBy="extra-log-modal-title"
+      panelClassName="w-full max-w-xl max-h-[90vh] overflow-y-auto card-flat shadow-xl"
     >
-      <div
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto card-flat shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200 dark:border-[#263D37]">
           <div>
-            <p className="text-[10px] font-mono-tech uppercase tracking-widest text-cyan-700 dark:text-cyan-400 font-semibold">
+            <p className="text-[10px] font-mono-tech uppercase tracking-widest text-[#0F5C4D] dark:text-emerald-400 font-semibold">
               Trabajo no programado · Apoyo
             </p>
-            <h2 className="text-base font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
+            <h2
+              id="extra-log-modal-title"
+              className="text-base font-bold uppercase tracking-tight text-neutral-950 dark:text-white"
+            >
               Registrar bitácora extra
             </h2>
           </div>
@@ -198,7 +212,7 @@ export default function ExtraDailyLogModal({
             className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
             aria-label="Cerrar modal"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <AppIcon name="close" size={20} />
           </button>
         </div>
 
@@ -299,7 +313,7 @@ export default function ExtraDailyLogModal({
                         : "bg-white dark:bg-[#14211E] border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[16px]">{meta.icon}</span>
+                    <AppIcon name={meta.icon} size={16} />
                     {meta.label}
                   </button>
                 );
@@ -357,11 +371,11 @@ export default function ExtraDailyLogModal({
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <span className="label-tech">Evidencias (opcional)</span>
             <div className="flex flex-wrap items-center gap-2">
               <label className="btn-secondary py-1.5 px-2.5 text-[11px] cursor-pointer">
-                <span className="material-symbols-outlined text-[15px]">upload</span>
+                <AppIcon name="upload" size={16} />
                 {uploading ? "Subiendo…" : "Adjuntar archivo"}
                 <input
                   type="file"
@@ -370,30 +384,33 @@ export default function ExtraDailyLogModal({
                   onChange={handleUploadFile}
                 />
               </label>
+              <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                Archivos, capturas o PDF
+              </span>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[220px]">
-                <input
-                  type="text"
-                  value={linkLabel}
-                  onChange={(e) => setLinkLabel(e.target.value)}
-                  placeholder="Etiqueta"
-                  className="input-field py-1.5 text-xs w-24"
-                />
-                <input
-                  type="url"
-                  value={linkUrl}
-                  onChange={(e) => setLinkUrl(e.target.value)}
-                  placeholder="https://enlace…"
-                  className="input-field py-1.5 text-xs flex-1 min-w-[130px]"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddLink}
-                  className="btn-secondary py-1.5 px-2 text-[11px]"
-                >
-                  Añadir
-                </button>
-              </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <input
+                type="text"
+                value={linkLabel}
+                onChange={(e) => setLinkLabel(e.target.value)}
+                placeholder="Etiqueta"
+                className="input-field py-1.5 text-xs w-full sm:w-32 shrink-0"
+              />
+              <input
+                type="url"
+                value={linkUrl}
+                onChange={(e) => setLinkUrl(e.target.value)}
+                placeholder="https://enlace…"
+                className="input-field py-1.5 text-xs flex-1 min-w-0"
+              />
+              <button
+                type="button"
+                onClick={handleAddLink}
+                className="btn-secondary py-1.5 px-3 text-[11px] shrink-0"
+              >
+                Añadir
+              </button>
             </div>
 
             {(files.length > 0 || links.length > 0) && (
@@ -416,7 +433,7 @@ export default function ExtraDailyLogModal({
                       onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
                       className="text-neutral-500 hover:text-[#B91C1C] dark:hover:text-red-400"
                     >
-                      <span className="material-symbols-outlined text-[13px]">close</span>
+                      <AppIcon name="close" size={14} />
                     </button>
                   </span>
                 ))}
@@ -438,7 +455,7 @@ export default function ExtraDailyLogModal({
                       onClick={() => setLinks((prev) => prev.filter((_, i) => i !== idx))}
                       className="text-neutral-500 hover:text-[#B91C1C] dark:hover:text-red-400"
                     >
-                      <span className="material-symbols-outlined text-[13px]">close</span>
+                      <AppIcon name="close" size={14} />
                     </button>
                   </span>
                 ))}
@@ -461,7 +478,6 @@ export default function ExtraDailyLogModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

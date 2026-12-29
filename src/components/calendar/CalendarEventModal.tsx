@@ -3,9 +3,11 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { useToast } from "@/components/layout/ToastProvider";
+import Modal from "@/components/ui/Modal";
 import { CALENDAR_EVENT_META } from "@/lib/domain";
 import { getTodayISO } from "@/lib/utils";
 import type { CalendarEvent, CalendarEventType, Profile } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface CalendarEventModalProps {
   open: boolean;
@@ -92,21 +94,26 @@ export default function CalendarEventModal({
     }
   };
 
+  const isDirty = Boolean(title.trim() || notes.trim() || eventTime.trim());
+
   return (
-    <div
-      className="fixed inset-0 z-[80] bg-neutral-950/40 backdrop-blur-[2px] flex items-center justify-center p-4"
-      onClick={onClose}
+    <Modal
+      open={open}
+      onClose={onClose}
+      closeDisabled={saving}
+      hasUnsavedChanges={isDirty}
+      ariaLabelledBy="calendar-event-modal-title"
+      panelClassName="w-full max-w-lg max-h-[90vh] overflow-y-auto card-flat shadow-xl"
     >
-      <div
-        className="w-full max-w-lg card-flat shadow-xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200 dark:border-[#263D37]">
           <div>
             <p className="text-[10px] font-mono-tech uppercase tracking-widest text-[#0F5C4D] dark:text-emerald-400">
               Programación
             </p>
-            <h2 className="text-base font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
+            <h2
+              id="calendar-event-modal-title"
+              className="text-base font-bold uppercase tracking-tight text-neutral-950 dark:text-white"
+            >
               Nuevo evento / ausencia
             </h2>
           </div>
@@ -116,7 +123,7 @@ export default function CalendarEventModal({
             className="text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
             aria-label="Cerrar modal"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <AppIcon name="close" size={20} />
           </button>
         </div>
 
@@ -272,7 +279,6 @@ export default function CalendarEventModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

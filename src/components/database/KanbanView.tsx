@@ -13,6 +13,7 @@ import {
 import { getSelectOptionClass } from "@/lib/domain";
 import { PropertyDisplayBadge, type DatabaseViewProps } from "./PropertyCell";
 import type { DatabaseProperty, DatabaseRow, Profile } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 function KanbanCard({
   row,
@@ -101,7 +102,7 @@ function KanbanColumn({
         onClick={onAdd}
         className="w-full flex items-center gap-1 px-2 py-1.5 text-[11px] text-neutral-500 hover:text-[#0F5C4D] rounded-sm hover:bg-white dark:hover:bg-[#14211E] transition"
       >
-        <span className="material-symbols-outlined text-[15px]">add</span>
+        <AppIcon name="add" size={16} />
         Añadir
       </button>
     </div>

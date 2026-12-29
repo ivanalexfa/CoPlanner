@@ -31,6 +31,7 @@ import {
   isListBlockType,
 } from "./types";
 import type { BlockType, PageBlock, PageRecord, PageScope } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 const CALLOUT_COLORS: Record<string, string> = {
   forest: "bg-[#0F5C4D]/5 border-[#0F5C4D]/30 text-neutral-800 dark:text-neutral-100",
@@ -217,9 +218,7 @@ const SortableBlockItem = memo(function SortableBlockItem({
       case "callout":
         return (
           <div className={`w-full flex items-start gap-3 p-3.5 rounded-none border ${CALLOUT_COLORS[block.color || "forest"] || CALLOUT_COLOR_FALLBACK}`}>
-            <span className="material-symbols-outlined text-[20px] text-[#0F5C4D] dark:text-emerald-400 mt-0.5 shrink-0">
-              {block.icon || "info"}
-            </span>
+            <AppIcon name={block.icon || "info"} size={20} className="text-[#0F5C4D] dark:text-emerald-400 mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0 space-y-2">
               <RichTextBlock
                 key={block.type}
@@ -262,9 +261,7 @@ const SortableBlockItem = memo(function SortableBlockItem({
                 onClick={() => onUpdate(block.id, { open: !block.open })}
                 className="mt-1 text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
               >
-                <span className="material-symbols-outlined text-[18px]">
-                  {block.open ? "expand_more" : "chevron_right"}
-                </span>
+                <AppIcon name={block.open ? "expand_more" : "chevron_right"} size={18} />
               </button>
               <RichTextBlock
                 key={block.type}
@@ -353,9 +350,7 @@ const SortableBlockItem = memo(function SortableBlockItem({
             href={block.pageId ? `/paginas/${block.pageId}` : "#"}
             className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-sm border border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D] bg-neutral-50/70 dark:bg-[#1C2E29]/40 transition"
           >
-            <span className="material-symbols-outlined text-[18px] text-[#0F5C4D] dark:text-emerald-400">
-              description
-            </span>
+            <AppIcon name="description" size={18} className="text-[#0F5C4D] dark:text-emerald-400" />
             <span className="text-sm font-semibold text-neutral-900 dark:text-white underline decoration-neutral-300 underline-offset-2">
               {block.pageTitle || "Subpágina"}
             </span>
@@ -412,7 +407,7 @@ const SortableBlockItem = memo(function SortableBlockItem({
             className="w-5 h-5 flex items-center justify-center rounded-sm text-neutral-400 hover:text-[#0F5C4D] hover:bg-neutral-100 dark:hover:bg-[#1C2E29]"
             title="Insertar / cambiar bloque"
           >
-            <span className="material-symbols-outlined text-[15px]">add</span>
+            <AppIcon name="add" size={16} />
           </button>
           <button
             type="button"
@@ -421,7 +416,7 @@ const SortableBlockItem = memo(function SortableBlockItem({
             className="w-5 h-5 flex items-center justify-center rounded-sm text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#1C2E29] cursor-grab active:cursor-grabbing"
             title="Arrastrar para reordenar"
           >
-            <span className="material-symbols-outlined text-[15px]">drag_indicator</span>
+            <AppIcon name="drag_indicator" size={16} />
           </button>
         </div>
       )}
@@ -435,7 +430,7 @@ const SortableBlockItem = memo(function SortableBlockItem({
           className="opacity-0 group-hover:opacity-100 mt-1 p-1 text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400 shrink-0"
           title="Quitar bloque"
         >
-          <span className="material-symbols-outlined text-[15px]">close</span>
+          <AppIcon name="close" size={16} />
         </button>
       )}
     </div>
@@ -753,7 +748,7 @@ export default function BlockEditor({
             onClick={() => addBlockBelow(blocks[blocks.length - 1]?.id || "", "paragraph")}
             className="btn-ghost text-xs text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
           >
-            <span className="material-symbols-outlined text-[16px]">add</span>
+            <AppIcon name="add" size={16} />
             Añadir bloque
           </button>
           <button
@@ -768,7 +763,7 @@ export default function BlockEditor({
             }}
             className="btn-ghost text-xs text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
           >
-            <span className="material-symbols-outlined text-[16px]">bolt</span>
+            <AppIcon name="bolt" size={16} />
             Insertar comando /
           </button>
         </div>

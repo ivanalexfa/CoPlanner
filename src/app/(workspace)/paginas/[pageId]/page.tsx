@@ -6,9 +6,11 @@ import { useParams, useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import BlockEditor from "@/components/editor/BlockEditor";
 import { safeUrl } from "@/lib/utils";
 import type { PageRecord } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 const PAGE_ICONS = ["description", "article", "menu_book", "lightbulb", "rocket_launch", "checklist", "folder", "flag", "hub", "code"];
 const COVER_GRADIENTS = [
@@ -23,6 +25,7 @@ export default function DynamicPageView() {
   const pageId = params.pageId;
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const { profile, isAdmin, pages, upsertPageLocal, removePageLocal, getPreviousRoute } =
     useWorkspace();
 
@@ -123,7 +126,13 @@ export default function DynamicPageView() {
 
   const handleDeletePage = async () => {
     if (!page) return;
-    if (!confirm(`¿Eliminar "${page.title}" y todas sus subpáginas?`)) return;
+    const ok = await confirm({
+      title: "Eliminar página",
+      description: `Se eliminará "${page.title || "Sin título"}" y todas sus subpáginas. Esta acción no se puede deshacer.`,
+      confirmLabel: "Eliminar página",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/pages/${page.id}`, { method: "DELETE" });
 
@@ -181,9 +190,7 @@ export default function DynamicPageView() {
   if (!page) {
     return (
       <div className="max-w-2xl mx-auto px-6 py-16 text-center space-y-4">
-        <span className="material-symbols-outlined text-[40px] text-neutral-300">
-          find_in_page
-        </span>
+        <AppIcon name="find_in_page" size={40} className="text-neutral-300" />
         <p className="text-sm font-semibold text-neutral-900 dark:text-white">
           Página no encontrada o sin permiso de acceso.
         </p>
@@ -264,9 +271,7 @@ export default function DynamicPageView() {
             }}
             className="btn-ghost py-1 px-2 text-[11px]"
           >
-            <span className="material-symbols-outlined text-[15px]">
-              {page.icon || "description"}
-            </span>
+            <AppIcon name={page.icon || "description"} size={16} />
             Cambiar ícono
           </button>
 
@@ -280,14 +285,14 @@ export default function DynamicPageView() {
               className="btn-ghost py-1 px-2 text-[11px]"
               aria-expanded={showCoverMenu}
             >
-              <span className="material-symbols-outlined text-[15px]">wallpaper</span>
+              <AppIcon name="wallpaper" size={16} />
               Portada
             </button>
 
             {showCoverMenu && (
               <div className="absolute left-0 top-full mt-1 z-30 w-56 card-flat p-3 shadow-lg space-y-3">
                 <label className="btn-secondary w-full py-1.5 text-[11px] cursor-pointer">
-                  <span className="material-symbols-outlined text-[15px]">upload</span>
+                  <AppIcon name="upload" size={16} />
                   Subir imagen
                   <input
                     type="file"
@@ -330,7 +335,7 @@ export default function DynamicPageView() {
             onClick={handleCreateSubpage}
             className="btn-ghost py-1 px-2 text-[11px]"
           >
-            <span className="material-symbols-outlined text-[15px]">note_add</span>
+            <AppIcon name="note_add" size={16} />
             Nueva subpágina
           </button>
           {page.entity_type === "document" && (
@@ -339,7 +344,7 @@ export default function DynamicPageView() {
               onClick={handleDeletePage}
               className="btn-ghost py-1 px-2 text-[11px] hover:text-[#B91C1C] dark:hover:text-red-400 ml-auto"
             >
-              <span className="material-symbols-outlined text-[15px]">delete</span>
+              <AppIcon name="delete" size={16} />
               Eliminar
             </button>
           )}
@@ -359,7 +364,7 @@ export default function DynamicPageView() {
                   page.icon === icon ? "bg-[#0F5C4D]/10 text-[#0F5C4D] dark:bg-emerald-950/50 dark:text-emerald-300" : "text-neutral-600 dark:text-neutral-300"
                 }`}
               >
-                <span className="material-symbols-outlined text-[18px]">{icon}</span>
+                <AppIcon name={icon} size={18} />
               </button>
             ))}
           </div>
@@ -367,9 +372,7 @@ export default function DynamicPageView() {
 
         {/* Título editable */}
         <div className="flex items-start gap-3 pb-4 border-b border-neutral-200/80 dark:border-[#263D37]">
-          <span className="material-symbols-outlined text-[34px] text-[#0F5C4D] dark:text-emerald-400 mt-1 shrink-0">
-            {page.icon || "description"}
-          </span>
+          <AppIcon name={page.icon || "description"} size={32} className="text-[#0F5C4D] dark:text-emerald-400 mt-1 shrink-0" />
           <input
             type="text"
             value={page.title}
@@ -390,9 +393,7 @@ export default function DynamicPageView() {
                   href={`/paginas/${child.id}`}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-none border border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D] bg-white dark:bg-[#14211E] text-xs font-medium text-neutral-800 dark:text-neutral-200"
                 >
-                  <span className="material-symbols-outlined text-[15px] text-[#0F5C4D] dark:text-emerald-400">
-                    {child.icon || "description"}
-                  </span>
+                  <AppIcon name={child.icon || "description"} size={16} className="text-[#0F5C4D] dark:text-emerald-400" />
                   {child.title || "Sin título"}
                 </Link>
               ))}

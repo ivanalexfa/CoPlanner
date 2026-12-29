@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api-client";
 import { useWorkspace } from "./WorkspaceContext";
 import NotificationBell from "./NotificationBell";
 import { getInitials } from "@/lib/utils";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface TopBarProps {
   onOpenMobileMenu: () => void;
@@ -51,7 +52,7 @@ export default function TopBar({ onOpenMobileMenu }: TopBarProps) {
           className="md:hidden p-1.5 -ml-1 text-neutral-600 dark:text-neutral-300"
           aria-label="Abrir menú"
         >
-          <span className="material-symbols-outlined text-[22px]">menu</span>
+          <AppIcon name="menu" size={20} />
         </button>
 
         {saveState !== "idle" && (
@@ -64,13 +65,7 @@ export default function TopBar({ onOpenMobileMenu }: TopBarProps) {
                   : "text-emerald-700 dark:text-emerald-400"
             }`}
           >
-            <span className="material-symbols-outlined text-[14px]">
-              {saveState === "saving"
-                ? "sync"
-                : saveState === "error"
-                  ? "cloud_off"
-                  : "cloud_done"}
-            </span>
+            <AppIcon name={saveState === "saving" ? "sync" : saveState === "error" ? "cloud_off" : "cloud_done"} size={14} />
             {saveState === "saving"
               ? "Guardando…"
               : saveState === "error"
@@ -88,9 +83,7 @@ export default function TopBar({ onOpenMobileMenu }: TopBarProps) {
           title={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
           aria-label={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
         >
-          <span className="material-symbols-outlined text-[20px]">
-            {dark ? "light_mode" : "dark_mode"}
-          </span>
+          <AppIcon name={dark ? "light_mode" : "dark_mode"} size={20} />
         </button>
 
         <NotificationBell />
@@ -115,7 +108,7 @@ export default function TopBar({ onOpenMobileMenu }: TopBarProps) {
               aria-label="Cerrar sesión"
               className="p-1.5 text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition"
             >
-              <span className="material-symbols-outlined text-[19px]">logout</span>
+              <AppIcon name="logout" size={18} />
             </button>
           </div>
         )}

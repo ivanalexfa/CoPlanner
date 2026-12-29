@@ -28,6 +28,7 @@ import type {
   ProjectStatus,
   Task,
 } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface EnrichedProject extends Project {
   members: ProjectMember[];
@@ -38,6 +39,7 @@ interface EnrichedProject extends Project {
 
 // Caché ligero stale-while-revalidate en memoria para evitar pantalla de carga al volver al Dashboard
 let cachedProjects: EnrichedProject[] | null = null;
+const VIEW_MODE_KEY = "coplanner.projects.viewMode";
 
 export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) {
   const router = useRouter();
@@ -48,6 +50,26 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
   const [projects, setProjects] = useState<EnrichedProject[]>(() => cachedProjects ?? []);
   const [loading, setLoading] = useState(() => cachedProjects === null);
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(VIEW_MODE_KEY);
+      if (saved === "cards" || saved === "table") {
+        setViewMode(saved);
+      }
+    } catch {
+      /* sin localStorage se conserva la vista por defecto */
+    }
+  }, []);
+
+  const changeViewMode = useCallback((next: "cards" | "table") => {
+    setViewMode(next);
+    try {
+      localStorage.setItem(VIEW_MODE_KEY, next);
+    } catch {
+      /* sin localStorage no persiste */
+    }
+  }, []);
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [phaseFilter, setPhaseFilter] = useState<string>("");
   const [platformFilter, setPlatformFilter] = useState<string>("");
@@ -141,6 +163,24 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
     });
   }, [projects, statusFilter, phaseFilter, platformFilter, impFilter, userFilter, search]);
 
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+      statusFilter ||
+      phaseFilter ||
+      platformFilter ||
+      impFilter ||
+      userFilter
+  );
+
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter("");
+    setPhaseFilter("");
+    setPlatformFilter("");
+    setImpFilter("");
+    setUserFilter("");
+  };
+
   const today = getTodayISO();
   const kpis = useMemo(() => {
     const total = projects.length;
@@ -172,24 +212,26 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {canManage && (
-            <Link href="/admin/calendario" className="btn-secondary">
-              <span className="material-symbols-outlined text-[16px]">calendar_month</span>
-              Calendario
+        {adminMode && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canManage && (
+              <Link href="/admin/calendario" className="btn-secondary">
+                <AppIcon name="calendar_month" size={16} />
+                Calendario
+              </Link>
+            )}
+            <Link href="/mi-dia" className="btn-secondary">
+              <AppIcon name="today" size={16} />
+              Ir a Mi Día
             </Link>
-          )}
-          <Link href="/mi-dia" className="btn-secondary">
-            <span className="material-symbols-outlined text-[16px]">today</span>
-            Ir a Mi Día
-          </Link>
-          {canManage && (
-            <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary">
-              <span className="material-symbols-outlined text-[16px]">add</span>
-              Nuevo proyecto
-            </button>
-          )}
-        </div>
+            {canManage && (
+              <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary">
+                <AppIcon name="add" size={16} />
+                Nuevo proyecto
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       {!adminMode && <TodayTasksStrip />}
@@ -199,9 +241,30 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
         <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-neutral-200/80 dark:divide-[#263D37] gap-y-4 lg:gap-y-0">
           {[
             { label: "Total proyectos", value: kpis.total, accent: "text-neutral-950 dark:text-white" },
-            { label: "En progreso", value: kpis.active, accent: "text-[#334155] dark:text-slate-300" },
-            { label: "Completados", value: kpis.completed, accent: "text-[#0F5C4D] dark:text-emerald-400" },
-            { label: "Entregables hoy", value: kpis.dueToday, accent: "text-amber-700 dark:text-amber-400" },
+            {
+              label: "En progreso",
+              value: kpis.active,
+              accent:
+                kpis.active > 0
+                  ? "text-[#334155] dark:text-slate-200"
+                  : "text-neutral-400 dark:text-neutral-500",
+            },
+            {
+              label: "Completados",
+              value: kpis.completed,
+              accent:
+                kpis.completed > 0
+                  ? "text-[#0F5C4D] dark:text-emerald-400"
+                  : "text-neutral-400 dark:text-neutral-500",
+            },
+            {
+              label: "Entregables hoy",
+              value: kpis.dueToday,
+              accent:
+                kpis.dueToday > 0
+                  ? "text-amber-700 dark:text-amber-400"
+                  : "text-neutral-400 dark:text-neutral-500",
+            },
           ].map((k, idx) => (
             <div key={k.label} className={`px-4 sm:px-6 ${idx >= 2 ? "pt-3 lg:pt-0" : ""}`}>
               <span className={`block text-2xl sm:text-3xl font-light tracking-tight font-mono-tech tabular-nums ${k.accent}`}>
@@ -237,7 +300,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <select
               value={phaseFilter}
               onChange={(e) => setPhaseFilter(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
             >
               <option value="">Todas</option>
               {Object.entries(PROJECT_PHASE_META).map(([k, v]) => (
@@ -254,7 +317,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <select
               value={platformFilter}
               onChange={(e) => setPlatformFilter(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
             >
               <option value="">Todas</option>
               {Object.entries(PROJECT_PLATFORM_META).map(([k, v]) => (
@@ -271,7 +334,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
             >
               <option value="">Todos</option>
               {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
@@ -288,7 +351,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <select
               value={impFilter}
               onChange={(e) => setImpFilter(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
             >
               <option value="">Todas</option>
               {Object.entries(IMPORTANCE_META).map(([k, v]) => (
@@ -306,7 +369,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
               <select
                 value={userFilter}
                 onChange={(e) => setUserFilter(e.target.value)}
-                className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+                className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
               >
                 <option value="">Todos</option>
                 {profiles.map((u) => (
@@ -319,31 +382,48 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
           )}
         </div>
 
-        <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 shrink-0 self-start lg:self-end">
+        <div className="flex items-center gap-2 shrink-0 self-start lg:self-end">
           <button
             type="button"
-            onClick={() => setViewMode("cards")}
-            className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
-              viewMode === "cards"
-                ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+            onClick={clearFilters}
+            disabled={!hasActiveFilters}
+            title={hasActiveFilters ? "Limpiar filtros" : "Sin filtros activos"}
+            aria-label="Limpiar filtros"
+            className={`w-[34px] h-[34px] inline-flex items-center justify-center shrink-0 border transition ${
+              hasActiveFilters
+                ? "border-[#0F5C4D]/35 dark:border-emerald-400/40 bg-[#0F5C4D]/[0.06] dark:bg-emerald-500/10 text-[#0F5C4D] dark:text-emerald-400 hover:bg-[#0F5C4D]/15 dark:hover:bg-emerald-500/20 cursor-pointer"
+                : "border-transparent text-neutral-300 dark:text-neutral-600 cursor-default"
             }`}
           >
-            <span className="material-symbols-outlined text-[15px]">grid_view</span>
-            Tarjetas
+            <AppIcon name="filter_alt_off" size={16} />
           </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("table")}
-            className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
-              viewMode === "table"
-                ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
-            }`}
-          >
-            <span className="material-symbols-outlined text-[15px]">table_rows</span>
-            Tabla
-          </button>
+
+          <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => changeViewMode("cards")}
+              className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
+                viewMode === "cards"
+                  ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
+                  : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+              }`}
+            >
+              <AppIcon name="grid_view" size={16} />
+              Tarjetas
+            </button>
+            <button
+              type="button"
+              onClick={() => changeViewMode("table")}
+              className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
+                viewMode === "table"
+                  ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
+                  : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+              }`}
+            >
+              <AppIcon name="table_rows" size={16} />
+              Tabla
+            </button>
+          </div>
         </div>
       </section>
 
@@ -353,22 +433,38 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
           Cargando proyectos…
         </div>
       ) : filtered.length === 0 ? (
-        <div className="card-flat p-12 text-center space-y-3">
-          <span className="material-symbols-outlined text-[40px] text-neutral-300">folder_open</span>
-          <p className="text-sm font-semibold text-neutral-900 dark:text-white">
-            No hay proyectos para mostrar
-          </p>
-          <p className="text-xs text-neutral-500">
-            {canManage
-              ? "Crea tu primer proyecto para empezar a asignar tareas, roles y seguimiento diario."
-              : "Cuando un administrador te asigne a un proyecto, aparecerá aquí."}
-          </p>
-          {canManage && (
-            <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary mt-2">
-              Crear primer proyecto
+        projects.length > 0 && hasActiveFilters ? (
+          <div className="card-flat p-12 text-center space-y-3">
+            <AppIcon name="filter_list_off" size={40} className="text-neutral-300 dark:text-neutral-600" />
+            <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+              Ningún proyecto coincide con los filtros
+            </p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              Ajusta los criterios o limpia los filtros activos para ver los {projects.length}{" "}
+              {projects.length === 1 ? "proyecto disponible" : "proyectos disponibles"}.
+            </p>
+            <button type="button" onClick={clearFilters} className="btn-secondary mt-2">
+              Limpiar filtros
             </button>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="card-flat p-12 text-center space-y-3">
+            <AppIcon name="folder_open" size={40} className="text-neutral-300 dark:text-neutral-600" />
+            <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+              No hay proyectos para mostrar
+            </p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              {canManage
+                ? "Crea tu primer proyecto para empezar a asignar tareas, roles y seguimiento diario."
+                : "Cuando un administrador te asigne a un proyecto, aparecerá aquí."}
+            </p>
+            {canManage && (
+              <button type="button" onClick={() => setCreateOpen(true)} className="btn-primary mt-2">
+                Crear primer proyecto
+              </button>
+            )}
+          </div>
+        )
       ) : viewMode === "cards" ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((p) => {
@@ -379,7 +475,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             return (
               <article
                 key={p.id}
-                className="card-flat p-5 flex flex-col justify-between gap-4 hover:border-neutral-900 dark:hover:border-emerald-400 transition group"
+                className="relative cursor-pointer card-flat p-5 flex flex-col justify-between gap-4 hover:border-neutral-900 dark:hover:border-emerald-400 focus-within:border-[#0F5C4D] dark:focus-within:border-emerald-400 transition group"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -388,7 +484,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                       {st.label}
                     </span>
                     <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase tracking-wider font-semibold ${imp.badgeClass}`}>
-                      <span className="material-symbols-outlined text-[12px]">{imp.icon}</span>
+                      <AppIcon name={imp.icon} size={12} />
                       {imp.label}
                     </span>
                   </div>
@@ -396,7 +492,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                   <div className="space-y-1">
                     <Link
                       href={`/proyectos/${p.id}`}
-                      className="block text-base font-bold text-neutral-950 dark:text-white group-hover:text-[#0F5C4D] dark:group-hover:text-emerald-400 transition line-clamp-2"
+                      className="block text-base font-bold text-neutral-950 dark:text-white group-hover:text-[#0F5C4D] dark:group-hover:text-emerald-400 transition line-clamp-2 focus:outline-none after:content-[''] after:absolute after:inset-0 after:z-0"
                     >
                       {p.title}
                     </Link>
@@ -467,23 +563,23 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
 
                 <div className="pt-3 border-t border-neutral-100 dark:border-[#263D37] flex items-center justify-between gap-2 text-xs">
                   <span className="text-[11px] font-mono-tech text-neutral-500 flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[14px]">event</span>
+                    <AppIcon name="event" size={14} />
                     {formatShortDate(p.due_date)}
                   </span>
                   <div className="flex items-center gap-2">
                     <Link
                       href={`/proyectos/${p.id}?tab=bitacoras`}
-                      className="text-[11px] font-medium text-neutral-500 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
+                      className="relative z-10 text-[11px] font-medium text-neutral-500 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                     >
                       Bitácoras
                     </Link>
-                    <Link
-                      href={`/proyectos/${p.id}`}
+                    <span
+                      aria-hidden="true"
                       className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[11px] text-neutral-900 dark:text-white group-hover:text-[#0F5C4D] dark:group-hover:text-emerald-400"
                     >
                       Abrir
-                      <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-                    </Link>
+                      <AppIcon name="arrow_forward" size={14} />
+                    </span>
                   </div>
                 </div>
               </article>
@@ -512,7 +608,14 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                 const phaseMeta = PROJECT_PHASE_META[(p.phase || "diseno") as ProjectPhase];
                 const platMeta = PROJECT_PLATFORM_META[(p.platform || "revit") as ProjectPlatform];
                 return (
-                  <tr key={p.id} className="hover:bg-neutral-50/70 dark:hover:bg-[#1C2E29]/40">
+                  <tr
+                    key={p.id}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("a, button, select, input")) return;
+                      router.push(`/proyectos/${p.id}`);
+                    }}
+                    className="cursor-pointer hover:bg-neutral-50/70 dark:hover:bg-[#1C2E29]/40"
+                  >
                     <td className="px-4 py-3 text-[11px] font-mono-tech uppercase text-neutral-700 dark:text-neutral-200 whitespace-nowrap max-w-[140px] truncate">
                       {p.client_name || "—"}
                     </td>

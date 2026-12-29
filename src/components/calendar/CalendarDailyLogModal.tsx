@@ -4,9 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import { useToast } from "@/components/layout/ToastProvider";
+import Modal from "@/components/ui/Modal";
 import { BLOCKER_CATEGORY_LABEL, OUTCOME_META } from "@/lib/domain";
 import { formatDateTime, formatShortDate, safeUrl } from "@/lib/utils";
 import type { DailyLog, DailyLogComment, Profile } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 export interface CalendarDailyLog extends DailyLog {
   project_title?: string | null;
@@ -67,21 +69,19 @@ export default function CalendarDailyLogModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[80] bg-neutral-950/45 backdrop-blur-[2px] flex items-center justify-center p-4"
-      onClick={onClose}
+    <Modal
+      open={Boolean(log)}
+      onClose={onClose}
+      ariaLabelledBy="calendar-log-modal-title"
+      panelClassName="w-full max-w-lg max-h-[90vh] overflow-y-auto card-flat shadow-xl"
     >
-      <div
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto card-flat shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-neutral-200 dark:border-[#263D37]">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${outcome.badgeClass}`}
               >
-                <span className="material-symbols-outlined text-[13px]">{outcome.icon}</span>
+                <AppIcon name={outcome.icon} size={14} />
                 {outcome.label}
               </span>
               <span
@@ -99,7 +99,10 @@ export default function CalendarDailyLogModal({
                 {formatShortDate(log.log_date)}
               </span>
             </div>
-            <h2 className="text-base font-bold text-neutral-950 dark:text-white leading-snug">
+            <h2
+              id="calendar-log-modal-title"
+              className="text-base font-bold text-neutral-950 dark:text-white leading-snug"
+            >
               {title}
             </h2>
             <p className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
@@ -125,7 +128,7 @@ export default function CalendarDailyLogModal({
             className="text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white shrink-0"
             aria-label="Cerrar detalle de bitácora"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <AppIcon name="close" size={20} />
           </button>
         </div>
 
@@ -136,9 +139,7 @@ export default function CalendarDailyLogModal({
                 Archivo o carpeta manipulado
               </span>
               <p className="font-mono-tech text-neutral-900 dark:text-neutral-100 break-all inline-flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[15px] text-cyan-700 dark:text-cyan-400 shrink-0">
-                  folder_open
-                </span>
+                <AppIcon name="folder_open" size={16} className="text-cyan-700 dark:text-cyan-400 shrink-0" />
                 {log.affected_file}
               </p>
             </div>
@@ -189,9 +190,7 @@ export default function CalendarDailyLogModal({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#0F5C4D]"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-[#0F5C4D] dark:text-emerald-400">
-                      attach_file
-                    </span>
+                    <AppIcon name="attach_file" size={14} className="text-[#0F5C4D] dark:text-emerald-400" />
                     <span className="max-w-[200px] truncate">{f.name}</span>
                   </a>
                 ))}
@@ -203,9 +202,7 @@ export default function CalendarDailyLogModal({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#10B981]"
                   >
-                    <span className="material-symbols-outlined text-[14px] text-[#10B981]">
-                      link
-                    </span>
+                    <AppIcon name="link" size={14} className="text-[#10B981]" />
                     <span className="max-w-[200px] truncate">{l.label}</span>
                   </a>
                 ))}
@@ -257,7 +254,6 @@ export default function CalendarDailyLogModal({
             </form>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

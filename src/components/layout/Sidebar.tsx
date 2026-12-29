@@ -8,6 +8,7 @@ import CoPlannerLogo from "@/components/brand/CoPlannerLogo";
 import { useWorkspace } from "./WorkspaceContext";
 import { useToast } from "./ToastProvider";
 import type { PageRecord, PageScope } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -60,9 +61,7 @@ function PageTreeItem({
           }`}
           aria-label={expanded ? "Contraer subpáginas" : "Expandir subpáginas"}
         >
-          <span className="material-symbols-outlined text-[14px]">
-            {expanded ? "expand_more" : "chevron_right"}
-          </span>
+          <AppIcon name={expanded ? "expand_more" : "chevron_right"} size={14} />
         </button>
 
         <Link
@@ -70,9 +69,7 @@ function PageTreeItem({
           onClick={onCloseMobile}
           className="flex-1 flex items-center gap-1.5 min-w-0 py-0.5"
         >
-          <span className="material-symbols-outlined text-[15px] text-neutral-400 shrink-0">
-            {page.icon || "description"}
-          </span>
+          <AppIcon name={page.icon || "description"} size={16} className="text-neutral-400 shrink-0" />
           <span className="truncate">{page.title || "Sin título"}</span>
         </Link>
 
@@ -87,7 +84,7 @@ function PageTreeItem({
           title="Crear subpágina"
           aria-label="Crear subpágina"
         >
-          <span className="material-symbols-outlined text-[14px]">add</span>
+          <AppIcon name="add" size={14} />
         </button>
       </div>
 
@@ -179,9 +176,7 @@ export default function Sidebar({
     }`;
 
   const navIconCls = (href: string) =>
-    `material-symbols-outlined text-[18px] shrink-0 ${
-      isActiveRoute(href) ? "text-[#0F5C4D] dark:text-[#34D399]" : ""
-    }`;
+    isActiveRoute(href) ? "text-[#0F5C4D] dark:text-[#34D399]" : "";
 
   const content = (
     <div className="h-full flex flex-col bg-white dark:bg-[#14211E] border-r border-neutral-200 dark:border-[#263D37]">
@@ -207,9 +202,7 @@ export default function Sidebar({
             title="Contraer menú"
             aria-label="Contraer menú"
           >
-            <span className="material-symbols-outlined text-[18px]">
-              left_panel_close
-            </span>
+            <AppIcon name="left_panel_close" size={18} />
           </button>
         )}
         <button
@@ -218,7 +211,7 @@ export default function Sidebar({
           className="md:hidden p-1.5 text-neutral-500"
           aria-label="Cerrar menú"
         >
-          <span className="material-symbols-outlined text-[20px]">close</span>
+          <AppIcon name="close" size={20} />
         </button>
       </div>
 
@@ -232,7 +225,7 @@ export default function Sidebar({
             title="Expandir menú"
             aria-label="Expandir menú"
           >
-            <span className="material-symbols-outlined text-[18px]">left_panel_open</span>
+            <AppIcon name="left_panel_open" size={18} />
           </button>
         )}
 
@@ -249,7 +242,7 @@ export default function Sidebar({
           aria-label="Buscar"
         >
           <span className="flex items-center gap-2 min-w-0">
-            <span className="material-symbols-outlined text-[16px]">search</span>
+            <AppIcon name="search" size={16} />
             {!collapsed && <span className="truncate">Buscar…</span>}
           </span>
           {!collapsed && (
@@ -265,7 +258,7 @@ export default function Sidebar({
               className={navLinkCls("/admin/dashboard")}
               title={collapsed ? "Dashboard" : undefined}
             >
-              <span className={navIconCls("/admin/dashboard")}>dashboard</span>
+              <AppIcon name="dashboard" size={18} className={navIconCls("/admin/dashboard")} />
               {!collapsed && <span className="truncate">Dashboard</span>}
             </Link>
             <Link
@@ -274,7 +267,7 @@ export default function Sidebar({
               className={navLinkCls("/admin/calendario")}
               title={collapsed ? "Calendario" : undefined}
             >
-              <span className={navIconCls("/admin/calendario")}>calendar_month</span>
+              <AppIcon name="calendar_month" size={18} className={navIconCls("/admin/calendario")} />
               {!collapsed && <span className="truncate">Calendario</span>}
             </Link>
             <Link
@@ -283,7 +276,7 @@ export default function Sidebar({
               className={navLinkCls("/mi-dia")}
               title={collapsed ? "Mi Día · Bitácora" : undefined}
             >
-              <span className={navIconCls("/mi-dia")}>today</span>
+              <AppIcon name="today" size={18} className={navIconCls("/mi-dia")} />
               {!collapsed && <span className="truncate">Mi Día · Bitácora</span>}
             </Link>
             <Link
@@ -292,7 +285,7 @@ export default function Sidebar({
               className={navLinkCls("/admin/usuarios")}
               title={collapsed ? "Usuarios y Roles" : undefined}
             >
-              <span className={navIconCls("/admin/usuarios")}>group</span>
+              <AppIcon name="group" size={18} className={navIconCls("/admin/usuarios")} />
               {!collapsed && <span className="truncate">Usuarios y Roles</span>}
             </Link>
           </>
@@ -304,7 +297,7 @@ export default function Sidebar({
               className={navLinkCls("/mi-dia")}
               title={collapsed ? "Mi Día · Bitácora" : undefined}
             >
-              <span className={navIconCls("/mi-dia")}>today</span>
+              <AppIcon name="today" size={18} className={navIconCls("/mi-dia")} />
               {!collapsed && <span className="truncate">Mi Día · Bitácora</span>}
             </Link>
             <Link
@@ -313,7 +306,7 @@ export default function Sidebar({
               className={navLinkCls("/proyectos")}
               title={collapsed ? "Mis Proyectos" : undefined}
             >
-              <span className={navIconCls("/proyectos")}>folder</span>
+              <AppIcon name="folder" size={18} className={navIconCls("/proyectos")} />
               {!collapsed && <span className="truncate">Mis Proyectos</span>}
             </Link>
           </>
@@ -331,10 +324,10 @@ export default function Sidebar({
               </span>
               <Link
                 href={isAdmin ? "/admin/dashboard" : "/proyectos"}
-                className="text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
-                title="Ver todos los proyectos"
+                onClick={onCloseMobile}
+                className="text-[10px] font-mono-tech uppercase tracking-wider text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition"
               >
-                <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+                Ver todos
               </Link>
             </div>
             {projects.length === 0 ? (
@@ -372,18 +365,14 @@ export default function Sidebar({
                           className="w-4 h-4 flex items-center justify-center text-neutral-400 hover:text-neutral-800 dark:hover:text-white"
                           aria-label="Expandir páginas del proyecto"
                         >
-                          <span className="material-symbols-outlined text-[14px]">
-                            {isExp ? "expand_more" : "chevron_right"}
-                          </span>
+                          <AppIcon name={isExp ? "expand_more" : "chevron_right"} size={14} />
                         </button>
                         <Link
                           href={`/proyectos/${proj.id}`}
                           onClick={onCloseMobile}
                           className="flex-1 flex items-center gap-1.5 min-w-0 py-0.5"
                         >
-                          <span className="material-symbols-outlined text-[15px] text-[#0F5C4D] dark:text-emerald-400 shrink-0">
-                            folder
-                          </span>
+                          <AppIcon name="folder" size={16} className="text-[#0F5C4D] dark:text-emerald-400 shrink-0" />
                           <span className="truncate">{proj.title}</span>
                         </Link>
                         <button
@@ -399,7 +388,7 @@ export default function Sidebar({
                           className="opacity-0 group-hover:opacity-100 w-5 h-5 flex items-center justify-center rounded-sm hover:bg-neutral-200 dark:hover:bg-[#263D37] text-neutral-500"
                           title="Nueva subpágina en proyecto"
                         >
-                          <span className="material-symbols-outlined text-[14px]">add</span>
+                          <AppIcon name="add" size={14} />
                         </button>
                       </div>
                       {isExp && (
@@ -447,7 +436,7 @@ export default function Sidebar({
                 className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                 title="Nueva página compartida"
               >
-                <span className="material-symbols-outlined text-[15px]">add</span>
+                <AppIcon name="add" size={16} />
               </button>
             </div>
             {workspaceRoots.length === 0 ? (
@@ -456,7 +445,7 @@ export default function Sidebar({
                 onClick={() => createPage({ scope: "workspace" })}
                 className="w-full flex items-center gap-1.5 px-2 py-1 text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] transition text-left"
               >
-                <span className="material-symbols-outlined text-[14px]">add</span>
+                <AppIcon name="add" size={14} />
                 Nueva página compartida
               </button>
             ) : (
@@ -489,7 +478,7 @@ export default function Sidebar({
                 className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                 title="Nueva página privada"
               >
-                <span className="material-symbols-outlined text-[15px]">add</span>
+                <AppIcon name="add" size={16} />
               </button>
             </div>
             {privateRoots.length === 0 ? (
@@ -498,7 +487,7 @@ export default function Sidebar({
                 onClick={() => createPage({ scope: "private" })}
                 className="w-full flex items-center gap-1.5 px-2 py-1 text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] transition text-left"
               >
-                <span className="material-symbols-outlined text-[14px]">add</span>
+                <AppIcon name="add" size={14} />
                 Nueva nota privada
               </button>
             ) : (

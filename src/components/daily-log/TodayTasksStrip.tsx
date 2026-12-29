@@ -7,6 +7,7 @@ import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { IMPORTANCE_META } from "@/lib/domain";
 import { formatShortDate, getTodayISO } from "@/lib/utils";
 import type { DailyLog, Deliverable, ImportanceLevel, Project, Task } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 const IMPORTANCE_RANK: Record<ImportanceLevel, number> = {
   critica: 0,
@@ -199,7 +200,13 @@ export default function TodayTasksStrip() {
                   · {overdueCount} {overdueCount === 1 ? "atrasada" : "atrasadas"}
                 </span>
               )}
-              <span className="text-[#0F5C4D] dark:text-emerald-400">
+              <span
+                className={
+                  reportedTodayCount > 0
+                    ? "text-[#0F5C4D] dark:text-emerald-400"
+                    : "text-neutral-400 dark:text-neutral-500"
+                }
+              >
                 · {reportedTodayCount} {reportedTodayCount === 1 ? "reportada" : "reportadas"}
               </span>
             </div>
@@ -207,7 +214,7 @@ export default function TodayTasksStrip() {
         </div>
 
         <Link href="/mi-dia" className="btn-secondary py-1.5 px-3 text-[11px] shrink-0 self-start sm:self-center">
-          <span className="material-symbols-outlined text-[15px]">today</span>
+          <AppIcon name="today" size={16} />
           Abrir Mi Día
         </Link>
       </div>
@@ -217,7 +224,7 @@ export default function TodayTasksStrip() {
           {reportedTodayCount > 0 ? (
             <>
               <span className="inline-flex items-center gap-2 text-[#0F5C4D] dark:text-emerald-400 font-medium">
-                <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                <AppIcon name="check_circle" size={16} />
                 Al día: ya reportaste tus {reportedTodayCount} pendientes de hoy.
               </span>
               <Link
@@ -225,7 +232,7 @@ export default function TodayTasksStrip() {
                 className="inline-flex items-center gap-1 text-[11px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
               >
                 Ver bitácoras
-                <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                <AppIcon name="arrow_forward" size={14} />
               </Link>
             </>
           ) : (
@@ -291,7 +298,7 @@ export default function TodayTasksStrip() {
                 className="inline-flex items-center gap-1 text-[11px] font-mono-tech font-medium text-[#0F5C4D] dark:text-emerald-400 hover:underline"
               >
                 +{remaining} {remaining === 1 ? "pendiente más" : "pendientes más"} en Mi Día
-                <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                <AppIcon name="arrow_forward" size={14} />
               </Link>
             </div>
           )}

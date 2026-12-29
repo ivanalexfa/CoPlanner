@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
+import Modal from "@/components/ui/Modal";
 import {
   IMPORTANCE_META,
   PROJECT_PHASE_META,
@@ -19,6 +20,7 @@ import type {
   ProjectRole,
   ProjectStatus,
 } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface CreateProjectModalProps {
   open: boolean;
@@ -119,21 +121,33 @@ export default function CreateProjectModal({
     }
   };
 
+  const isDirty = Boolean(
+    title.trim() ||
+      description.trim() ||
+      clientName.trim() ||
+      activity.trim() ||
+      statusNote.trim() ||
+      Object.keys(selectedMembers).length > 0
+  );
+
   return (
-    <div
-      className="fixed inset-0 z-[80] bg-neutral-950/40 backdrop-blur-[2px] flex items-center justify-center p-4"
-      onClick={onClose}
+    <Modal
+      open={open}
+      onClose={onClose}
+      closeDisabled={saving}
+      hasUnsavedChanges={isDirty}
+      ariaLabelledBy="create-project-modal-title"
+      panelClassName="w-full max-w-2xl max-h-[90vh] overflow-y-auto card-flat shadow-xl"
     >
-      <div
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto card-flat shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-[#263D37]">
           <div>
             <p className="text-[10px] font-mono-tech uppercase tracking-widest text-[#0F5C4D] dark:text-emerald-400">
               Gestión de proyectos
             </p>
-            <h2 className="text-base font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
+            <h2
+              id="create-project-modal-title"
+              className="text-base font-bold uppercase tracking-tight text-neutral-950 dark:text-white"
+            >
               Nuevo proyecto
             </h2>
           </div>
@@ -143,7 +157,7 @@ export default function CreateProjectModal({
             className="text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
             aria-label="Cerrar modal"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <AppIcon name="close" size={20} />
           </button>
         </div>
 
@@ -370,7 +384,6 @@ export default function CreateProjectModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

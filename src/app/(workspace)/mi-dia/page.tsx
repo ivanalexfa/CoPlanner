@@ -18,30 +18,76 @@ import type {
   Project,
   Task,
 } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 type MiDiaTab = "tareas" | "bitacoras";
 type LogScope = "day" | "recent";
 
 function MiDiaContent() {
   const searchParams = useSearchParams();
-  const { profile, projects, profiles } = useWorkspace();
+  const { profile, projects, profiles, replaceCurrentRoute } = useWorkspace();
 
+  const todayISO = useMemo(() => getTodayISO(), []);
   const initialTab: MiDiaTab =
     searchParams.get("tab") === "bitacoras" ? "bitacoras" : "tareas";
-  const todayISO = useMemo(() => getTodayISO(), []);
+  const initialScope: LogScope =
+    searchParams.get("scope") === "recent" ? "recent" : "day";
+  const paramDate = searchParams.get("date");
+  const initialDate =
+    paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate) ? paramDate : todayISO;
+
   const [activeTab, setActiveTab] = useState<MiDiaTab>(initialTab);
-  const [selectedDate, setSelectedDate] = useState(todayISO);
+  const [selectedDate, setSelectedDate] = useState(initialDate);
   const isFutureDate = selectedDate > todayISO;
   const isToday = selectedDate === todayISO;
+  const [showReportedCompact, setShowReportedCompact] = useState(true);
+  const [logScope, setLogScope] = useState<LogScope>(initialScope);
+  const [outcomeFilter, setOutcomeFilter] = useState<"" | DailyLogOutcome>("");
+  const [extraModalOpen, setExtraModalOpen] = useState(false);
+
+  const syncUrl = useCallback(
+    (nextTab: MiDiaTab, nextScope: LogScope, nextDate: string) => {
+      const params = new URLSearchParams();
+      if (nextTab === "bitacoras") params.set("tab", "bitacoras");
+      if (nextTab === "bitacoras" && nextScope === "recent") {
+        params.set("scope", "recent");
+      }
+      if (nextDate !== todayISO) params.set("date", nextDate);
+      const qs = params.toString();
+      replaceCurrentRoute(qs ? `/mi-dia?${qs}` : "/mi-dia");
+    },
+    [todayISO, replaceCurrentRoute]
+  );
+
+  const changeTab = useCallback(
+    (nextTab: MiDiaTab) => {
+      setActiveTab(nextTab);
+      syncUrl(nextTab, logScope, selectedDate);
+    },
+    [logScope, selectedDate, syncUrl]
+  );
+
+  const changeLogScope = useCallback(
+    (nextScope: LogScope) => {
+      setLogScope(nextScope);
+      syncUrl(activeTab, nextScope, selectedDate);
+    },
+    [activeTab, selectedDate, syncUrl]
+  );
+
+  const changeSelectedDate = useCallback(
+    (nextDate: string) => {
+      setSelectedDate(nextDate);
+      syncUrl(activeTab, logScope, nextDate);
+    },
+    [activeTab, logScope, syncUrl]
+  );
+
   const shiftDate = (delta: number) => {
     const base = new Date(`${selectedDate}T12:00:00`);
     const next = delta > 0 ? addDays(base, delta) : subDays(base, Math.abs(delta));
-    setSelectedDate(format(next, "yyyy-MM-dd"));
+    changeSelectedDate(format(next, "yyyy-MM-dd"));
   };
-  const [showReportedCompact, setShowReportedCompact] = useState(true);
-  const [logScope, setLogScope] = useState<LogScope>("day");
-  const [outcomeFilter, setOutcomeFilter] = useState<"" | DailyLogOutcome>("");
-  const [extraModalOpen, setExtraModalOpen] = useState(false);
 
   const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
   const [assignedTasks, setAssignedTasks] = useState<Task[]>([]);
@@ -53,6 +99,14 @@ function MiDiaContent() {
     const t = searchParams.get("tab");
     if (t === "bitacoras" || t === "tareas") {
       setActiveTab(t);
+    }
+    const sc = searchParams.get("scope");
+    if (sc === "recent" || sc === "day") {
+      setLogScope(sc);
+    }
+    const d = searchParams.get("date");
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      setSelectedDate(d);
     }
   }, [searchParams]);
 
@@ -356,14 +410,14 @@ function MiDiaContent() {
               aria-label="Día anterior"
               title="Día anterior"
             >
-              <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+              <AppIcon name="chevron_left" size={16} />
             </button>
             <input
               id="log-date"
               type="date"
               value={selectedDate}
               onChange={(e) => {
-                if (e.target.value) setSelectedDate(e.target.value);
+                if (e.target.value) changeSelectedDate(e.target.value);
               }}
               className="input-field font-mono-tech text-xs w-auto"
             />
@@ -374,11 +428,11 @@ function MiDiaContent() {
               aria-label="Día siguiente"
               title="Día siguiente"
             >
-              <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+              <AppIcon name="chevron_right" size={16} />
             </button>
             <button
               type="button"
-              onClick={() => setSelectedDate(todayISO)}
+              onClick={() => changeSelectedDate(todayISO)}
               disabled={isToday}
               className="btn-secondary py-2 px-2.5 text-[11px] font-mono-tech uppercase"
             >
@@ -390,9 +444,7 @@ function MiDiaContent() {
 
       {isFutureDate && (
         <div className="border border-[#0F5C4D]/30 dark:border-emerald-700/60 bg-[#0F5C4D]/[0.04] dark:bg-emerald-950/30 px-4 py-3 flex items-start gap-2.5 text-xs text-neutral-700 dark:text-neutral-200">
-          <span className="material-symbols-outlined text-[18px] text-[#0F5C4D] dark:text-emerald-400 shrink-0 mt-0.5">
-            event_upcoming
-          </span>
+          <AppIcon name="event_upcoming" size={18} className="text-[#0F5C4D] dark:text-emerald-400 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             <strong className="text-neutral-950 dark:text-white">Planeación futura</strong>
             {" · "}
@@ -405,7 +457,13 @@ function MiDiaContent() {
       <section className="border-y border-neutral-200/80 dark:border-[#263D37] bg-white dark:bg-[#14211E] py-3.5">
         <div className="grid grid-cols-3 divide-x divide-neutral-200/80 dark:divide-[#263D37]">
           <div className="px-4 sm:px-6">
-            <span className="block text-2xl font-light font-mono-tech tabular-nums text-neutral-950 dark:text-white">
+            <span
+              className={`block text-2xl font-light font-mono-tech tabular-nums ${
+                pendingDayItems.length > 0
+                  ? "text-neutral-950 dark:text-white"
+                  : "text-neutral-400 dark:text-neutral-500"
+              }`}
+            >
               {pendingDayItems.length}
             </span>
             <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
@@ -413,7 +471,13 @@ function MiDiaContent() {
             </p>
           </div>
           <div className="px-4 sm:px-6">
-            <span className="block text-2xl font-light font-mono-tech tabular-nums text-[#0F5C4D] dark:text-emerald-400">
+            <span
+              className={`block text-2xl font-light font-mono-tech tabular-nums ${
+                reportedToday > 0
+                  ? "text-[#0F5C4D] dark:text-emerald-400"
+                  : "text-neutral-400 dark:text-neutral-500"
+              }`}
+            >
               {reportedToday}/{dayItems.length}
             </span>
             <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
@@ -421,7 +485,13 @@ function MiDiaContent() {
             </p>
           </div>
           <div className="px-4 sm:px-6">
-            <span className="block text-2xl font-light font-mono-tech tabular-nums text-[#B91C1C] dark:text-red-400">
+            <span
+              className={`block text-2xl font-light font-mono-tech tabular-nums ${
+                overdueItems.length > 0
+                  ? "text-[#B91C1C] dark:text-red-400"
+                  : "text-neutral-400 dark:text-neutral-500"
+              }`}
+            >
               {overdueItems.length}
             </span>
             <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
@@ -436,14 +506,14 @@ function MiDiaContent() {
         <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5">
           <button
             type="button"
-            onClick={() => setActiveTab("tareas")}
+            onClick={() => changeTab("tareas")}
             className={`px-4 py-2 text-xs font-medium inline-flex items-center gap-2 transition ${
               activeTab === "tareas"
                 ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
                 : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]">task_alt</span>
+            <AppIcon name="task_alt" size={16} />
             <span>Tareas</span>
             <span className="px-1.5 py-0.5 text-[10px] font-mono-tech bg-neutral-200/70 dark:bg-[#263D37] text-neutral-700 dark:text-neutral-200 tabular-nums">
               {totalPendingBadge}
@@ -451,14 +521,14 @@ function MiDiaContent() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("bitacoras")}
+            onClick={() => changeTab("bitacoras")}
             className={`px-4 py-2 text-xs font-medium inline-flex items-center gap-2 transition ${
               activeTab === "bitacoras"
                 ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
                 : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]">history_edu</span>
+            <AppIcon name="history_edu" size={16} />
             <span>Bitácoras</span>
             <span className="px-1.5 py-0.5 text-[10px] font-mono-tech bg-neutral-200/70 dark:bg-[#263D37] text-neutral-700 dark:text-neutral-200 tabular-nums">
               {dayLogs.length}
@@ -472,7 +542,7 @@ function MiDiaContent() {
               <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5">
                 <button
                   type="button"
-                  onClick={() => setLogScope("day")}
+                  onClick={() => changeLogScope("day")}
                   className={`px-2.5 py-1 text-[11px] font-medium transition ${
                     logScope === "day"
                       ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
@@ -483,7 +553,7 @@ function MiDiaContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLogScope("recent")}
+                  onClick={() => changeLogScope("recent")}
                   className={`px-2.5 py-1 text-[11px] font-medium transition ${
                     logScope === "recent"
                       ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
@@ -497,7 +567,7 @@ function MiDiaContent() {
               <select
                 value={outcomeFilter}
                 onChange={(e) => setOutcomeFilter(e.target.value as "" | DailyLogOutcome)}
-                className="input-field py-1 px-2 text-xs w-auto min-w-[140px]"
+                className="input-field py-1.5 pl-2.5 pr-8 text-xs w-auto min-w-[165px]"
                 aria-label="Filtrar por resultado"
               >
                 <option value="">Todos los resultados</option>
@@ -513,7 +583,7 @@ function MiDiaContent() {
             onClick={() => setExtraModalOpen(true)}
             className="btn-primary py-2 px-3 text-xs"
           >
-            <span className="material-symbols-outlined text-[16px]">add</span>
+            <AppIcon name="add" size={16} />
             Bitácora extra
           </button>
         </div>
@@ -530,13 +600,13 @@ function MiDiaContent() {
             (isFutureDate ? (
               <div className="border border-red-200 dark:border-red-900/70 bg-red-50/60 dark:bg-red-950/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="inline-flex items-center gap-2 text-[#B91C1C] dark:text-red-300 font-medium">
-                  <span className="material-symbols-outlined text-[18px]">warning</span>
+                  <AppIcon name="warning" size={18} />
                   Tienes {overdueItems.length}{" "}
                   {overdueItems.length === 1 ? "entrega atrasada" : "entregas atrasadas"} sin reportar.
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSelectedDate(todayISO)}
+                  onClick={() => changeSelectedDate(todayISO)}
                   className="btn-secondary py-1 px-2.5 text-[11px]"
                 >
                   Ir a hoy
@@ -545,9 +615,7 @@ function MiDiaContent() {
             ) : (
               <section className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-[#B91C1C] dark:text-red-400">
-                    warning
-                  </span>
+                  <AppIcon name="warning" size={18} className="text-[#B91C1C] dark:text-red-400" />
                   <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-[#B91C1C] dark:text-red-400">
                     Atrasadas sin reportar ({overdueItems.length})
                   </h2>
@@ -577,9 +645,7 @@ function MiDiaContent() {
             </h2>
             {dayItems.length === 0 ? (
               <div className="card-flat p-10 text-center space-y-2">
-                <span className="material-symbols-outlined text-[36px] text-neutral-300 dark:text-neutral-600">
-                  event_available
-                </span>
+                <AppIcon name="event_available" size={36} className="text-neutral-300 dark:text-neutral-600" />
                 <p className="text-sm font-semibold text-neutral-900 dark:text-white">
                   No tienes tareas ni entregables programados para esta fecha.
                 </p>
@@ -590,16 +656,16 @@ function MiDiaContent() {
             ) : pendingDayItems.length === 0 ? (
               <div className="card-flat px-5 py-4 flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-xs font-medium text-[#0F5C4D] dark:text-emerald-400">
-                  <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                  <AppIcon name="check_circle" size={18} />
                   Todas tus tareas de {isToday ? "hoy" : formatShortDate(selectedDate)} ya tienen bitácora registrada.
                 </span>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("bitacoras")}
+                  onClick={() => changeTab("bitacoras")}
                   className="inline-flex items-center gap-1 text-[11px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                 >
                   Ver en Bitácoras
-                  <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                  <AppIcon name="arrow_forward" size={14} />
                 </button>
               </div>
             ) : (
@@ -652,9 +718,7 @@ function MiDiaContent() {
                 className="w-full flex items-center justify-between text-left py-1 group"
               >
                 <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-900 dark:group-hover:text-white transition">
-                  <span className="material-symbols-outlined text-[16px] text-[#0F5C4D] dark:text-emerald-400">
-                    {showReportedCompact ? "expand_more" : "chevron_right"}
-                  </span>
+                  <AppIcon name={showReportedCompact ? "expand_more" : "chevron_right"} size={16} className="text-[#0F5C4D] dark:text-emerald-400" />
                   {isFutureDate
                     ? `Adelantadas para ${formatShortDate(selectedDate)}`
                     : isToday
@@ -691,9 +755,7 @@ function MiDiaContent() {
         <div className="space-y-3">
           {visibleLogs.length === 0 ? (
             <div className="card-flat p-10 text-center space-y-2">
-              <span className="material-symbols-outlined text-[36px] text-neutral-300">
-                history_edu
-              </span>
+              <AppIcon name="history_edu" size={36} className="text-neutral-300" />
               <p className="text-sm font-semibold text-neutral-900 dark:text-white">
                 {logScope === "day"
                   ? "No hay bitácoras registradas para esta fecha."

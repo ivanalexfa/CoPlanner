@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useState } from "react";
 import { generateId } from "@/lib/utils";
+import AppIcon from "@/components/ui/AppIcon";
 
 type ToastVariant = "success" | "error" | "info";
 
@@ -73,9 +74,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={item.id}
               className={`pointer-events-auto card-flat border ${border} p-3.5 shadow-sm flex items-start gap-2.5`}
             >
-              <span className={`material-symbols-outlined text-[18px] mt-0.5 ${iconColor}`}>
-                {icon}
-              </span>
+              <AppIcon name={icon} size={18} className={`mt-0.5 ${iconColor}`} />
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                   {item.title}
@@ -92,7 +91,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 className="text-neutral-400 hover:text-neutral-800 dark:hover:text-white"
                 aria-label="Cerrar aviso"
               >
-                <span className="material-symbols-outlined text-[16px]">close</span>
+                <AppIcon name="close" size={16} />
               </button>
             </div>
           );

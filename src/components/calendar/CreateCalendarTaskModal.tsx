@@ -4,9 +4,11 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import { useToast } from "@/components/layout/ToastProvider";
+import Modal from "@/components/ui/Modal";
 import { IMPORTANCE_META } from "@/lib/domain";
 import { getTodayISO } from "@/lib/utils";
 import type { ImportanceLevel, Profile, Task } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface CreateCalendarTaskModalProps {
   open: boolean;
@@ -95,21 +97,26 @@ export default function CreateCalendarTaskModal({
 
   const activeUsers = profiles.filter((u) => u.is_active);
 
+  const isDirty = Boolean(title.trim() || description.trim() || observations.trim());
+
   return (
-    <div
-      className="fixed inset-0 z-[80] bg-neutral-950/40 backdrop-blur-[2px] flex items-center justify-center p-4"
-      onClick={onClose}
+    <Modal
+      open={open}
+      onClose={onClose}
+      closeDisabled={saving}
+      hasUnsavedChanges={isDirty}
+      ariaLabelledBy="calendar-task-modal-title"
+      panelClassName="w-full max-w-xl max-h-[90vh] overflow-y-auto card-flat shadow-xl"
     >
-      <div
-        className="w-full max-w-xl max-h-[90vh] overflow-y-auto card-flat shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200 dark:border-[#263D37]">
           <div>
             <p className="text-[10px] font-mono-tech uppercase tracking-widest text-[#0F5C4D] dark:text-emerald-400">
               Calendario · Tareas y Entregas
             </p>
-            <h2 className="text-base font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
+            <h2
+              id="calendar-task-modal-title"
+              className="text-base font-bold uppercase tracking-tight text-neutral-950 dark:text-white"
+            >
               Nueva tarea
             </h2>
           </div>
@@ -119,7 +126,7 @@ export default function CreateCalendarTaskModal({
             className="text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
             aria-label="Cerrar modal"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <AppIcon name="close" size={20} />
           </button>
         </div>
 
@@ -295,7 +302,6 @@ export default function CreateCalendarTaskModal({
             </div>
           </form>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

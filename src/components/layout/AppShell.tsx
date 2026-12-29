@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { ToastProvider } from "./ToastProvider";
+import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
 import { WorkspaceProvider } from "./WorkspaceContext";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
@@ -32,22 +33,24 @@ export default function AppShell({
 
   return (
     <ToastProvider>
-      <WorkspaceProvider initialProfile={initialProfile}>
-        <div className="min-h-screen flex bg-[#FAFBF9] dark:bg-[#0E1715]">
-          <Sidebar
-            collapsed={collapsed}
-            mobileOpen={mobileOpen}
-            onToggleCollapse={() => setCollapsed((v) => !v)}
-            onCloseMobile={() => setMobileOpen(false)}
-            onOpenSearch={() => setSearchOpen(true)}
-          />
-          <div className="flex-1 min-w-0 flex flex-col">
-            <TopBar onOpenMobileMenu={() => setMobileOpen(true)} />
-            <main className="flex-1 min-w-0">{children}</main>
+      <ConfirmProvider>
+        <WorkspaceProvider initialProfile={initialProfile}>
+          <div className="min-h-screen flex bg-[#FAFBF9] dark:bg-[#0E1715]">
+            <Sidebar
+              collapsed={collapsed}
+              mobileOpen={mobileOpen}
+              onToggleCollapse={() => setCollapsed((v) => !v)}
+              onCloseMobile={() => setMobileOpen(false)}
+              onOpenSearch={() => setSearchOpen(true)}
+            />
+            <div className="flex-1 min-w-0 flex flex-col">
+              <TopBar onOpenMobileMenu={() => setMobileOpen(true)} />
+              <main className="flex-1 min-w-0">{children}</main>
+            </div>
           </div>
-        </div>
-        <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
-      </WorkspaceProvider>
+          <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+        </WorkspaceProvider>
+      </ConfirmProvider>
     </ToastProvider>
   );
 }

@@ -23,6 +23,7 @@ import type {
   PageScope,
   PropertyType,
 } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 const VIEW_META: { type: DatabaseViewType; label: string; icon: string }[] = [
   { type: "table", label: "Tabla", icon: "table_chart" },
@@ -309,9 +310,7 @@ export default function DatabaseBlock({
       {/* Cabecera de DB */}
       <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#14211E]">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <span className="material-symbols-outlined text-[18px] text-[#0F5C4D] dark:text-emerald-400">
-            table_chart
-          </span>
+          <AppIcon name="table_chart" size={18} className="text-[#0F5C4D] dark:text-emerald-400" />
           <input
             type="text"
             value={db.title}
@@ -332,7 +331,7 @@ export default function DatabaseBlock({
               filters.length ? "text-[#0F5C4D] dark:text-emerald-400 font-semibold" : ""
             }`}
           >
-            <span className="material-symbols-outlined text-[15px]">filter_list</span>
+            <AppIcon name="filter_list" size={16} />
             Filtrar{filters.length ? ` (${filters.length})` : ""}
           </button>
           <button
@@ -346,7 +345,7 @@ export default function DatabaseBlock({
               sorts.length ? "text-[#0F5C4D] dark:text-emerald-400 font-semibold" : ""
             }`}
           >
-            <span className="material-symbols-outlined text-[15px]">sort</span>
+            <AppIcon name="sort" size={16} />
             Ordenar{sorts.length ? ` (${sorts.length})` : ""}
           </button>
           <button
@@ -358,7 +357,7 @@ export default function DatabaseBlock({
             }}
             className="btn-ghost py-1 px-2 text-[11px]"
           >
-            <span className="material-symbols-outlined text-[15px]">view_column</span>
+            <AppIcon name="view_column" size={16} />
             Propiedades
           </button>
           <button
@@ -366,7 +365,7 @@ export default function DatabaseBlock({
             onClick={() => handleAddRow()}
             className="btn-primary py-1 px-2.5 text-[11px]"
           >
-            <span className="material-symbols-outlined text-[14px]">add</span>
+            <AppIcon name="add" size={14} />
             Nuevo
           </button>
         </div>
@@ -388,9 +387,7 @@ export default function DatabaseBlock({
                   : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
-              <span className="material-symbols-outlined text-[15px]">
-                {meta?.icon || "table_chart"}
-              </span>
+              <AppIcon name={meta?.icon || "table_chart"} size={16} />
               {view.name}
             </button>
           );
@@ -463,7 +460,7 @@ export default function DatabaseBlock({
                 }
                 className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
               >
-                <span className="material-symbols-outlined text-[16px]">close</span>
+                <AppIcon name="close" size={16} />
               </button>
             </div>
           ))}
@@ -527,7 +524,7 @@ export default function DatabaseBlock({
                 }
                 className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
               >
-                <span className="material-symbols-outlined text-[16px]">close</span>
+                <AppIcon name="close" size={16} />
               </button>
             </div>
           ))}
@@ -566,7 +563,7 @@ export default function DatabaseBlock({
                     className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
                     title="Eliminar propiedad"
                   >
-                    <span className="material-symbols-outlined text-[15px]">delete</span>
+                    <AppIcon name="delete" size={16} />
                   </button>
                 </div>
                 {(p.type === "select" || p.type === "multi_select") && (

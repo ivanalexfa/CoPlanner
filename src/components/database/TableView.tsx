@@ -2,6 +2,7 @@
 
 import React from "react";
 import PropertyCell, { type DatabaseViewProps } from "./PropertyCell";
+import AppIcon from "@/components/ui/AppIcon";
 
 export default function TableView({
   properties,
@@ -73,7 +74,7 @@ export default function TableView({
                   className="opacity-0 group-hover:opacity-100 text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400 p-1"
                   title="Eliminar fila"
                 >
-                  <span className="material-symbols-outlined text-[15px]">delete</span>
+                  <AppIcon name="delete" size={16} />
                 </button>
               </td>
             </tr>
@@ -85,7 +86,7 @@ export default function TableView({
         onClick={() => onAddRow()}
         className="w-full flex items-center gap-1.5 px-3 py-2 text-xs text-neutral-500 hover:text-[#0F5C4D] hover:bg-neutral-50 dark:hover:bg-[#1C2E29]/40 transition border-t border-neutral-200/70 dark:border-[#263D37]"
       >
-        <span className="material-symbols-outlined text-[16px]">add</span>
+        <AppIcon name="add" size={16} />
         Nuevo registro
       </button>
     </div>

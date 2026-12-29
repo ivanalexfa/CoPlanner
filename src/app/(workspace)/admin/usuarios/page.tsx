@@ -4,9 +4,11 @@ import React, { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { DEPARTMENT_PRESETS } from "@/lib/domain";
 import { formatShortDate, getInitials } from "@/lib/utils";
 import type { Profile, ProjectRole, SystemRole } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 const ROLE_COLORS = [
   "#0F5C4D",
@@ -21,6 +23,7 @@ const ROLE_COLORS = [
 export default function AdminUsersPage() {
   const { profile: currentProfile, refreshWorkspace } = useWorkspace();
   const toast = useToast();
+  const confirm = useConfirm();
   const [tab, setTab] = useState<"usuarios" | "roles">("usuarios");
   const [users, setUsers] = useState<Profile[]>([]);
   const [roles, setRoles] = useState<ProjectRole[]>([]);
@@ -204,9 +207,13 @@ export default function AdminUsersPage() {
   };
 
   const handleDeleteRole = async (role: ProjectRole) => {
-    if (!confirm(`¿Eliminar el rol "${role.name}"? Los miembros conservarán su acceso al proyecto.`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Eliminar rol",
+      description: `Se eliminará el rol "${role.name}". Los miembros conservarán su acceso al proyecto.`,
+      confirmLabel: "Eliminar rol",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/roles/${role.id}`, { method: "DELETE" });
       toast.success("Rol eliminado", role.name);
@@ -246,9 +253,7 @@ export default function AdminUsersPage() {
             onClick={() => setShowCreateUser((v) => !v)}
             className="btn-primary shrink-0"
           >
-            <span className="material-symbols-outlined text-[16px]">
-              {showCreateUser ? "close" : "person_add"}
-            </span>
+            <AppIcon name={showCreateUser ? "close" : "person_add"} size={16} />
             {showCreateUser ? "Cancelar" : "Nuevo usuario"}
           </button>
         )}
@@ -256,11 +261,11 @@ export default function AdminUsersPage() {
 
       <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-neutral-200 dark:border-[#263D37]" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "usuarios"} onClick={() => setTab("usuarios")} className={tabClass("usuarios")}>
-          <span className={`material-symbols-outlined text-[16px] ${tab === "usuarios" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>group</span>
+          <AppIcon name="group" size={16} className={`${tab === "usuarios" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Cuentas ({users.length})
         </button>
         <button type="button" role="tab" aria-selected={tab === "roles"} onClick={() => setTab("roles")} className={tabClass("roles")}>
-          <span className={`material-symbols-outlined text-[16px] ${tab === "roles" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>badge</span>
+          <AppIcon name="badge" size={16} className={`${tab === "roles" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Roles por proyecto ({roles.length})
         </button>
       </div>
@@ -270,9 +275,7 @@ export default function AdminUsersPage() {
           {showCreateUser && (
             <form onSubmit={handleCreateUser} className="card-flat p-5 sm:p-6 space-y-5">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[20px] text-[#0F5C4D] dark:text-emerald-400">
-                  person_add
-                </span>
+                <AppIcon name="person_add" size={20} className="text-[#0F5C4D] dark:text-emerald-400" />
                 <h2 className="text-sm font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
                   Crear nueva cuenta
                 </h2>
@@ -346,9 +349,7 @@ export default function AdminUsersPage() {
                       className="absolute inset-y-0 right-0 px-3 text-neutral-400 hover:text-neutral-800 dark:hover:text-white"
                       aria-label={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}
                     >
-                      <span className="material-symbols-outlined text-[18px]">
-                        {showPass ? "visibility_off" : "visibility"}
-                      </span>
+                      <AppIcon name={showPass ? "visibility_off" : "visibility"} size={18} />
                     </button>
                   </div>
                 </div>
@@ -384,13 +385,7 @@ export default function AdminUsersPage() {
                         }`}
                       >
                         <span className="flex items-center gap-2 text-xs font-semibold text-neutral-900 dark:text-white">
-                          <span
-                            className={`material-symbols-outlined text-[18px] ${
-                              active ? "text-[#0F5C4D] dark:text-emerald-400" : "text-neutral-400"
-                            }`}
-                          >
-                            {item.icon}
-                          </span>
+                          <AppIcon name={item.icon} size={18} className={`${ active ? "text-[#0F5C4D] dark:text-emerald-400" : "text-neutral-400" }`} />
                           {item.label}
                         </span>
                         <span className="block mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
@@ -431,7 +426,7 @@ export default function AdminUsersPage() {
                   }}
                   className="text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
                 >
-                  <span className="material-symbols-outlined text-[18px]">close</span>
+                  <AppIcon name="close" size={18} />
                 </button>
               </div>
               <div className="flex flex-col sm:flex-row gap-3">
@@ -726,7 +721,7 @@ export default function AdminUsersPage() {
                             aria-label={`Editar rol ${r.name}`}
                             title="Editar rol"
                           >
-                            <span className="material-symbols-outlined text-[16px]">edit</span>
+                            <AppIcon name="edit" size={16} />
                           </button>
                           <button
                             type="button"
@@ -735,7 +730,7 @@ export default function AdminUsersPage() {
                             aria-label={`Eliminar rol ${r.name}`}
                             title="Eliminar rol"
                           >
-                            <span className="material-symbols-outlined text-[16px]">delete</span>
+                            <AppIcon name="delete" size={16} />
                           </button>
                         </div>
                       </div>

@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import BlockEditor from "@/components/editor/BlockEditor";
 import {
   canDeleteDeliverable,
@@ -24,12 +25,14 @@ import type {
   Task,
   TaskStatus,
 } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 export default function TaskDetailPage() {
   const params = useParams<{ projectId: string; taskId: string }>();
   const { projectId, taskId } = params;
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const { profile, isAdmin, profiles, getPreviousRoute } = useWorkspace();
 
   const [project, setProject] = useState<Project | null>(null);
@@ -128,7 +131,13 @@ export default function TaskDetailPage() {
   };
 
   const handleDeleteDeliverable = async (d: Deliverable) => {
-    if (!confirm(`¿Eliminar "${d.title}"?`)) return;
+    const ok = await confirm({
+      title: "Eliminar entregable",
+      description: `Se eliminará "${d.title}" de esta tarea.`,
+      confirmLabel: "Eliminar entregable",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/deliverables/${d.id}`, { method: "DELETE" });
       setDeliverables((prev) => prev.filter((item) => item.id !== d.id));
@@ -138,7 +147,14 @@ export default function TaskDetailPage() {
   };
 
   const handleDeleteTask = async () => {
-    if (!task || !confirm(`¿Eliminar la tarea "${task.title}" y sus entregables?`)) return;
+    if (!task) return;
+    const ok = await confirm({
+      title: "Eliminar tarea",
+      description: `Se eliminará la tarea "${task.title}" y todos sus entregables.`,
+      confirmLabel: "Eliminar tarea",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/tasks/${task.id}`, { method: "DELETE" });
       const target = getPreviousRoute({
@@ -206,7 +222,7 @@ export default function TaskDetailPage() {
               className="btn-ghost hover:text-[#B91C1C] dark:hover:text-red-400 shrink-0"
               title="Eliminar tarea"
             >
-              <span className="material-symbols-outlined text-[18px]">delete</span>
+              <AppIcon name="delete" size={18} />
             </button>
           )}
         </div>
@@ -254,10 +270,10 @@ export default function TaskDetailPage() {
               Revisor
               {!isAdmin && (
                 <span
-                  className="material-symbols-outlined text-[12px] text-neutral-500 dark:text-neutral-400"
                   title="Solo administradores pueden editar"
+                  className="inline-flex text-neutral-500 dark:text-neutral-400"
                 >
-                  lock
+                  <AppIcon name="lock" size={12} />
                 </span>
               )}
             </span>
@@ -280,10 +296,10 @@ export default function TaskDetailPage() {
               Fecha inicio
               {!isAdmin && (
                 <span
-                  className="material-symbols-outlined text-[12px] text-neutral-500 dark:text-neutral-400"
                   title="Solo administradores pueden editar"
+                  className="inline-flex text-neutral-500 dark:text-neutral-400"
                 >
-                  lock
+                  <AppIcon name="lock" size={12} />
                 </span>
               )}
             </span>
@@ -300,10 +316,10 @@ export default function TaskDetailPage() {
               Fecha límite
               {!isAdmin && (
                 <span
-                  className="material-symbols-outlined text-[12px] text-neutral-500 dark:text-neutral-400"
                   title="Solo administradores pueden editar"
+                  className="inline-flex text-neutral-500 dark:text-neutral-400"
                 >
-                  lock
+                  <AppIcon name="lock" size={12} />
                 </span>
               )}
             </span>
@@ -340,7 +356,7 @@ export default function TaskDetailPage() {
             className="inline-flex items-center gap-1 text-xs font-medium text-[#0F5C4D] dark:text-emerald-400 hover:underline"
           >
             Ir a bitácora
-            <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+            <AppIcon name="arrow_forward" size={14} />
           </Link>
         </div>
 
@@ -386,7 +402,7 @@ export default function TaskDetailPage() {
                       />
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 px-2 py-1 bg-neutral-100 dark:bg-[#1C2E29] rounded-none">
-                        <span className="material-symbols-outlined text-[13px]">lock</span>
+                        <AppIcon name="lock" size={14} />
                         {formatShortDate(d.target_date)}
                       </span>
                     )}
@@ -397,7 +413,7 @@ export default function TaskDetailPage() {
                         className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400 p-1"
                         title="Eliminar entregable"
                       >
-                        <span className="material-symbols-outlined text-[16px]">delete</span>
+                        <AppIcon name="delete" size={16} />
                       </button>
                     )}
                   </div>

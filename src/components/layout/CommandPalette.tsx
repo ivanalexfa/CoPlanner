@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWorkspace } from "./WorkspaceContext";
+import Modal from "@/components/ui/Modal";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -17,14 +19,6 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
   useEffect(() => {
     if (!open) setQuery("");
   }, [open]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -60,16 +54,15 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[80] bg-neutral-950/40 backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4"
-      onClick={onClose}
+    <Modal
+      open={open}
+      onClose={onClose}
+      align="top"
+      ariaLabel="Paleta de comandos"
+      panelClassName="w-full max-w-lg card-flat shadow-xl overflow-hidden"
     >
-      <div
-        className="w-full max-w-lg card-flat shadow-xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-neutral-200 dark:border-[#263D37]">
-          <span className="material-symbols-outlined text-[18px] text-neutral-400">search</span>
+          <AppIcon name="search" size={18} className="text-neutral-400" />
           <input
             type="text"
             autoFocus
@@ -100,9 +93,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
                 className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-neutral-50 dark:hover:bg-[#1C2E29] text-left transition"
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <span className="material-symbols-outlined text-[18px] text-[#0F5C4D] dark:text-emerald-400">
-                    {item.icon}
-                  </span>
+                  <AppIcon name={item.icon} size={18} className="text-[#0F5C4D] dark:text-emerald-400" />
                   <span className="text-sm text-neutral-900 dark:text-neutral-100 truncate">
                     {item.label}
                   </span>
@@ -114,7 +105,6 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
             ))
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

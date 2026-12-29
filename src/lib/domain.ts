@@ -32,7 +32,7 @@ export const PROJECT_PHASE_META: Record<
   diseno: {
     label: "Diseño",
     badgeClass:
-      "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
+      "bg-neutral-100 text-neutral-700 border-neutral-200 dark:bg-[#1C2E29] dark:text-neutral-200 dark:border-[#263D37]",
   },
   ejecucion: {
     label: "Ejecución",
@@ -48,22 +48,22 @@ export const PROJECT_PLATFORM_META: Record<
   revit: {
     label: "REVIT",
     badgeClass:
-      "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
+      "bg-neutral-100 text-neutral-700 border-neutral-200 dark:bg-[#1C2E29] dark:text-neutral-200 dark:border-[#263D37]",
   },
   cad: {
     label: "CAD",
     badgeClass:
-      "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700",
+      "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600",
   },
   revit_cad: {
     label: "REVIT + CAD",
     badgeClass:
-      "bg-violet-50 text-violet-800 border-violet-300 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-700",
+      "bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-[#1C2E29] dark:text-neutral-100 dark:border-[#263D37]",
   },
   otro: {
     label: "Otro",
     badgeClass:
-      "bg-neutral-100 text-neutral-700 border-neutral-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600",
+      "bg-neutral-100 text-neutral-600 border-neutral-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
   },
 };
 
@@ -218,7 +218,7 @@ export const IMPORTANCE_META: Record<
   },
   alta: {
     label: "Alta",
-    badgeClass: "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700",
+    badgeClass: "bg-amber-50/75 text-amber-800 border-amber-300/70 dark:bg-amber-950/35 dark:text-amber-300 dark:border-amber-700/60",
     icon: "north",
   },
   critica: {

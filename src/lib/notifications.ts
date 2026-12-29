@@ -60,12 +60,14 @@ export async function notifyDeliverableAssignment(
   deliverableTitle: string,
   targetDate: string
 ) {
+  const dateIso = String(targetDate || "").slice(0, 10);
+  const linkUrl = dateIso ? `/mi-dia?date=${encodeURIComponent(dateIso)}` : "/mi-dia";
   await createServerNotification({
     userId,
     type: "deliverable",
     title: "Entregable diario asignado",
-    body: `"${deliverableTitle}" programado para el ${targetDate}.`,
-    linkUrl: "/mi-dia",
+    body: `"${deliverableTitle}" programado para el ${dateIso || targetDate}.`,
+    linkUrl,
   });
 }
 
@@ -73,13 +75,21 @@ export async function notifyLogComment(
   userId: string,
   itemTitle: string,
   authorName: string,
-  projectId: string | null
+  projectId: string | null,
+  logDate?: string | null
 ) {
+  const dateIso = logDate ? String(logDate).slice(0, 10) : "";
+  const linkUrl = projectId
+    ? `/proyectos/${projectId}?tab=bitacoras`
+    : dateIso
+      ? `/mi-dia?tab=bitacoras&date=${encodeURIComponent(dateIso)}`
+      : "/mi-dia?tab=bitacoras";
+
   await createServerNotification({
     userId,
     type: "comment",
     title: "Nuevo comentario en tu bitácora",
     body: `${authorName} comentó tu reporte sobre "${itemTitle}".`,
-    linkUrl: projectId ? `/proyectos/${projectId}?tab=bitacoras` : "/mi-dia?tab=bitacoras",
+    linkUrl,
   });
 }

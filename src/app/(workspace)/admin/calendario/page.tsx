@@ -20,6 +20,7 @@ import { es } from "date-fns/locale";
 import { apiFetch, subscribeRealtime } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import CalendarEventModal from "@/components/calendar/CalendarEventModal";
 import CreateCalendarTaskModal from "@/components/calendar/CreateCalendarTaskModal";
 import CalendarDailyLogModal, {
@@ -45,6 +46,7 @@ import type {
   ProjectStatus,
   TaskStatus,
 } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -127,6 +129,7 @@ function eventActiveOnDay(ev: CalendarEvent, iso: string): boolean {
 export default function AdminCalendarioPage() {
   const { profiles, projects: workspaceProjects, replaceCurrentRoute } = useWorkspace();
   const toast = useToast();
+  const confirm = useConfirm();
   const todayISO = useMemo(() => getTodayISO(), []);
   const in14DaysISO = useMemo(() => format(addDays(new Date(), 14), "yyyy-MM-dd"), []);
 
@@ -395,7 +398,13 @@ export default function AdminCalendarioPage() {
   };
 
   const handleDeleteEvent = async (ev: CalendarEvent) => {
-    if (!confirm(`¿Eliminar el evento "${ev.title}"?`)) return;
+    const ok = await confirm({
+      title: "Eliminar evento",
+      description: `Se eliminará "${ev.title}" del calendario.`,
+      confirmLabel: "Eliminar evento",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/admin/calendar/events/${ev.id}`, { method: "DELETE" });
       setEvents((prev) => prev.filter((item) => item.id !== ev.id));
@@ -693,7 +702,7 @@ export default function AdminCalendarioPage() {
                   : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
-              <span className="material-symbols-outlined text-[15px]">calendar_month</span>
+              <AppIcon name="calendar_month" size={16} />
               Mensual
             </button>
             <button
@@ -705,7 +714,7 @@ export default function AdminCalendarioPage() {
                   : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
-              <span className="material-symbols-outlined text-[15px]">view_week</span>
+              <AppIcon name="view_week" size={16} />
               Colaboradores
             </button>
           </div>
@@ -715,7 +724,7 @@ export default function AdminCalendarioPage() {
             onClick={() => setExportModalOpen(true)}
             className="btn-secondary py-1.5"
           >
-            <span className="material-symbols-outlined text-[16px]">download</span>
+            <AppIcon name="download" size={16} />
             Exportar Excel
           </button>
 
@@ -725,7 +734,7 @@ export default function AdminCalendarioPage() {
               onClick={() => openNewTask(selectedDate)}
               className="btn-primary py-1.5"
             >
-              <span className="material-symbols-outlined text-[16px]">add</span>
+              <AppIcon name="add" size={16} />
               Nueva tarea
             </button>
           ) : (
@@ -735,7 +744,7 @@ export default function AdminCalendarioPage() {
                 onClick={() => openNewTask(selectedDate)}
                 className="btn-secondary py-1.5"
               >
-                <span className="material-symbols-outlined text-[16px]">task_alt</span>
+                <AppIcon name="task_alt" size={16} />
                 Nueva tarea
               </button>
               <button
@@ -743,7 +752,7 @@ export default function AdminCalendarioPage() {
                 onClick={() => openQuickEvent("", selectedDate)}
                 className="btn-primary py-1.5"
               >
-                <span className="material-symbols-outlined text-[16px]">add</span>
+                <AppIcon name="add" size={16} />
                 Evento
               </button>
             </>
@@ -756,7 +765,13 @@ export default function AdminCalendarioPage() {
         {/* Métricas inline */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-tech shrink-0">
           <span className="inline-flex items-baseline gap-1.5">
-            <strong className="text-base font-semibold tabular-nums text-[#0F5C4D] dark:text-emerald-400">
+            <strong
+              className={`text-base font-semibold tabular-nums ${
+                kpis.projCount > 0
+                  ? "text-[#0F5C4D] dark:text-emerald-400"
+                  : "text-neutral-400 dark:text-neutral-500"
+              }`}
+            >
               {kpis.projCount}
             </strong>
             <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
@@ -765,7 +780,13 @@ export default function AdminCalendarioPage() {
           </span>
           <span className="text-neutral-200 dark:text-[#263D37]" aria-hidden="true">|</span>
           <span className="inline-flex items-baseline gap-1.5">
-            <strong className="text-base font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+            <strong
+              className={`text-base font-semibold tabular-nums ${
+                kpis.tasksInPeriod > 0
+                  ? "text-neutral-900 dark:text-white"
+                  : "text-neutral-400 dark:text-neutral-500"
+              }`}
+            >
               {kpis.tasksInPeriod}
             </strong>
             <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
@@ -776,7 +797,13 @@ export default function AdminCalendarioPage() {
             <>
               <span className="text-neutral-200 dark:text-[#263D37]" aria-hidden="true">|</span>
               <span className="inline-flex items-baseline gap-1.5">
-                <strong className="text-base font-semibold tabular-nums text-neutral-900 dark:text-white">
+                <strong
+                  className={`text-base font-semibold tabular-nums ${
+                    kpis.eventsCount > 0
+                      ? "text-neutral-900 dark:text-white"
+                      : "text-neutral-400 dark:text-neutral-500"
+                  }`}
+                >
                   {kpis.eventsCount}
                 </strong>
                 <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
@@ -785,7 +812,13 @@ export default function AdminCalendarioPage() {
               </span>
               <span className="text-neutral-200 dark:text-[#263D37]" aria-hidden="true">|</span>
               <span className="inline-flex items-baseline gap-1.5">
-                <strong className="text-base font-semibold tabular-nums text-cyan-700 dark:text-cyan-400">
+                <strong
+                  className={`text-base font-semibold tabular-nums ${
+                    kpis.extraLogsCount > 0
+                      ? "text-[#334155] dark:text-slate-200"
+                      : "text-neutral-400 dark:text-neutral-500"
+                  }`}
+                >
                   {kpis.extraLogsCount}
                 </strong>
                 <span className="text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
@@ -828,7 +861,7 @@ export default function AdminCalendarioPage() {
                 className={`text-base font-semibold tabular-nums ${
                   kpis.overdue > 0
                     ? "text-[#B91C1C] dark:text-red-400"
-                    : "text-neutral-500 dark:text-neutral-400"
+                    : "text-neutral-400 dark:text-neutral-500"
                 }`}
               >
                 {kpis.overdue}
@@ -925,7 +958,7 @@ export default function AdminCalendarioPage() {
                 : "border-transparent text-neutral-300 dark:text-neutral-600 cursor-default"
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]">filter_alt_off</span>
+            <AppIcon name="filter_alt_off" size={16} />
           </button>
         </div>
       </section>
@@ -949,7 +982,7 @@ export default function AdminCalendarioPage() {
                   className="btn-ghost p-1"
                   aria-label="Mes anterior"
                 >
-                  <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+                  <AppIcon name="chevron_left" size={18} />
                 </button>
                 <button
                   type="button"
@@ -969,7 +1002,7 @@ export default function AdminCalendarioPage() {
                   className="btn-ghost p-1"
                   aria-label="Mes siguiente"
                 >
-                  <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+                  <AppIcon name="chevron_right" size={18} />
                 </button>
               </div>
             </div>
@@ -1033,7 +1066,7 @@ export default function AdminCalendarioPage() {
                         title={`Nueva tarea para ${formatShortDate(iso)}`}
                         aria-label={`Nueva tarea para ${iso}`}
                       >
-                        <span className="material-symbols-outlined text-[14px]">add</span>
+                        <AppIcon name="add" size={14} />
                       </button>
                     </div>
 
@@ -1289,7 +1322,7 @@ export default function AdminCalendarioPage() {
                 className="btn-ghost p-1"
                 aria-label="Semana anterior"
               >
-                <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+                <AppIcon name="chevron_left" size={18} />
               </button>
               <button
                 type="button"
@@ -1307,7 +1340,7 @@ export default function AdminCalendarioPage() {
                 className="btn-ghost p-1"
                 aria-label="Semana siguiente"
               >
-                <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+                <AppIcon name="chevron_right" size={18} />
               </button>
             </div>
           </div>
@@ -1440,7 +1473,7 @@ export default function AdminCalendarioPage() {
                                   title="Eliminar evento"
                                   aria-label={`Eliminar ${ev.title}`}
                                 >
-                                  <span className="material-symbols-outlined text-[12px]">close</span>
+                                  <AppIcon name="close" size={12} />
                                 </button>
                               </div>
                             );
@@ -1571,9 +1604,7 @@ export default function AdminCalendarioPage() {
                                           title="Eliminar evento"
                                           aria-label={`Eliminar ${ev.title}`}
                                         >
-                                          <span className="material-symbols-outlined text-[12px]">
-                                            close
-                                          </span>
+                                          <AppIcon name="close" size={12} />
                                         </button>
                                       </div>
                                     );

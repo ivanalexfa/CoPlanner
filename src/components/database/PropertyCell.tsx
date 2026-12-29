@@ -4,6 +4,7 @@ import React from "react";
 import { getSelectOptionClass } from "@/lib/domain";
 import { safeUrl } from "@/lib/utils";
 import type { DatabaseProperty, DatabaseRow, Profile } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface PropertyCellProps {
   property: DatabaseProperty;
@@ -88,7 +89,7 @@ export default function PropertyCell({
               className="text-[#0F5C4D] dark:text-emerald-400 hover:opacity-80 shrink-0 px-1"
               title="Abrir enlace"
             >
-              <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+              <AppIcon name="open_in_new" size={14} />
             </a>
           )}
         </div>
@@ -100,7 +101,7 @@ export default function PropertyCell({
         <select
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value || null)}
-          className={`${baseInput} cursor-pointer`}
+          className={`${baseInput} pr-7 cursor-pointer`}
         >
           <option value="">Sin asignar</option>
           {profiles.map((u) => (
@@ -119,7 +120,7 @@ export default function PropertyCell({
           <select
             value={typeof value === "string" ? value : ""}
             onChange={(e) => onChange(e.target.value || null)}
-            className={`w-full border rounded-sm text-[11px] font-medium py-0.5 px-1.5 cursor-pointer focus:ring-1 focus:ring-[#0F5C4D] ${
+            className={`w-full border rounded-sm text-[11px] font-medium py-0.5 pl-2 pr-7 cursor-pointer focus:ring-1 focus:ring-[#0F5C4D] ${
               selected
                 ? getSelectOptionClass(selected.color)
                 : "bg-transparent border-transparent text-neutral-400"
@@ -226,9 +227,7 @@ export function PropertyDisplayBadge({
   if (property.type === "checkbox") {
     return (
       <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech uppercase text-neutral-500">
-        <span className="material-symbols-outlined text-[13px]">
-          {value ? "check_box" : "check_box_outline_blank"}
-        </span>
+        <AppIcon name={value ? "check_box" : "check_box_outline_blank"} size={14} />
         {property.name}
       </span>
     );

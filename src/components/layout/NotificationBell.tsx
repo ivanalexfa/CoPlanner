@@ -6,6 +6,7 @@ import { apiFetch, subscribeRealtime } from "@/lib/api-client";
 import { useWorkspace } from "./WorkspaceContext";
 import { formatDateTime, getTodayISO } from "@/lib/utils";
 import type { NotificationRecord } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 export default function NotificationBell() {
   const { profile } = useWorkspace();
@@ -57,6 +58,16 @@ export default function NotificationBell() {
     setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
   };
 
+  const markAsRead = (id: string) => {
+    setItems((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+    );
+    apiFetch("/api/notifications", {
+      method: "PATCH",
+      body: JSON.stringify({ id }),
+    }).catch(() => undefined);
+  };
+
   return (
     <div className="relative" ref={panelRef}>
       <button
@@ -70,7 +81,7 @@ export default function NotificationBell() {
         aria-label="Notificaciones"
         aria-expanded={open}
       >
-        <span className="material-symbols-outlined text-[20px]">notifications</span>
+        <AppIcon name="notifications" size={20} />
         {unreadCount > 0 && (
           <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 bg-[#0F5C4D] dark:bg-emerald-500 text-white dark:text-neutral-950 text-[10px] font-semibold leading-4 text-center font-mono-tech">
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -102,9 +113,7 @@ export default function NotificationBell() {
                 onClick={() => setOpen(false)}
                 className="flex items-start gap-3 px-4 py-3 bg-[#0F5C4D]/5 hover:bg-[#0F5C4D]/10 transition"
               >
-                <span className="material-symbols-outlined text-[18px] text-[#0F5C4D] dark:text-emerald-400 mt-0.5">
-                  today
-                </span>
+                <AppIcon name="today" size={18} className="text-[#0F5C4D] dark:text-emerald-400 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-neutral-900 dark:text-white">
                     Bitácora del día pendiente
@@ -125,7 +134,10 @@ export default function NotificationBell() {
                 <Link
                   key={n.id}
                   href={n.link_url || "/mi-dia"}
-                  onClick={() => setOpen(false)}
+                  onClick={() => {
+                    if (!n.is_read) markAsRead(n.id);
+                    setOpen(false);
+                  }}
                   className={`block px-4 py-3 hover:bg-neutral-50 dark:hover:bg-[#1C2E29] transition ${
                     !n.is_read ? "bg-[#0F5C4D]/[0.03]" : ""
                   }`}

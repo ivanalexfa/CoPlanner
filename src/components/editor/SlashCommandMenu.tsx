@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SLASH_COMMANDS } from "./types";
 import type { BlockType } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface SlashCommandMenuProps {
   open: boolean;
@@ -106,9 +107,7 @@ export default function SlashCommandMenu({
                 }`}
               >
                 <span className="w-8 h-8 rounded-sm border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#0E1715] flex items-center justify-center shrink-0">
-                  <span className="material-symbols-outlined text-[18px] text-[#0F5C4D] dark:text-emerald-400">
-                    {cmd.icon}
-                  </span>
+                  <AppIcon name={cmd.icon} size={18} className="text-[#0F5C4D] dark:text-emerald-400" />
                 </span>
                 <span className="min-w-0">
                   <span className="block text-xs font-semibold truncate">{cmd.label}</span>

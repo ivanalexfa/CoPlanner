@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api-client";
 import { useToast } from "@/components/layout/ToastProvider";
 import { safeUrl } from "@/lib/utils";
 import type { PageBlock } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface MediaBlockProps {
   block: PageBlock;
@@ -81,9 +82,7 @@ export default function MediaBlock({
     return (
       <div className="flex items-center justify-between gap-3 p-3 rounded-sm border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#1C2E29]/40 w-full">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="material-symbols-outlined text-[20px] text-[#0F5C4D] dark:text-emerald-400">
-            description
-          </span>
+          <AppIcon name="description" size={20} className="text-[#0F5C4D] dark:text-emerald-400" />
           <div className="min-w-0">
             <p className="text-xs font-semibold text-neutral-900 dark:text-white truncate">
               {block.fileName || block.url}
@@ -115,9 +114,7 @@ export default function MediaBlock({
     <div className="w-full border border-dashed border-neutral-300 dark:border-[#263D37] rounded-sm p-4 bg-neutral-50/70 dark:bg-[#1C2E29]/20 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <label className="btn-secondary cursor-pointer">
-          <span className="material-symbols-outlined text-[16px]">
-            {isImage ? "upload" : "attach_file"}
-          </span>
+          <AppIcon name={isImage ? "upload" : "attach_file"} size={16} />
           {uploading ? "Subiendo…" : isImage ? "Subir imagen" : "Subir archivo"}
           <input
             type="file"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api-client";
 import CoPlannerLogo from "@/components/brand/CoPlannerLogo";
+import AppIcon from "@/components/ui/AppIcon";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -83,7 +84,7 @@ export default function LoginPage() {
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C4D] dark:text-emerald-400 hover:underline"
             >
               <span>Crear primer administrador</span>
-              <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+              <AppIcon name="arrow_forward" size={16} />
             </Link>
           </div>
         )}
@@ -125,9 +126,7 @@ export default function LoginPage() {
                 className="absolute inset-y-0 right-0 px-3 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
                 aria-label={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}
               >
-                <span className="material-symbols-outlined text-[18px]">
-                  {showPass ? "visibility_off" : "visibility"}
-                </span>
+                <AppIcon name={showPass ? "visibility_off" : "visibility"} size={18} />
               </button>
             </div>
           </div>

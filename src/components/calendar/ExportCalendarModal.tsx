@@ -11,6 +11,8 @@ import {
   subMonths,
 } from "date-fns";
 import { useToast } from "@/components/layout/ToastProvider";
+import Modal from "@/components/ui/Modal";
+import AppIcon from "@/components/ui/AppIcon";
 
 export type CalendarExportScope = "full" | "schedule" | "performance";
 
@@ -103,15 +105,6 @@ export default function ExportCalendarModal({
     defaultIncludeCompleted,
   ]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !downloading) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, downloading, onClose]);
-
   const applyPreset = (key: PresetKey) => {
     setPreset(key);
     setErrorMsg("");
@@ -200,18 +193,13 @@ export default function ExportCalendarModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-neutral-950/50 dark:bg-black/70 flex items-center justify-center p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !downloading) onClose();
-      }}
+    <Modal
+      open={open}
+      onClose={onClose}
+      closeDisabled={downloading}
+      ariaLabelledBy="export-excel-title"
+      panelClassName="w-full max-w-2xl bg-white dark:bg-[#14211E] border border-neutral-200 dark:border-[#263D37] shadow-2xl overflow-hidden"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="export-excel-title"
-        className="w-full max-w-2xl bg-white dark:bg-[#14211E] border border-neutral-200 dark:border-[#263D37] shadow-2xl overflow-hidden"
-      >
         {/* Cabecera */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200 dark:border-[#263D37] bg-neutral-50/70 dark:bg-[#0E1715]/60">
           <div>
@@ -232,7 +220,7 @@ export default function ExportCalendarModal({
             aria-label="Cerrar"
             className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-[#1C2E29] transition disabled:opacity-50"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <AppIcon name="close" size={20} />
           </button>
         </div>
 
@@ -447,14 +435,11 @@ export default function ExportCalendarModal({
               disabled={downloading || !isRangeValid}
               className="btn-primary disabled:opacity-50"
             >
-              <span className="material-symbols-outlined text-[16px]">
-                {downloading ? "hourglass_top" : "download"}
-              </span>
+              <AppIcon name={downloading ? "hourglass_top" : "download"} size={16} />
               {downloading ? "Generando Excel..." : "Descargar Excel (.xlsx)"}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

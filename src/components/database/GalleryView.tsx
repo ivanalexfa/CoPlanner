@@ -3,6 +3,7 @@
 import React from "react";
 import { safeUrl } from "@/lib/utils";
 import { PropertyDisplayBadge, type DatabaseViewProps } from "./PropertyCell";
+import AppIcon from "@/components/ui/AppIcon";
 
 export default function GalleryView({
   properties,
@@ -32,9 +33,7 @@ export default function GalleryView({
                     className="w-full h-full object-cover transition duration-500 group-hover:scale-105"
                   />
                 ) : (
-                  <span className="material-symbols-outlined text-[32px] text-neutral-300 dark:text-slate-700">
-                    article
-                  </span>
+                  <AppIcon name="article" size={32} className="text-neutral-300 dark:text-slate-700" />
                 )}
               </div>
               <div className="p-3.5 space-y-2 flex-1">
@@ -61,7 +60,7 @@ export default function GalleryView({
           onClick={() => onAddRow()}
           className="border border-dashed border-neutral-300 dark:border-[#263D37] rounded-sm min-h-[160px] flex flex-col items-center justify-center gap-1.5 text-neutral-400 hover:text-[#0F5C4D] hover:border-[#0F5C4D] transition"
         >
-          <span className="material-symbols-outlined text-[24px]">add</span>
+          <AppIcon name="add" size={24} />
           <span className="text-xs font-medium">Nuevo registro</span>
         </button>
       </div>

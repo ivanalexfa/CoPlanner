@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { apiFetch, subscribeRealtime } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import BlockEditor from "@/components/editor/BlockEditor";
 import {
   BLOCKER_CATEGORY_LABEL,
@@ -35,6 +36,7 @@ import type {
   TaskAssignee,
   TaskStatus,
 } from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
 
 type TabKey = "documento" | "tareas" | "bitacoras" | "equipo";
 
@@ -44,6 +46,7 @@ export default function ProjectDetailPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const {
     profile,
     isAdmin,
@@ -320,9 +323,13 @@ export default function ProjectDetailPage() {
   };
 
   const handleRemoveMember = async (member: ProjectMember) => {
-    if (!confirm(`¿Quitar a ${member.profile?.full_name || "este usuario"} del proyecto?`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Retirar miembro",
+      description: `${member.profile?.full_name || "Este usuario"} dejará de tener acceso a este proyecto.`,
+      confirmLabel: "Retirar miembro",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/projects/${projectId}/members/${member.id}`, {
         method: "DELETE",
@@ -355,9 +362,7 @@ export default function ProjectDetailPage() {
   if (!project) {
     return (
       <div className="max-w-2xl mx-auto px-6 py-16 text-center space-y-4">
-        <span className="material-symbols-outlined text-[40px] text-neutral-300">
-          folder_off
-        </span>
+        <AppIcon name="folder_off" size={40} className="text-neutral-300" />
         <p className="text-sm font-semibold">Proyecto no encontrado o sin acceso.</p>
         <Link href={isAdmin ? "/admin/dashboard" : "/proyectos"} className="btn-secondary">
           Volver a proyectos
@@ -433,7 +438,7 @@ export default function ProjectDetailPage() {
             </span>
             {(project.start_date || project.due_date) && (
               <span className="inline-flex items-center gap-1 text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
-                <span className="material-symbols-outlined text-[14px]">event</span>
+                <AppIcon name="event" size={14} />
                 {project.start_date ? `${formatShortDate(project.start_date)} – ` : "Entrega: "}
                 {formatShortDate(project.due_date)}
               </span>
@@ -447,9 +452,7 @@ export default function ProjectDetailPage() {
               className="btn-secondary py-1 px-2.5 text-[11px] shrink-0"
               aria-expanded={editingProps}
             >
-              <span className="material-symbols-outlined text-[14px]">
-                {editingProps ? "expand_less" : "tune"}
-              </span>
+              <AppIcon name={editingProps ? "expand_less" : "tune"} size={14} />
               {editingProps ? "Ocultar propiedades" : "Editar propiedades"}
             </button>
           )}
@@ -583,19 +586,19 @@ export default function ProjectDetailPage() {
       {/* Pestañas */}
       <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-neutral-200 dark:border-[#263D37]" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "documento"} onClick={() => changeTab("documento")} className={tabClass("documento")}>
-          <span className={`material-symbols-outlined text-[16px] ${tab === "documento" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>description</span>
+          <AppIcon name="description" size={16} className={`${tab === "documento" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Documento
         </button>
         <button type="button" role="tab" aria-selected={tab === "tareas"} onClick={() => changeTab("tareas")} className={tabClass("tareas")}>
-          <span className={`material-symbols-outlined text-[16px] ${tab === "tareas" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>task_alt</span>
+          <AppIcon name="task_alt" size={16} className={`${tab === "tareas" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Tareas y entregables ({tasks.length})
         </button>
         <button type="button" role="tab" aria-selected={tab === "bitacoras"} onClick={() => changeTab("bitacoras")} className={tabClass("bitacoras")}>
-          <span className={`material-symbols-outlined text-[16px] ${tab === "bitacoras" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>history_edu</span>
+          <AppIcon name="history_edu" size={16} className={`${tab === "bitacoras" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Bitácoras ({logs.length})
         </button>
         <button type="button" role="tab" aria-selected={tab === "equipo"} onClick={() => changeTab("equipo")} className={tabClass("equipo")}>
-          <span className={`material-symbols-outlined text-[16px] ${tab === "equipo" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`}>group</span>
+          <AppIcon name="group" size={16} className={`${tab === "equipo" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Equipo y roles ({members.length})
         </button>
       </nav>
@@ -608,7 +611,7 @@ export default function ProjectDetailPage() {
               Usa <kbd className="px-1 py-0.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-sm font-mono-tech text-[10px]">/</kbd> para insertar bloques, subpáginas o bases de datos con 5 vistas.
             </span>
             <button type="button" onClick={handleCreateSubpage} className="btn-secondary py-1.5">
-              <span className="material-symbols-outlined text-[16px]">note_add</span>
+              <AppIcon name="note_add" size={16} />
               Nueva subpágina
             </button>
           </div>
@@ -621,9 +624,7 @@ export default function ProjectDetailPage() {
                   href={`/paginas/${sp.id}`}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D] bg-white dark:bg-[#14211E] text-xs font-medium"
                 >
-                  <span className="material-symbols-outlined text-[15px] text-[#0F5C4D] dark:text-emerald-400">
-                    {sp.icon || "description"}
-                  </span>
+                  <AppIcon name={sp.icon || "description"} size={16} className="text-[#0F5C4D] dark:text-emerald-400" />
                   {sp.title || "Sin título"}
                 </Link>
               ))}
@@ -652,9 +653,7 @@ export default function ProjectDetailPage() {
                 onClick={() => setShowNewTask((v) => !v)}
                 className="btn-primary"
               >
-                <span className="material-symbols-outlined text-[16px]">
-                  {showNewTask ? "close" : "add"}
-                </span>
+                <AppIcon name={showNewTask ? "close" : "add"} size={16} />
                 {showNewTask ? "Cancelar" : "Nueva tarea principal"}
               </button>
             </div>
@@ -871,9 +870,7 @@ export default function ProjectDetailPage() {
                               </span>
                               <span className="inline-flex items-center gap-1 text-[10px] font-mono-tech text-neutral-400">
                                 {d.is_deadline_locked && (
-                                  <span className="material-symbols-outlined text-[12px]">
-                                    lock
-                                  </span>
+                                  <AppIcon name="lock" size={12} />
                                 )}
                                 {formatShortDate(d.target_date)}
                               </span>
@@ -944,7 +941,7 @@ export default function ProjectDetailPage() {
                   : "border-transparent text-neutral-300 dark:text-neutral-600 cursor-default"
               }`}
             >
-              <span className="material-symbols-outlined text-[16px]">filter_alt_off</span>
+              <AppIcon name="filter_alt_off" size={16} />
             </button>
             {!isAdmin && (
               <span className="ml-auto text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
@@ -975,9 +972,7 @@ export default function ProjectDetailPage() {
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${outcome.badgeClass}`}>
-                            <span className="material-symbols-outlined text-[13px]">
-                              {outcome.icon}
-                            </span>
+                            <AppIcon name={outcome.icon} size={14} />
                             {outcome.label}
                           </span>
                           <span
@@ -1001,17 +996,16 @@ export default function ProjectDetailPage() {
                           {log.edited_at && (
                             <span
                               title={`Editado el ${formatDateTime(log.edited_at)}`}
-                              className="text-[10px] font-mono-tech uppercase px-1.5 py-0.5 rounded-none bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700"
+                              className="inline-flex items-center gap-1 text-[10px] font-mono-tech uppercase px-1.5 py-0.5 rounded-none bg-neutral-100 text-neutral-600 border border-neutral-200 dark:bg-[#1C2E29] dark:text-neutral-400 dark:border-[#263D37]"
                             >
+                              <AppIcon name="history" size={12} />
                               Editado
                             </span>
                           )}
                         </div>
                         {isExtraLog && log.affected_file && (
                           <p className="inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-cyan-800 dark:text-cyan-300 break-all">
-                            <span className="material-symbols-outlined text-[14px] shrink-0">
-                              folder_open
-                            </span>
+                            <AppIcon name="folder_open" size={14} className="shrink-0" />
                             {log.affected_file}
                           </p>
                         )}
@@ -1055,9 +1049,7 @@ export default function ProjectDetailPage() {
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 border border-neutral-200 dark:border-[#263D37] text-[11px] hover:border-[#0F5C4D]"
                           >
-                            <span className="material-symbols-outlined text-[14px] text-[#0F5C4D] dark:text-emerald-400">
-                              attach_file
-                            </span>
+                            <AppIcon name="attach_file" size={14} className="text-[#0F5C4D] dark:text-emerald-400" />
                             {f.name}
                           </a>
                         ))}
@@ -1069,9 +1061,7 @@ export default function ProjectDetailPage() {
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-neutral-200 dark:border-[#263D37] text-[11px] hover:border-[#0F5C4D]"
                           >
-                            <span className="material-symbols-outlined text-[14px] text-[#10B981]">
-                              link
-                            </span>
+                            <AppIcon name="link" size={14} className="text-[#10B981]" />
                             {l.label}
                           </a>
                         ))}
@@ -1205,7 +1195,7 @@ export default function ProjectDetailPage() {
                     className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
                     title="Quitar del proyecto"
                   >
-                    <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                    <AppIcon name="person_remove" size={18} />
                   </button>
                 )}
               </div>

@@ -27,8 +27,12 @@ export async function POST(
     user_id: string;
     is_extra: boolean;
     extra_task_title: string;
+    log_date: string;
   }>(
-    "SELECT id, project_id, user_id, is_extra, extra_task_title FROM public.daily_logs WHERE id = $1",
+    `SELECT id, project_id, user_id, is_extra, extra_task_title,
+            TO_CHAR(log_date, 'YYYY-MM-DD') AS log_date
+     FROM public.daily_logs
+     WHERE id = $1`,
     [logId]
   );
   const log = logRes.rows[0];
@@ -48,7 +52,8 @@ export async function POST(
       log.user_id,
       body.itemTitle || (log.is_extra ? log.extra_task_title : "tarea/entregable"),
       auth.user.full_name || "Administrador",
-      log.project_id
+      log.project_id,
+      log.log_date
     );
   }
 

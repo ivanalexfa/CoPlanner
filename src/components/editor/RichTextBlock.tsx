@@ -7,6 +7,8 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
 import Highlight from "@tiptap/extension-highlight";
+import { safeUrl } from "@/lib/utils";
+import AppIcon from "@/components/ui/AppIcon";
 
 interface RichTextBlockProps {
   content: string;
@@ -34,7 +36,12 @@ function RichTextBlockInner({
   readOnly = false,
 }: RichTextBlockProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const linkEditingRef = useRef(false);
+  const savedSelectionRef = useRef<{ from: number; to: number } | null>(null);
   const [toolbarPos, setToolbarPos] = useState<{ top: number; left: number } | null>(null);
+  const [linkEditing, setLinkEditing] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
 
   const onChangeRef = useRef(onChange);
   const onEnterRef = useRef(onEnter);
@@ -134,7 +141,11 @@ function RichTextBlockInner({
     },
     onFocus: ({ editor: ed }) => updateToolbar(ed),
     onSelectionUpdate: ({ editor: ed }) => updateToolbar(ed),
-    onBlur: () => setToolbarPos(null),
+    onBlur: () => {
+      if (!linkEditingRef.current) {
+        setToolbarPos(null);
+      }
+    },
     onUpdate: ({ editor: ed }) => {
       onChangeRef.current(ed.getHTML());
     },
@@ -165,8 +176,25 @@ function RichTextBlockInner({
   }, [autoFocus, editor, readOnly]);
 
   useEffect(() => {
-    if (readOnly) setToolbarPos(null);
+    if (readOnly) {
+      linkEditingRef.current = false;
+      setLinkEditing(false);
+      setToolbarPos(null);
+    }
   }, [readOnly]);
+
+  useEffect(() => {
+    if (!linkEditing) return;
+    const onMouseDownOutside = (e: MouseEvent) => {
+      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
+        linkEditingRef.current = false;
+        setLinkEditing(false);
+        setToolbarPos(null);
+      }
+    };
+    document.addEventListener("mousedown", onMouseDownOutside);
+    return () => document.removeEventListener("mousedown", onMouseDownOutside);
+  }, [linkEditing]);
 
   if (!editor) {
     return (
@@ -177,56 +205,174 @@ function RichTextBlockInner({
     );
   }
 
-  const toggleLink = () => {
-    const prev = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("URL del enlace (https://...)", prev || "https://");
-    if (url === null) return;
-    if (url.trim() === "") {
-      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+  const closeLinkEditor = (refocusEditor = false) => {
+    linkEditingRef.current = false;
+    setLinkEditing(false);
+    const sel = savedSelectionRef.current;
+    savedSelectionRef.current = null;
+    if (refocusEditor) {
+      const maxPos = editor.state.doc.content.size;
+      if (sel) {
+        const from = Math.max(0, Math.min(sel.from, maxPos));
+        const to = Math.max(0, Math.min(sel.to, maxPos));
+        editor.chain().focus().setTextSelection({ from, to }).run();
+      } else {
+        editor.commands.focus();
+      }
+    } else {
+      setToolbarPos(null);
+    }
+  };
+
+  const openLinkEditor = () => {
+    savedSelectionRef.current = {
+      from: editor.state.selection.from,
+      to: editor.state.selection.to,
+    };
+    const prev = (editor.getAttributes("link").href as string | undefined) || "";
+    linkEditingRef.current = true;
+    setLinkUrl(prev);
+    setLinkEditing(true);
+  };
+
+  const applyLink = () => {
+    const raw = linkUrl.trim();
+    const sel = savedSelectionRef.current;
+    const maxPos = editor.state.doc.content.size;
+    let chain = editor.chain().focus();
+    if (sel) {
+      const from = Math.max(0, Math.min(sel.from, maxPos));
+      const to = Math.max(0, Math.min(sel.to, maxPos));
+      chain = chain.setTextSelection({ from, to });
+    }
+    if (!raw) {
+      chain.extendMarkRange("link").unsetLink().run();
+      closeLinkEditor(false);
       return;
     }
-    editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
+    const hasScheme = /^(https?:\/\/|mailto:)/i.test(raw);
+    const candidate = hasScheme ? raw : `https://${raw}`;
+    const validated = safeUrl(candidate);
+    if (!validated) {
+      closeLinkEditor(true);
+      return;
+    }
+    chain.extendMarkRange("link").setLink({ href: validated }).run();
+    closeLinkEditor(false);
   };
+
+  const removeLink = () => {
+    const sel = savedSelectionRef.current;
+    const maxPos = editor.state.doc.content.size;
+    let chain = editor.chain().focus();
+    if (sel) {
+      const from = Math.max(0, Math.min(sel.from, maxPos));
+      const to = Math.max(0, Math.min(sel.to, maxPos));
+      chain = chain.setTextSelection({ from, to });
+    }
+    chain.extendMarkRange("link").unsetLink().run();
+    closeLinkEditor(false);
+  };
+
+  const hasExistingLink = editor.isActive("link");
 
   return (
     <div ref={containerRef} className="relative flex-1 min-w-0">
       {!readOnly && toolbarPos && (
         <div
-          onMouseDown={(e) => e.preventDefault()}
+          ref={toolbarRef}
+          onMouseDown={(e) => {
+            if (!linkEditing) e.preventDefault();
+          }}
           style={{ top: toolbarPos.top, left: toolbarPos.left }}
           className="absolute z-50 flex items-center gap-0.5 bg-[#14211E] text-white p-1 shadow-lg border border-[#263D37]"
         >
-          {[
-            { label: "B", active: editor.isActive("bold"), run: () => editor.chain().focus().toggleBold().run(), cls: "font-bold" },
-            { label: "I", active: editor.isActive("italic"), run: () => editor.chain().focus().toggleItalic().run(), cls: "italic" },
-            { label: "U", active: editor.isActive("underline"), run: () => editor.chain().focus().toggleUnderline().run(), cls: "underline" },
-            { label: "S", active: editor.isActive("strike"), run: () => editor.chain().focus().toggleStrike().run(), cls: "line-through" },
-            { label: "</>", active: editor.isActive("code"), run: () => editor.chain().focus().toggleCode().run(), cls: "font-mono-tech text-[10px]" },
-            { label: "HL", active: editor.isActive("highlight"), run: () => editor.chain().focus().toggleHighlight().run(), cls: "text-[10px]" },
-          ].map((btn) => (
-            <button
-              key={btn.label}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={btn.run}
-              className={`px-2 py-1 text-xs transition ${btn.cls} ${
-                btn.active ? "bg-[#0F5C4D] text-white" : "hover:bg-white/10"
-              }`}
-            >
-              {btn.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={toggleLink}
-            className={`px-1.5 py-1 hover:bg-white/10 ${
-              editor.isActive("link") ? "bg-[#0F5C4D]" : ""
-            }`}
-            title="Enlace"
-          >
-            <span className="material-symbols-outlined text-[14px]">link</span>
-          </button>
+          {linkEditing ? (
+            <div className="flex items-center gap-1 px-0.5">
+              <input
+                type="url"
+                autoFocus
+                value={linkUrl}
+                onChange={(e) => setLinkUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    applyLink();
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    closeLinkEditor(true);
+                  }
+                }}
+                placeholder="https://…"
+                aria-label="URL del enlace"
+                className="w-48 bg-[#0E1715] border border-[#263D37] px-2 py-1 text-xs text-white placeholder:text-neutral-400 focus:border-[#34D399] focus:ring-0 outline-none"
+              />
+              <button
+                type="button"
+                onClick={applyLink}
+                className="p-1 text-emerald-300 hover:bg-white/10"
+                title="Aplicar enlace"
+                aria-label="Aplicar enlace"
+              >
+                <AppIcon name="check" size={16} />
+              </button>
+              {hasExistingLink && (
+                <button
+                  type="button"
+                  onClick={removeLink}
+                  className="p-1 text-red-300 hover:bg-white/10"
+                  title="Quitar enlace"
+                  aria-label="Quitar enlace"
+                >
+                  <AppIcon name="link_off" size={16} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => closeLinkEditor(true)}
+                className="p-1 text-neutral-300 hover:bg-white/10"
+                title="Cancelar"
+                aria-label="Cancelar"
+              >
+                <AppIcon name="close" size={16} />
+              </button>
+            </div>
+          ) : (
+            <>
+              {[
+                { label: "B", active: editor.isActive("bold"), run: () => editor.chain().focus().toggleBold().run(), cls: "font-bold" },
+                { label: "I", active: editor.isActive("italic"), run: () => editor.chain().focus().toggleItalic().run(), cls: "italic" },
+                { label: "U", active: editor.isActive("underline"), run: () => editor.chain().focus().toggleUnderline().run(), cls: "underline" },
+                { label: "S", active: editor.isActive("strike"), run: () => editor.chain().focus().toggleStrike().run(), cls: "line-through" },
+                { label: "</>", active: editor.isActive("code"), run: () => editor.chain().focus().toggleCode().run(), cls: "font-mono-tech text-[10px]" },
+                { label: "HL", active: editor.isActive("highlight"), run: () => editor.chain().focus().toggleHighlight().run(), cls: "text-[10px]" },
+              ].map((btn) => (
+                <button
+                  key={btn.label}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={btn.run}
+                  className={`px-2 py-1 text-xs transition ${btn.cls} ${
+                    btn.active ? "bg-[#0F5C4D] text-white" : "hover:bg-white/10"
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={openLinkEditor}
+                className={`px-1.5 py-1 hover:bg-white/10 ${
+                  hasExistingLink ? "bg-[#0F5C4D]" : ""
+                }`}
+                title="Enlace"
+                aria-label="Enlace"
+              >
+                <AppIcon name="link" size={14} />
+              </button>
+            </>
+          )}
         </div>
       )}
       <EditorContent editor={editor} />

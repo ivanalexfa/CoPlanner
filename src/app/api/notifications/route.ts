@@ -60,14 +60,25 @@ export async function GET(request: Request) {
   });
 }
 
-export async function PATCH() {
+export async function PATCH(request: Request) {
   const auth = await requireUser();
   if (auth.response) return auth.response;
 
-  await query(
-    `UPDATE public.notifications SET is_read = true
-     WHERE user_id = $1 AND is_read = false`,
-    [auth.user.id]
-  );
+  const body = (await request.json().catch(() => ({}))) as { id?: string };
+  const notifId = typeof body?.id === "string" ? body.id.trim() : "";
+
+  if (notifId) {
+    await query(
+      `UPDATE public.notifications SET is_read = true
+       WHERE id = $1 AND user_id = $2`,
+      [notifId, auth.user.id]
+    );
+  } else {
+    await query(
+      `UPDATE public.notifications SET is_read = true
+       WHERE user_id = $1 AND is_read = false`,
+      [auth.user.id]
+    );
+  }
   return NextResponse.json({ ok: true });
 }
