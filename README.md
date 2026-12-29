@@ -22,9 +22,10 @@ CoPlanner funciona **100% en local** sobre **PostgreSQL** (sin servicios externo
    - Ingresa host (`localhost`), puerto (`5432`), usuario (`postgres`), tu contraseña de PostgreSQL y el nombre de la base (`coplanner`).
    - El asistente genera `.env.local` con un `SESSION_SECRET` aleatorio, **crea la base de datos automáticamente** y ejecuta las migraciones de `db/migrations/`.
 3. Haz doble clic en **`Iniciar CoPlanner.bat`**:
-   - Aplica cualquier migración pendiente, compila solo si hubo cambios y levanta el servidor en `0.0.0.0:3000` junto con un reenvío al **puerto `80`** y anuncio mDNS **`http://coplanner.local`**.
-   - Muestra en consola las URLs `Enlace principal` (`http://coplanner.local`) y `IP LAN respaldo` (ejemplo: `http://192.168.1.31`).
-   - Entra a **`http://coplanner.local/setup`** la primera vez para crear tu cuenta de Administrador.
+   - Aplica cualquier migración pendiente, compila solo si hubo cambios y levanta el servidor en `0.0.0.0:3000` junto con el puerto **`80`** (directo cuando está libre) y anuncio mDNS opcional `http://coplanner.local`.
+   - De forma predeterminada **abre el navegador en la IP LAN del equipo** (ejemplo: `http://192.168.1.31`).
+   - Muestra en consola `Enlace principal` (`http://<IP-LAN>`) y el `Alias mDNS` opcional (`http://coplanner.local`).
+   - Entra a **`http://<IP-LAN>/setup`** la primera vez para crear tu cuenta de Administrador.
 
 ---
 
@@ -37,9 +38,9 @@ New-NetFirewallRule -DisplayName "CoPlanner LAN HTTP" -Direction Inbound -Protoc
 New-NetFirewallRule -DisplayName "CoPlanner LAN mDNS" -Direction Inbound -Protocol UDP -LocalPort 5353 -Action Allow
 ```
 
-Los demás usuarios de la oficina/red podrán entrar usando **`http://coplanner.local`** (o la IP de respaldo que muestra `Iniciar CoPlanner.bat`).
+Los demás usuarios de la oficina/red pueden entrar usando la **IP LAN** que muestra `Iniciar CoPlanner.bat` o la bandeja del sistema (y opcionalmente `http://coplanner.local` si la red permite mDNS).
 
-> **Nota sobre redes corporativas:** Si tu red bloquea multicast mDNS (UDP `5353`), los dispositivos siempre pueden acceder por la IP LAN mostrada en consola (o añadiendo `<IP-DEL-HOST> coplanner.local` en el archivo `hosts` del equipo).
+> **Nota sobre redes corporativas:** Si tu red bloquea multicast mDNS (UDP `5353`), el acceso por IP LAN funciona siempre sin configuración adicional.
 
 ---
 
@@ -48,7 +49,20 @@ Los demás usuarios de la oficina/red podrán entrar usando **`http://coplanner.
 - `npm.cmd run setup` — Reejecutar el asistente de configuración de `.env.local` y base de datos.
 - `npm.cmd run db:migrate` — Crear la base (si no existe) y aplicar migraciones SQL pendientes.
 - `npm.cmd run build` — Compilar versión optimizada.
-- `npm.cmd run start:lan` — Levantar servidor de producción con `http://coplanner.local` (puerto `80` + mDNS).
-- `Iniciar CoPlanner.bat dev` — Levantar en modo desarrollo con Turbopack y `http://coplanner.local`.
+- `npm.cmd run start:lan` — Levantar servidor de producción (IP LAN principal en puerto `80` + alias mDNS opcional).
+- `Iniciar CoPlanner.bat dev` — Levantar en modo desarrollo con Turbopack y apertura en la IP LAN.
+- `npm.cmd run build:installer` — Generar el instalador Windows `dist-installer/CoPlanner-Setup-<version>.exe` (requiere Inno Setup 6).
+
+---
+
+## Instalador Windows (`.exe`) con Bandeja del Sistema
+
+Para desplegar CoPlanner en un equipo nuevo sin necesidad de abrir CMD:
+
+1. Instala **Inno Setup 6** en tu equipo de compilación (`winget install --id JRSoftware.InnoSetup -e`).
+2. Ejecuta `npm.cmd run build:installer`.
+3. Distribuye `dist-installer/CoPlanner-Setup-<version>.exe`.
+
+El instalador empaqueta la compilación `standalone` de Next.js, instala **Node.js LTS** y **PostgreSQL** con `winget` si faltan, aplica migraciones, configura reglas de **Firewall** (`80`, puerto HTTP y mDNS UDP `5353`), registra el **inicio automático** y ejecuta el servidor oculto con su ícono junto al reloj de Windows (menú con abrir, copiar enlace LAN, reiniciar, ver registro, inicio automático y salir).
 
 > **Nota sobre HTTPS:** Para HTTP en red LAN mantén `COOKIE_SECURE=false` en `.env.local`. Si instalas un proxy inverso con HTTPS, cámbialo a `COOKIE_SECURE=true`.

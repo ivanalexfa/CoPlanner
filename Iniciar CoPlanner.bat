@@ -4,9 +4,9 @@ title CoPlanner Server
 cd /d "%~dp0"
 
 set "PORT=3000"
-set "MDNS_HOST=coplanner.local"
-set "URL=http://%MDNS_HOST%"
-set "FALLBACK_URL=http://localhost:%PORT%"
+set "LAN_IP=127.0.0.1"
+set "URL=http://%LAN_IP%"
+set "FALLBACK_URL=http://%LAN_IP%:%PORT%"
 set "MODE=%~1"
 
 echo ============================================
@@ -43,6 +43,13 @@ if /I "%MODE%"=="check" goto :CHECK_BUILD
 if not exist ".env.local" goto :NO_ENV
 findstr /b /c:"DATABASE_URL=" ".env.local" >nul 2>nul
 if errorlevel 1 goto :NO_ENV
+
+for /f "usebackq tokens=1,* delims==" %%A in (".env.local") do if /I "%%A"=="PORT" set "PORT=%%B"
+set "LAN_IP="
+for /f "usebackq delims=" %%I in (`node --input-type=module -e "import { getPrimaryLanIPv4 } from './scripts/mdns-protocol.mjs'; const ip = getPrimaryLanIPv4(); console.log(ip ? ip : '127.0.0.1');"`) do set "LAN_IP=%%I"
+if not defined LAN_IP set "LAN_IP=127.0.0.1"
+set "URL=http://%LAN_IP%"
+set "FALLBACK_URL=http://%LAN_IP%:%PORT%"
 
 netstat -ano | findstr ":%PORT% " | findstr "LISTENING" >nul 2>nul
 if not errorlevel 1 goto :ALREADY_RUNNING
@@ -86,7 +93,7 @@ exit /b 0
 :RUN_DEV
 echo [INFO] Iniciando en modo desarrollo rapido con Turbopack y %URL% ...
 if exist ".next\BUILD_ID" rmdir /s /q ".next" >nul 2>nul
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i=0; $i -lt 90; $i++) { Start-Sleep -Milliseconds 1000; try { $tc = New-Object Net.Sockets.TcpClient('127.0.0.1', %PORT%); $tc.Close(); try { $t80 = New-Object Net.Sockets.TcpClient('127.0.0.1', 80); $t80.Close(); Start-Process '%URL%' } catch { Start-Process '%FALLBACK_URL%' }; exit 0 } catch {} }"
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i=0; $i -lt 90; $i++) { Start-Sleep -Milliseconds 1000; try { $h = Invoke-RestMethod 'http://127.0.0.1/api/health' -TimeoutSec 1 -ErrorAction Stop; if ($h.ok) { Start-Process '%URL%'; exit 0 } } catch {}; try { $h2 = Invoke-RestMethod 'http://127.0.0.1:%PORT%/api/health' -TimeoutSec 1 -ErrorAction Stop; if ($h2.ok) { Start-Process '%FALLBACK_URL%'; exit 0 } } catch {} }"
 call npm.cmd run dev:lan
 if errorlevel 1 goto :SERVER_FAIL
 exit /b 0
@@ -124,7 +131,7 @@ echo.
 echo [INFO] Levantando CoPlanner optimizado en red LAN (%URL%)...
 echo.
 
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i=0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; try { $tc = New-Object Net.Sockets.TcpClient('127.0.0.1', %PORT%); $tc.Close(); try { $t80 = New-Object Net.Sockets.TcpClient('127.0.0.1', 80); $t80.Close(); Start-Process '%URL%' } catch { Start-Process '%FALLBACK_URL%' }; exit 0 } catch {} }"
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i=0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; try { $h = Invoke-RestMethod 'http://127.0.0.1/api/health' -TimeoutSec 1 -ErrorAction Stop; if ($h.ok) { Start-Process '%URL%'; exit 0 } } catch {}; try { $h2 = Invoke-RestMethod 'http://127.0.0.1:%PORT%/api/health' -TimeoutSec 1 -ErrorAction Stop; if ($h2.ok) { Start-Process '%FALLBACK_URL%'; exit 0 } } catch {} }"
 call npm.cmd run start:lan
 if errorlevel 1 goto :SERVER_FAIL
 exit /b 0

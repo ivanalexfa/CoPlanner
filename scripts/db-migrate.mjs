@@ -4,9 +4,23 @@ import pg from "pg";
 
 const { Client } = pg;
 
+const APP_DIR = path.resolve(import.meta.dirname, "..");
+const DATA_DIR = process.env.COPLANNER_DATA_DIR
+  ? path.resolve(process.env.COPLANNER_DATA_DIR)
+  : process.cwd();
+
 function loadEnvFiles() {
-  for (const filename of [".env.local", ".env"]) {
-    const filePath = path.resolve(process.cwd(), filename);
+  const candidates = Array.from(
+    new Set([
+      path.join(DATA_DIR, ".env.local"),
+      path.join(DATA_DIR, ".env"),
+      path.join(process.cwd(), ".env.local"),
+      path.join(process.cwd(), ".env"),
+      path.join(APP_DIR, ".env.local"),
+      path.join(APP_DIR, ".env"),
+    ])
+  );
+  for (const filePath of candidates) {
     if (!fs.existsSync(filePath)) continue;
     const raw = fs.readFileSync(filePath, "utf8");
     for (const line of raw.split(/\r?\n/)) {
@@ -66,12 +80,40 @@ async function ensureDatabaseExists(connectionString) {
   }
 }
 
+async function checkConnectionOnly(connectionString) {
+  const testClient = new Client({ connectionString, connectionTimeoutMillis: 5000 });
+  try {
+    await testClient.connect();
+    await testClient.end();
+    console.log("[db:migrate] CHECK OK: conexión establecida con la base de datos.");
+    return;
+  } catch (err) {
+    await testClient.end().catch(() => undefined);
+    if (err?.code !== "3D000") {
+      throw err;
+    }
+  }
+  const maintClient = new Client({
+    connectionString: getMaintenanceUrl(connectionString),
+    connectionTimeoutMillis: 5000,
+  });
+  await maintClient.connect();
+  await maintClient.end();
+  console.log("[db:migrate] CHECK OK: servidor PostgreSQL accesible (la BD se creará al migrar).");
+}
+
 async function run() {
+  const checkOnly = process.argv.includes("--check-only");
   loadEnvFiles();
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     console.error("[db:migrate] Falta DATABASE_URL en .env.local");
     process.exit(1);
+  }
+
+  if (checkOnly) {
+    await checkConnectionOnly(databaseUrl);
+    return;
   }
 
   await ensureDatabaseExists(databaseUrl);
@@ -89,7 +131,7 @@ async function run() {
     const appliedRes = await client.query("SELECT filename FROM public.schema_migrations");
     const applied = new Set(appliedRes.rows.map((r) => r.filename));
 
-    const migrationsDir = path.resolve(process.cwd(), "db", "migrations");
+    const migrationsDir = path.resolve(APP_DIR, "db", "migrations");
     if (!fs.existsSync(migrationsDir)) {
       console.log("[db:migrate] No existe la carpeta db/migrations.");
       return;

@@ -1,0 +1,96 @@
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { describe, expect, it } from "vitest";
+import { buildIcoBuffer, ICO_SIZES } from "../../scripts/generate-ico.mjs";
+
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+describe("Generador de icono corporativo (.ico)", () => {
+  it("genera una cabecera ICO valida con 5 imagenes PNG multi-resolucion", () => {
+    const ico = buildIcoBuffer();
+
+    expect(ico.readUInt16LE(0)).toBe(0); // reserved
+    expect(ico.readUInt16LE(2)).toBe(1); // type = icon
+    expect(ico.readUInt16LE(4)).toBe(ICO_SIZES.length);
+    expect(ICO_SIZES).toEqual([16, 24, 32, 48, 256]);
+
+    for (let i = 0; i < ICO_SIZES.length; i++) {
+      const entryOffset = 6 + i * 16;
+      const expectedDim = ICO_SIZES[i] >= 256 ? 0 : ICO_SIZES[i];
+      expect(ico[entryOffset]).toBe(expectedDim);
+      expect(ico[entryOffset + 1]).toBe(expectedDim);
+      expect(ico.readUInt16LE(entryOffset + 4)).toBe(1); // planes
+      expect(ico.readUInt16LE(entryOffset + 6)).toBe(32); // bpp
+
+      const imgSize = ico.readUInt32LE(entryOffset + 8);
+      const imgOffset = ico.readUInt32LE(entryOffset + 12);
+      expect(imgSize).toBeGreaterThan(24);
+      expect(imgOffset + imgSize).toBeLessThanOrEqual(ico.length);
+
+      const png = ico.subarray(imgOffset, imgOffset + imgSize);
+      expect(png.subarray(0, 8).equals(PNG_SIGNATURE)).toBe(true);
+      expect(png.readUInt32BE(16)).toBe(ICO_SIZES[i]);
+      expect(png.readUInt32BE(20)).toBe(ICO_SIZES[i]);
+    }
+  });
+});
+
+describe("Scripts PowerShell del instalador", () => {
+  const psFiles = [
+    "installer/runtime/autostart.ps1",
+    "installer/runtime/stop-coplanner.ps1",
+    "installer/runtime/tray.ps1",
+    "installer/provision.ps1",
+    "installer/uninstall-cleanup.ps1",
+  ];
+
+  it("existen y parsean sin errores de sintaxis en PowerShell", () => {
+    const root = path.resolve(import.meta.dirname, "../..");
+    for (const rel of psFiles) {
+      const full = path.join(root, rel);
+      expect(fs.existsSync(full), `Falta ${rel}`).toBe(true);
+    }
+
+    if (process.platform !== "win32") return;
+
+    for (const rel of psFiles) {
+      const full = path.join(root, rel).replace(/'/g, "''");
+      const cmd = `$errs=$null; [System.Management.Automation.Language.Parser]::ParseFile('${full}', [ref]$null, [ref]$errs) | Out-Null; if ($errs.Count -gt 0) { $errs | ForEach-Object { Write-Output $_.ToString() }; exit 1 }`;
+      const res = spawnSync(
+        "powershell.exe",
+        ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd],
+        { encoding: "utf8" }
+      );
+      expect(res.status, `Error de sintaxis en ${rel}:\n${res.stdout}\n${res.stderr}`).toBe(0);
+    }
+  });
+
+  it("CoPlanner.iss incluye validacion, ejecucion controlada de provision.ps1, marcador .provisioned y DbPasswordFile", () => {
+    const root = path.resolve(import.meta.dirname, "../..");
+    const issPath = path.join(root, "installer/CoPlanner.iss");
+    const iss = fs.readFileSync(issPath, "utf8");
+
+    expect(iss).toContain("NextButtonClick");
+    expect(iss).toContain("CurStepChanged");
+    expect(iss).toContain(".provisioned");
+    expect(iss).toContain("DbPasswordFile");
+    expect(iss).toContain("CanLaunchAfterInstall");
+  });
+
+  it("prioriza la IP LAN como URL predeterminada en lan-server, .bat y bandeja", () => {
+    const root = path.resolve(import.meta.dirname, "../..");
+
+    const lanServer = fs.readFileSync(path.join(root, "scripts/lan-server.mjs"), "utf8");
+    expect(lanServer).toContain("const mainUrl = lanUrl || localUrl;");
+
+    const bat = fs.readFileSync(path.join(root, "Iniciar CoPlanner.bat"), "utf8");
+    expect(bat).toContain("getPrimaryLanIPv4");
+    expect(bat).toContain('set "URL=http://%LAN_IP%"');
+    expect(bat).not.toContain('set "URL=http://%MDNS_HOST%"');
+
+    const tray = fs.readFileSync(path.join(root, "installer/runtime/tray.ps1"), "utf8");
+    expect(tray).toMatch(/function Get-AppUrl[\s\S]*?\$st\.lanUrl/);
+    expect(tray).toMatch(/\$itemCopy\.Add_Click[\s\S]*?\$st\.lanUrl/);
+  });
+});
