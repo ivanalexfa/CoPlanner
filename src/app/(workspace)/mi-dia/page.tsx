@@ -628,6 +628,7 @@ function MiDiaContent() {
                       logDate={selectedDate}
                       userId={profile!.id}
                       existingLog={getLogForItem(item)}
+                      projects={projects}
                       defaultExpanded={false}
                       isFutureDate={false}
                       onSaved={loadData}
@@ -677,6 +678,7 @@ function MiDiaContent() {
                     logDate={selectedDate}
                     userId={profile!.id}
                     existingLog={null}
+                    projects={projects}
                     defaultExpanded={false}
                     isFutureDate={isFutureDate}
                     onSaved={loadData}
@@ -700,6 +702,7 @@ function MiDiaContent() {
                     logDate={selectedDate}
                     userId={profile!.id}
                     existingLog={null}
+                    projects={projects}
                     defaultExpanded={false}
                     isFutureDate={isFutureDate}
                     onSaved={loadData}
@@ -740,6 +743,7 @@ function MiDiaContent() {
                       logDate={log.log_date}
                       userId={profile!.id}
                       existingLog={log}
+                      projects={projects}
                       compact
                       defaultExpanded={false}
                       isFutureDate={log.log_date > todayISO}
@@ -773,6 +777,7 @@ function MiDiaContent() {
                 logDate={log.log_date}
                 userId={profile!.id}
                 existingLog={log}
+                projects={projects}
                 mode="log"
                 defaultExpanded={false}
                 isFutureDate={log.log_date > todayISO}

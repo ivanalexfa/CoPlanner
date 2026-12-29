@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api-client";
 import { useToast } from "@/components/layout/ToastProvider";
 import { dailyLogSchema } from "@/lib/schemas";
 import { BLOCKER_CATEGORY_LABEL, IMPORTANCE_META, OUTCOME_META } from "@/lib/domain";
-import { formatDateTime, formatShortDate, getTodayISO, safeUrl } from "@/lib/utils";
+import { formatDateTime, formatShortDate, getTodayISO, normalizeEvidenceUrl, safeUrl } from "@/lib/utils";
 import type {
   BlockerCategory,
   DailyLog,
@@ -14,6 +14,7 @@ import type {
   EvidenceFile,
   EvidenceLink,
   ImportanceLevel,
+  Project,
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
 
@@ -38,6 +39,7 @@ interface DailyLogCardProps {
   logDate: string;
   userId: string;
   existingLog?: DailyLog | null;
+  projects?: Pick<Project, "id" | "title" | "client_name">[];
   onSaved: () => void;
   compact?: boolean;
   defaultExpanded?: boolean;
@@ -50,6 +52,7 @@ export default function DailyLogCard({
   logDate,
   userId,
   existingLog,
+  projects = [],
   onSaved,
   compact = false,
   defaultExpanded = false,
@@ -66,6 +69,9 @@ export default function DailyLogCard({
     existingLog?.blocker_category || "ninguno"
   );
   const [notes, setNotes] = useState(existingLog?.notes || "");
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    existingLog?.project_id || item.projectId || ""
+  );
   const [extraTitle, setExtraTitle] = useState(
     existingLog?.extra_task_title || item.title || ""
   );
@@ -89,11 +95,12 @@ export default function DailyLogCard({
     setReason(existingLog?.reason || "");
     setBlocker(existingLog?.blocker_category || "ninguno");
     setNotes(existingLog?.notes || "");
+    setSelectedProjectId(existingLog?.project_id || item.projectId || "");
     setExtraTitle(existingLog?.extra_task_title || item.title || "");
     setAffectedFile(existingLog?.affected_file || item.affectedFile || "");
     setLinks(existingLog?.evidence_links || []);
     setFiles(existingLog?.evidence_files || []);
-  }, [existingLog, logDate, isFutureDate, item.title, item.affectedFile]);
+  }, [existingLog, logDate, isFutureDate, item.projectId, item.title, item.affectedFile]);
 
   const isExtra = item.kind === "extra" || Boolean(existingLog?.is_extra);
   const itemHref =
@@ -111,7 +118,7 @@ export default function DailyLogCard({
       const formData = new FormData();
       formData.append("file", file);
       formData.append("bucket", "log-evidences");
-      formData.append("folder", `${item.projectId || "general"}/${userId}`);
+      formData.append("folder", `${(isExtra ? selectedProjectId : item.projectId) || "general"}/${userId}`);
       const saved = await apiFetch<{ path: string; fileName: string; size: number }>(
         "/api/uploads",
         { method: "POST", body: formData }
@@ -134,25 +141,52 @@ export default function DailyLogCard({
   };
 
   const handleAddLink = () => {
-    if (!safeUrl(linkUrl)) {
-      toast.error("Enlace inválido", "Debe iniciar con https:// o http://");
+    const normalized = normalizeEvidenceUrl(linkUrl);
+    if (!normalized) {
+      toast.error("Enlace inválido", "Ingresa una URL válida (ej. https://enlace.com o www.enlace.com).");
       return;
     }
     setLinks((prev) => [
       ...prev,
-      { label: linkLabel.trim() || linkUrl.trim(), url: linkUrl.trim() },
+      { label: linkLabel.trim() || normalized, url: normalized },
     ]);
     setLinkLabel("");
     setLinkUrl("");
+    setErrorMsg("");
+  };
+
+  const handleLinkKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleAddLink();
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
+    let effectiveLinks = links;
+    if (linkUrl.trim()) {
+      const normalized = normalizeEvidenceUrl(linkUrl);
+      if (!normalized) {
+        setErrorMsg("El enlace de evidencia no es válido. Usa https://enlace.com o www.enlace.com.");
+        return;
+      }
+      effectiveLinks = [
+        ...links,
+        { label: linkLabel.trim() || normalized, url: normalized },
+      ];
+    } else if (linkLabel.trim()) {
+      setErrorMsg("Ingresaste una etiqueta de enlace sin URL. Agrega el enlace o deja ambos campos vacíos.");
+      return;
+    }
+
+    const effectiveProjectId = isExtra ? selectedProjectId || null : item.projectId;
+
     const parsed = dailyLogSchema.safeParse({
       is_extra: isExtra,
-      project_id: item.projectId,
+      project_id: effectiveProjectId,
       task_id: item.taskId,
       deliverable_id: item.deliverableId,
       extra_task_title: isExtra ? extraTitle : "",
@@ -162,7 +196,7 @@ export default function DailyLogCard({
       reason,
       blocker_category: blocker,
       notes,
-      evidence_links: links,
+      evidence_links: effectiveLinks,
     });
 
     if (!parsed.success) {
@@ -182,6 +216,7 @@ export default function DailyLogCard({
         evidence_files: files,
         ...(isExtra
           ? {
+              project_id: effectiveProjectId,
               extra_task_title: parsed.data.extra_task_title,
               affected_file: parsed.data.affected_file,
             }
@@ -199,7 +234,7 @@ export default function DailyLogCard({
           method: "POST",
           body: JSON.stringify({
             is_extra: isExtra,
-            project_id: item.projectId,
+            project_id: effectiveProjectId,
             task_id: item.taskId,
             deliverable_id: item.deliverableId,
             log_date: logDate,
@@ -209,6 +244,9 @@ export default function DailyLogCard({
         toast.success("Reporte guardado", isExtra ? extraTitle : item.title);
       }
 
+      setLinks(parsed.data.evidence_links);
+      setLinkLabel("");
+      setLinkUrl("");
       setExpanded(false);
       onSaved();
     } catch (err) {
@@ -240,6 +278,9 @@ export default function DailyLogCard({
   // Vista compacta para tareas/entregables ya reportados dentro de la pestaña "Tareas"
   if (compact && existingLog && !expanded) {
     const commentCount = existingLog.comments?.length || 0;
+    const evidenceCount =
+      (existingLog.evidence_files?.length || 0) +
+      (existingLog.evidence_links?.length || 0);
     return (
       <div className="card-flat px-3.5 py-2.5 bg-neutral-50/70 dark:bg-[#0E1715]/40 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
@@ -277,6 +318,15 @@ export default function DailyLogCard({
           <span className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate max-w-[180px]">
             {item.projectTitle}
           </span>
+          {evidenceCount > 0 && (
+            <span
+              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-neutral-600 dark:text-neutral-300 text-[10px] font-mono-tech"
+              title={`${evidenceCount} evidencia(s) adjunta(s)`}
+            >
+              <AppIcon name="link" size={12} className="text-[#10B981]" />
+              {evidenceCount}
+            </span>
+          )}
           {commentCount > 0 && (
             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 border border-[#0F5C4D]/30 bg-[#0F5C4D]/[0.06] text-[#0F5C4D] dark:text-emerald-400 text-[10px] font-mono-tech">
               <AppIcon name="chat_bubble" size={12} />
@@ -350,9 +400,9 @@ export default function DailyLogCard({
             </p>
           )}
           {isExtra && (existingLog?.affected_file || item.affectedFile) && (
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-cyan-800 dark:text-cyan-300 break-all">
+            <p className="flex items-center gap-1.5 text-[11px] font-mono-tech text-cyan-800 dark:text-cyan-300 break-all">
               <AppIcon name="folder_open" size={14} className="shrink-0" />
-              {existingLog?.affected_file || item.affectedFile}
+              <span>{existingLog?.affected_file || item.affectedFile}</span>
             </p>
           )}
           {mode !== "log" && item.description && (
@@ -361,9 +411,9 @@ export default function DailyLogCard({
             </p>
           )}
           {existingLog?.edited_at && (
-            <p className="inline-flex items-center gap-1 text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-              <AppIcon name="history" size={12} />
-              Editado el {formatDateTime(existingLog.edited_at)}
+            <p className="flex items-center gap-1 text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+              <AppIcon name="history" size={12} className="shrink-0" />
+              <span>Editado el {formatDateTime(existingLog.edited_at)}</span>
             </p>
           )}
         </div>
@@ -451,10 +501,11 @@ export default function DailyLogCard({
                     href={safeUrl(l.url) || "#"}
                     target="_blank"
                     rel="noopener noreferrer"
+                    title={l.url}
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#10B981] transition"
                   >
                     <AppIcon name="link" size={14} className="text-[#10B981]" />
-                    <span className="max-w-[180px] truncate">{l.label}</span>
+                    <span className="max-w-[240px] truncate">{l.label}</span>
                   </a>
                 ))}
               </div>
@@ -495,16 +546,33 @@ export default function DailyLogCard({
           className="px-4 pb-4 pt-3 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/70 dark:bg-[#0E1715]/40 space-y-4"
         >
           {isExtra && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="label-tech">Tarea o actividad realizada</label>
-                <input
-                  type="text"
-                  required
-                  value={extraTitle}
-                  onChange={(e) => setExtraTitle(e.target.value)}
-                  className="input-field text-xs"
-                />
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="label-tech">Tarea o actividad realizada</label>
+                  <input
+                    type="text"
+                    required
+                    value={extraTitle}
+                    onChange={(e) => setExtraTitle(e.target.value)}
+                    className="input-field text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="label-tech">Proyecto (opcional)</label>
+                  <select
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId(e.target.value)}
+                    className="input-field pl-2.5 pr-8 text-xs"
+                  >
+                    <option value="">Trabajo general / sin proyecto</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.client_name ? `${p.client_name} · ${p.title}` : p.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div>
                 <label className="label-tech">Archivo o carpeta manipulado</label>
@@ -577,7 +645,7 @@ export default function DailyLogCard({
                 <select
                   value={blocker}
                   onChange={(e) => setBlocker(e.target.value as BlockerCategory)}
-                  className="input-field text-xs"
+                  className="input-field pl-2.5 pr-8 text-xs"
                 >
                   {Object.entries(BLOCKER_CATEGORY_LABEL).map(([k, label]) => (
                     <option key={k} value={k}>
@@ -620,14 +688,17 @@ export default function DailyLogCard({
                   type="text"
                   value={linkLabel}
                   onChange={(e) => setLinkLabel(e.target.value)}
+                  onKeyDown={handleLinkKeyDown}
                   placeholder="Etiqueta"
                   className="input-field py-1.5 text-xs w-28"
                 />
                 <input
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   value={linkUrl}
                   onChange={(e) => setLinkUrl(e.target.value)}
-                  placeholder="https://enlace-evidencia…"
+                  onKeyDown={handleLinkKeyDown}
+                  placeholder="https://enlace… o www.enlace.com"
                   className="input-field py-1.5 text-xs flex-1 min-w-[140px]"
                 />
                 <button
@@ -675,6 +746,7 @@ export default function DailyLogCard({
                       href={safeUrl(l.url) || "#"}
                       target="_blank"
                       rel="noopener noreferrer"
+                      title={l.url}
                       className="hover:underline max-w-[160px] truncate"
                     >
                       {l.label}

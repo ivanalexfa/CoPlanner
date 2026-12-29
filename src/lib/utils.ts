@@ -39,11 +39,33 @@ export function formatDateTime(dateStr?: string | null): string {
   });
 }
 
-export function safeUrl(url?: string | null): string | null {
+export function normalizeEvidenceUrl(url?: string | null): string | null {
   if (!url) return null;
   const trimmed = url.trim();
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return null;
+  if (!trimmed) return null;
+
+  let candidate = trimmed;
+  if (!/^https?:\/\//i.test(candidate)) {
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(candidate)) {
+      candidate = `https://${candidate}`;
+    } else {
+      return null;
+    }
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function safeUrl(url?: string | null): string | null {
+  return normalizeEvidenceUrl(url);
 }
 
 export function generateId(): string {

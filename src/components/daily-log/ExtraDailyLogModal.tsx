@@ -6,7 +6,7 @@ import { useToast } from "@/components/layout/ToastProvider";
 import Modal from "@/components/ui/Modal";
 import { dailyLogSchema } from "@/lib/schemas";
 import { BLOCKER_CATEGORY_LABEL, OUTCOME_META } from "@/lib/domain";
-import { getTodayISO, safeUrl } from "@/lib/utils";
+import { getTodayISO, normalizeEvidenceUrl } from "@/lib/utils";
 import type {
   BlockerCategory,
   DailyLogOutcome,
@@ -21,6 +21,7 @@ interface ExtraDailyLogModalProps {
   onClose: () => void;
   onSaved: () => void;
   defaultDate: string;
+  defaultProjectId?: string;
   userId: string;
   projects: Pick<Project, "id" | "title" | "client_name">[];
 }
@@ -30,6 +31,7 @@ export default function ExtraDailyLogModal({
   onClose,
   onSaved,
   defaultDate,
+  defaultProjectId = "",
   userId,
   projects,
 }: ExtraDailyLogModalProps) {
@@ -37,7 +39,7 @@ export default function ExtraDailyLogModal({
   const todayISO = getTodayISO();
 
   const [logDate, setLogDate] = useState(defaultDate || todayISO);
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState(defaultProjectId);
   const [extraTaskTitle, setExtraTaskTitle] = useState("");
   const [affectedFile, setAffectedFile] = useState("");
   const [outcome, setOutcome] = useState<DailyLogOutcome>("cumplido");
@@ -55,7 +57,7 @@ export default function ExtraDailyLogModal({
   useEffect(() => {
     if (!open) return;
     setLogDate(defaultDate || todayISO);
-    setProjectId("");
+    setProjectId(defaultProjectId || "");
     setExtraTaskTitle("");
     setAffectedFile("");
     setOutcome("cumplido");
@@ -67,7 +69,7 @@ export default function ExtraDailyLogModal({
     setLinkLabel("");
     setLinkUrl("");
     setErrorMsg("");
-  }, [open, defaultDate, todayISO]);
+  }, [open, defaultDate, defaultProjectId, todayISO]);
 
   if (!open) return null;
 
@@ -110,21 +112,46 @@ export default function ExtraDailyLogModal({
   };
 
   const handleAddLink = () => {
-    if (!safeUrl(linkUrl)) {
-      toast.error("Enlace inválido", "Debe iniciar con https:// o http://");
+    const normalized = normalizeEvidenceUrl(linkUrl);
+    if (!normalized) {
+      toast.error("Enlace inválido", "Ingresa una URL válida (ej. https://enlace.com o www.enlace.com).");
       return;
     }
     setLinks((prev) => [
       ...prev,
-      { label: linkLabel.trim() || linkUrl.trim(), url: linkUrl.trim() },
+      { label: linkLabel.trim() || normalized, url: normalized },
     ]);
     setLinkLabel("");
     setLinkUrl("");
+    setErrorMsg("");
+  };
+
+  const handleLinkKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleAddLink();
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
+
+    let effectiveLinks = links;
+    if (linkUrl.trim()) {
+      const normalized = normalizeEvidenceUrl(linkUrl);
+      if (!normalized) {
+        setErrorMsg("El enlace de evidencia no es válido. Usa https://enlace.com o www.enlace.com.");
+        return;
+      }
+      effectiveLinks = [
+        ...links,
+        { label: linkLabel.trim() || normalized, url: normalized },
+      ];
+    } else if (linkLabel.trim()) {
+      setErrorMsg("Ingresaste una etiqueta de enlace sin URL. Agrega el enlace o deja ambos campos vacíos.");
+      return;
+    }
 
     const parsed = dailyLogSchema.safeParse({
       is_extra: true,
@@ -138,7 +165,7 @@ export default function ExtraDailyLogModal({
       reason,
       blocker_category: blocker,
       notes,
-      evidence_links: links,
+      evidence_links: effectiveLinks,
     });
 
     if (!parsed.success) {
@@ -166,6 +193,9 @@ export default function ExtraDailyLogModal({
           evidence_files: files,
         }),
       });
+      setLinks(parsed.data.evidence_links);
+      setLinkLabel("");
+      setLinkUrl("");
       toast.success("Bitácora extra guardada", parsed.data.extra_task_title);
       onSaved();
       onClose();
@@ -182,7 +212,10 @@ export default function ExtraDailyLogModal({
       reason.trim() ||
       notes.trim() ||
       files.length > 0 ||
-      links.length > 0
+      links.length > 0 ||
+      linkLabel.trim() ||
+      linkUrl.trim() ||
+      (projectId && projectId !== (defaultProjectId || ""))
   );
 
   return (
@@ -248,7 +281,7 @@ export default function ExtraDailyLogModal({
                 id="extra-project"
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
-                className="input-field text-xs"
+                className="input-field pl-2.5 pr-8 text-xs"
               >
                 <option value="">Trabajo general / sin proyecto</option>
                 {projects.map((p) => (
@@ -257,6 +290,9 @@ export default function ExtraDailyLogModal({
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
+                Si seleccionas un proyecto, esta bitácora aparecerá también en sus entregas y bitácoras.
+              </p>
             </div>
           </div>
 
@@ -345,7 +381,7 @@ export default function ExtraDailyLogModal({
                   id="extra-blocker"
                   value={blocker}
                   onChange={(e) => setBlocker(e.target.value as BlockerCategory)}
-                  className="input-field text-xs"
+                  className="input-field pl-2.5 pr-8 text-xs"
                 >
                   {Object.entries(BLOCKER_CATEGORY_LABEL).map(([k, label]) => (
                     <option key={k} value={k}>
@@ -394,14 +430,17 @@ export default function ExtraDailyLogModal({
                 type="text"
                 value={linkLabel}
                 onChange={(e) => setLinkLabel(e.target.value)}
+                onKeyDown={handleLinkKeyDown}
                 placeholder="Etiqueta"
                 className="input-field py-1.5 text-xs w-full sm:w-32 shrink-0"
               />
               <input
-                type="url"
+                type="text"
+                inputMode="url"
                 value={linkUrl}
                 onChange={(e) => setLinkUrl(e.target.value)}
-                placeholder="https://enlace…"
+                onKeyDown={handleLinkKeyDown}
+                placeholder="https://enlace… o www.enlace.com"
                 className="input-field py-1.5 text-xs flex-1 min-w-0"
               />
               <button
@@ -443,9 +482,10 @@ export default function ExtraDailyLogModal({
                     className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] text-[11px]"
                   >
                     <a
-                      href={safeUrl(l.url) || "#"}
+                      href={normalizeEvidenceUrl(l.url) || "#"}
                       target="_blank"
                       rel="noopener noreferrer"
+                      title={l.url}
                       className="hover:underline max-w-[160px] truncate"
                     >
                       {l.label}

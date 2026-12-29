@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dailyLogSchema } from "@/lib/schemas";
+import { normalizeEvidenceUrl } from "@/lib/utils";
 import {
   calculateProjectProgress,
   canDeleteDeliverable,
@@ -111,6 +112,45 @@ describe("Reglas de bitácora diaria", () => {
       reason: "Archivo bloqueado por otro usuario.",
     });
     expect(withReason.success).toBe(true);
+
+    const withProjectAndLinks = dailyLogSchema.safeParse({
+      is_extra: true,
+      project_id: UUID_1,
+      task_id: null,
+      extra_task_title: "Entrega de planos actualizados",
+      affected_file: "Nivel2.dwg",
+      log_date: "2026-12-29",
+      outcome: "cumplido",
+      evidence_links: [
+        { label: "Drive", url: "https://drive.google.com/file/d/abc123/view" },
+      ],
+    });
+    expect(withProjectAndLinks.success).toBe(true);
+  });
+});
+
+describe("Normalización de URLs de evidencia", () => {
+  it("acepta URLs con http/https y antepone https:// a dominios sin protocolo", () => {
+    expect(normalizeEvidenceUrl("https://drive.google.com/file/d/123")).toBe(
+      "https://drive.google.com/file/d/123"
+    );
+    expect(normalizeEvidenceUrl("http://192.168.1.31/docs")).toBe(
+      "http://192.168.1.31/docs"
+    );
+    expect(normalizeEvidenceUrl("www.ejemplo.com/ruta")).toBe(
+      "https://www.ejemplo.com/ruta"
+    );
+    expect(normalizeEvidenceUrl("drive.google.com/file/d/abc")).toBe(
+      "https://drive.google.com/file/d/abc"
+    );
+  });
+
+  it("rechaza URLs vacías, inválidas o con esquemas inseguros", () => {
+    expect(normalizeEvidenceUrl("")).toBeNull();
+    expect(normalizeEvidenceUrl("   ")).toBeNull();
+    expect(normalizeEvidenceUrl("javascript:alert(1)")).toBeNull();
+    expect(normalizeEvidenceUrl("solo texto")).toBeNull();
+    expect(normalizeEvidenceUrl("ftp://servidor.local/archivo")).toBeNull();
   });
 });
 

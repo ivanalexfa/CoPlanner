@@ -8,6 +8,7 @@ import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import BlockEditor from "@/components/editor/BlockEditor";
+import ExtraDailyLogModal from "@/components/daily-log/ExtraDailyLogModal";
 import {
   BLOCKER_CATEGORY_LABEL,
   calculateProjectProgress,
@@ -18,7 +19,7 @@ import {
   PROJECT_STATUS_META,
   TASK_STATUS_META,
 } from "@/lib/domain";
-import { formatDateTime, formatShortDate, getInitials, safeUrl } from "@/lib/utils";
+import { formatDateTime, formatShortDate, getInitials, getTodayISO, safeUrl } from "@/lib/utils";
 import type {
   DailyLog,
   DailyLogComment,
@@ -51,6 +52,7 @@ export default function ProjectDetailPage() {
     profile,
     isAdmin,
     profiles,
+    projects,
     pages,
     upsertPageLocal,
     refreshWorkspace,
@@ -84,6 +86,7 @@ export default function ProjectDetailPage() {
 
   // Nueva tarea (Admin)
   const [showNewTask, setShowNewTask] = useState(false);
+  const [extraModalOpen, setExtraModalOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDesc, setTaskDesc] = useState("");
   const [taskImp, setTaskImp] = useState<ImportanceLevel>("media");
@@ -351,6 +354,16 @@ export default function ProjectDetailPage() {
     });
   }, [logs, isAdmin, profile, logUserFilter, logOutcomeFilter, logDateFilter]);
 
+  const projectExtraLogs = useMemo(
+    () =>
+      logs.filter(
+        (l) =>
+          Boolean(l.is_extra || !l.task_id) &&
+          (isAdmin || (profile && l.user_id === profile.id))
+      ),
+    [logs, isAdmin, profile]
+  );
+
   if (loading) {
     return (
       <div className="max-w-6xl mx-auto px-6 py-12 text-xs font-mono-tech uppercase text-neutral-400">
@@ -591,7 +604,7 @@ export default function ProjectDetailPage() {
         </button>
         <button type="button" role="tab" aria-selected={tab === "tareas"} onClick={() => changeTab("tareas")} className={tabClass("tareas")}>
           <AppIcon name="task_alt" size={16} className={`${tab === "tareas" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
-          Tareas y entregables ({tasks.length})
+          Tareas y entregables ({tasks.length + projectExtraLogs.length})
         </button>
         <button type="button" role="tab" aria-selected={tab === "bitacoras"} onClick={() => changeTab("bitacoras")} className={tabClass("bitacoras")}>
           <AppIcon name="history_edu" size={16} className={`${tab === "bitacoras" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
@@ -646,8 +659,16 @@ export default function ProjectDetailPage() {
       {/* Tab 2: Tareas y Entregables */}
       {tab === "tareas" && (
         <div className="space-y-5">
-          {isAdmin && (
-            <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setExtraModalOpen(true)}
+              className="btn-secondary"
+            >
+              <AppIcon name="add" size={16} />
+              Bitácora extra
+            </button>
+            {isAdmin && (
               <button
                 type="button"
                 onClick={() => setShowNewTask((v) => !v)}
@@ -656,8 +677,8 @@ export default function ProjectDetailPage() {
                 <AppIcon name={showNewTask ? "close" : "add"} size={16} />
                 {showNewTask ? "Cancelar" : "Nueva tarea principal"}
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
           {showNewTask && isAdmin && (
             <form onSubmit={handleCreateTask} className="card-flat p-5 space-y-4">
@@ -771,11 +792,11 @@ export default function ProjectDetailPage() {
             </form>
           )}
 
-          {tasks.length === 0 ? (
+          {tasks.length === 0 && projectExtraLogs.length === 0 ? (
             <div className="card-flat p-10 text-center text-xs text-neutral-400">
               {isAdmin
-                ? "No hay tareas principales en este proyecto todavía."
-                : "No tienes tareas asignadas en este proyecto."}
+                ? "No hay tareas principales ni entregas extra en este proyecto todavía."
+                : "No tienes tareas asignadas ni entregas extra en este proyecto."}
             </div>
           ) : (
             <div className="space-y-3">
@@ -882,6 +903,103 @@ export default function ProjectDetailPage() {
                   </div>
                 );
               })}
+
+              {projectExtraLogs.length > 0 && (
+                <section className="space-y-3 pt-4 border-t border-neutral-200 dark:border-[#263D37]">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-700 dark:text-neutral-200">
+                      Entregas extra (bitácoras) ({projectExtraLogs.length})
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => changeTab("bitacoras")}
+                      className="inline-flex items-center gap-1 text-[11px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
+                    >
+                      Ver en Bitácoras
+                      <AppIcon name="arrow_forward" size={14} />
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {projectExtraLogs.map((log) => {
+                      const outcome = OUTCOME_META[log.outcome];
+                      return (
+                        <article key={`extra-deliv-${log.id}`} className="card-flat p-4 space-y-2">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="space-y-1 min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold ${outcome.badgeClass}`}>
+                                  <AppIcon name={outcome.icon} size={14} />
+                                  {outcome.label}
+                                </span>
+                                <span className="inline-flex items-center px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase font-semibold bg-cyan-50 text-cyan-800 border-cyan-300 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-700">
+                                  Bitácora extra
+                                </span>
+                                <span className="text-sm font-bold text-neutral-950 dark:text-white">
+                                  {log.extra_task_title || "Bitácora extra"}
+                                </span>
+                              </div>
+                              <p className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
+                                {log.user?.full_name || log.user?.email || "Usuario"} ·{" "}
+                                {formatShortDate(log.log_date)}
+                              </p>
+                              {log.affected_file && (
+                                <p className="flex items-center gap-1.5 text-[11px] font-mono-tech text-cyan-800 dark:text-cyan-300 break-all">
+                                  <AppIcon name="folder_open" size={14} className="shrink-0" />
+                                  <span>{log.affected_file}</span>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {log.reason && (
+                            <p className="text-xs text-[#B91C1C] dark:text-red-300 bg-red-50/60 dark:bg-red-950/20 border border-red-200 dark:border-red-900 px-3 py-1.5">
+                              {log.reason}
+                            </p>
+                          )}
+
+                          {log.notes && (
+                            <p className="text-xs text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap">
+                              {log.notes}
+                            </p>
+                          )}
+
+                          {((log.evidence_files?.length ?? 0) > 0 ||
+                            (log.evidence_links?.length ?? 0) > 0) && (
+                            <div className="flex flex-wrap gap-2 pt-0.5">
+                              {(log.evidence_files ?? []).map((f) => (
+                                <a
+                                  key={f.path}
+                                  href={evidenceUrl(f.path)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#0F5C4D]"
+                                >
+                                  <AppIcon name="attach_file" size={14} className="text-[#0F5C4D] dark:text-emerald-400" />
+                                  <span className="max-w-[200px] truncate">{f.name}</span>
+                                </a>
+                              ))}
+                              {(log.evidence_links ?? []).map((l, idx) => (
+                                <a
+                                  key={`${l.url}-${idx}`}
+                                  href={safeUrl(l.url) || "#"}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={l.url}
+                                  className="inline-flex items-center gap-1.5 px-2 py-1 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] text-[11px] hover:border-[#10B981]"
+                                >
+                                  <AppIcon name="link" size={14} className="text-[#10B981]" />
+                                  <span className="max-w-[240px] truncate">{l.label}</span>
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
             </div>
           )}
         </div>
@@ -1004,9 +1122,9 @@ export default function ProjectDetailPage() {
                           )}
                         </div>
                         {isExtraLog && log.affected_file && (
-                          <p className="inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-cyan-800 dark:text-cyan-300 break-all">
+                          <p className="flex items-center gap-1.5 text-[11px] font-mono-tech text-cyan-800 dark:text-cyan-300 break-all">
                             <AppIcon name="folder_open" size={14} className="shrink-0" />
-                            {log.affected_file}
+                            <span>{log.affected_file}</span>
                           </p>
                         )}
                         <p className="text-[11px] text-neutral-500 font-mono-tech">
@@ -1059,10 +1177,11 @@ export default function ProjectDetailPage() {
                             href={safeUrl(l.url) || "#"}
                             target="_blank"
                             rel="noopener noreferrer"
+                            title={l.url}
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-neutral-200 dark:border-[#263D37] text-[11px] hover:border-[#0F5C4D]"
                           >
                             <AppIcon name="link" size={14} className="text-[#10B981]" />
-                            {l.label}
+                            <span className="max-w-[240px] truncate">{l.label}</span>
                           </a>
                         ))}
                       </div>
@@ -1202,6 +1321,17 @@ export default function ProjectDetailPage() {
             ))}
           </div>
         </div>
+      )}
+      {profile && (
+        <ExtraDailyLogModal
+          open={extraModalOpen}
+          onClose={() => setExtraModalOpen(false)}
+          onSaved={loadProject}
+          defaultDate={getTodayISO()}
+          defaultProjectId={project.id}
+          userId={profile.id}
+          projects={projects}
+        />
       )}
     </div>
   );
