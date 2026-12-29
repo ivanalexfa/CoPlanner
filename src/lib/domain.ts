@@ -403,6 +403,80 @@ export function filterAndSortDatabaseRows(
   });
 }
 
+export function isValidISODate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+export function normalizeOptionalISODate(
+  value: unknown
+): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (value === null || value === undefined) {
+    return { ok: true, value: null };
+  }
+  if (typeof value !== "string") {
+    return { ok: false, error: "Formato de fecha inválido (usa YYYY-MM-DD)." };
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return { ok: true, value: null };
+  }
+  if (!isValidISODate(trimmed)) {
+    return { ok: false, error: "La fecha ingresada no es válida." };
+  }
+  return { ok: true, value: trimmed };
+}
+
+export function getMinDueDate(
+  startDate?: string | null,
+  minFloor?: string | null
+): string | undefined {
+  const s = startDate && isValidISODate(startDate) ? startDate : null;
+  const f = minFloor && isValidISODate(minFloor) ? minFloor : null;
+  if (s && f) return s >= f ? s : f;
+  return s ?? f ?? undefined;
+}
+
+export function validateScheduleDates(params: {
+  startDate?: string | null;
+  dueDate?: string | null;
+  todayISO?: string;
+  forbidPastDue?: boolean;
+  startLabel?: string;
+  dueLabel?: string;
+}): { ok: true } | { ok: false; error: string } {
+  const startLabel = params.startLabel ?? "la fecha de inicio";
+  const dueLabel = params.dueLabel ?? "La fecha de entrega";
+  const start = params.startDate ? params.startDate.trim() : null;
+  const due = params.dueDate ? params.dueDate.trim() : null;
+
+  if (start && !isValidISODate(start)) {
+    return { ok: false, error: `La fecha de inicio no es válida.` };
+  }
+  if (due && !isValidISODate(due)) {
+    return { ok: false, error: `${dueLabel} no es válida.` };
+  }
+  if (start && due && due < start) {
+    return {
+      ok: false,
+      error: `${dueLabel} no puede ser anterior a ${startLabel.toLowerCase()}.`,
+    };
+  }
+  if (params.forbidPastDue && params.todayISO && due && due < params.todayISO) {
+    return {
+      ok: false,
+      error: `${dueLabel} no puede ser anterior al día de hoy.`,
+    };
+  }
+  return { ok: true };
+}
+
 export function canSubmitDailyLogForDate(
   logDate: string,
   outcome: DailyLogOutcome,

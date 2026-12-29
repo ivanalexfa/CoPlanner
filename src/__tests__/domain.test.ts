@@ -7,7 +7,11 @@ import {
   canEditDeliverableDeadline,
   canSubmitDailyLogForDate,
   filterAndSortDatabaseRows,
+  getMinDueDate,
   isItemOverdue,
+  isValidISODate,
+  normalizeOptionalISODate,
+  validateScheduleDates,
 } from "@/lib/domain";
 import type { DatabaseProperty, DatabaseRow } from "@/types/database";
 
@@ -260,5 +264,91 @@ describe("Reglas de fechas futuras y cálculo de atrasadas en Mi Día", () => {
     // Fecha pasada completada o reportada NO es atrasada
     expect(isItemOverdue("2026-12-27", TODAY, true, false)).toBe(false);
     expect(isItemOverdue("2026-12-27", TODAY, false, true)).toBe(false);
+  });
+});
+
+describe("Validación de rangos de fechas en proyectos, tareas y entregables", () => {
+  const TODAY = "2026-12-29";
+
+  it("valida existencia real en calendario gregoriano con isValidISODate", () => {
+    expect(isValidISODate("2026-12-29")).toBe(true);
+    expect(isValidISODate("2024-02-29")).toBe(true); // año bisiesto
+    expect(isValidISODate("2026-02-29")).toBe(false); // no bisiesto
+    expect(isValidISODate("2026-02-30")).toBe(false);
+    expect(isValidISODate("2026-13-01")).toBe(false);
+    expect(isValidISODate("29-12-2026")).toBe(false);
+    expect(isValidISODate("")).toBe(false);
+  });
+
+  it("normaliza fechas opcionales vacías a null y rechaza formatos inválidos", () => {
+    expect(normalizeOptionalISODate(null)).toEqual({ ok: true, value: null });
+    expect(normalizeOptionalISODate(undefined)).toEqual({ ok: true, value: null });
+    expect(normalizeOptionalISODate("")).toEqual({ ok: true, value: null });
+    expect(normalizeOptionalISODate("   ")).toEqual({ ok: true, value: null });
+    expect(normalizeOptionalISODate("2026-12-30")).toEqual({
+      ok: true,
+      value: "2026-12-30",
+    });
+    expect(normalizeOptionalISODate("2026-02-30").ok).toBe(false);
+    expect(normalizeOptionalISODate(12345).ok).toBe(false);
+  });
+
+  it("calcula el mínimo efectivo para la fecha de entrega con getMinDueDate", () => {
+    expect(getMinDueDate("2027-01-10", "2026-12-29")).toBe("2027-01-10");
+    expect(getMinDueDate("2026-12-01", "2026-12-29")).toBe("2026-12-29");
+    expect(getMinDueDate("2026-12-01", null)).toBe("2026-12-01");
+    expect(getMinDueDate(null, "2026-12-29")).toBe("2026-12-29");
+    expect(getMinDueDate(null, null)).toBeUndefined();
+    expect(getMinDueDate("", "")).toBeUndefined();
+  });
+
+  it("rechaza rangos invertidos y entregas anteriores a hoy cuando forbidPastDue es true", () => {
+    // Caso reportado por el usuario: 29 dic 2026 – 30 nov 2026
+    const inverted = validateScheduleDates({
+      startDate: "2026-12-29",
+      dueDate: "2026-11-30",
+      todayISO: TODAY,
+      forbidPastDue: true,
+    });
+    expect(inverted.ok).toBe(false);
+
+    // Entrega anterior al día de hoy en proyecto/tarea activa
+    const pastActive = validateScheduleDates({
+      startDate: null,
+      dueDate: "2026-12-01",
+      todayISO: TODAY,
+      forbidPastDue: true,
+    });
+    expect(pastActive.ok).toBe(false);
+
+    // Entrega anterior a hoy permitida si está cerrado (forbidPastDue: false)
+    expect(
+      validateScheduleDates({
+        startDate: "2026-11-01",
+        dueDate: "2026-11-30",
+        todayISO: TODAY,
+        forbidPastDue: false,
+      })
+    ).toEqual({ ok: true });
+
+    // Entrega igual a la fecha de inicio es válida
+    expect(
+      validateScheduleDates({
+        startDate: TODAY,
+        dueDate: TODAY,
+        todayISO: TODAY,
+        forbidPastDue: true,
+      })
+    ).toEqual({ ok: true });
+
+    // Fechas nulas son válidas
+    expect(
+      validateScheduleDates({
+        startDate: null,
+        dueDate: null,
+        todayISO: TODAY,
+        forbidPastDue: true,
+      })
+    ).toEqual({ ok: true });
   });
 });

@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { normalizeOptionalISODate, validateScheduleDates } from "@/lib/domain";
 import { notifyTaskAssignment } from "@/lib/notifications";
 import { publishEvent } from "@/lib/realtime";
+import { getTodayISO } from "@/lib/utils";
 
 export async function POST(
   request: Request,
@@ -26,6 +28,24 @@ export async function POST(
   const title = (body.title || "").trim();
   if (!title) {
     return NextResponse.json({ error: "El título es obligatorio." }, { status: 400 });
+  }
+
+  const startRes = normalizeOptionalISODate(body.start_date);
+  if (!startRes.ok) {
+    return NextResponse.json({ error: startRes.error }, { status: 400 });
+  }
+  const dueRes = normalizeOptionalISODate(body.due_date);
+  if (!dueRes.ok) {
+    return NextResponse.json({ error: dueRes.error }, { status: 400 });
+  }
+  const dateCheck = validateScheduleDates({
+    startDate: startRes.value,
+    dueDate: dueRes.value,
+    todayISO: getTodayISO(),
+    forbidPastDue: true,
+  });
+  if (!dateCheck.ok) {
+    return NextResponse.json({ error: dateCheck.error }, { status: 400 });
   }
 
   const projRes = await query<{ id: string; page_id: string; title: string }>(
@@ -60,8 +80,8 @@ export async function POST(
         title,
         (body.description || "").trim(),
         body.importance || "media",
-        body.start_date || null,
-        body.due_date || null,
+        startRes.value,
+        dueRes.value,
         body.reviewer_id || null,
         (body.observations || "").trim(),
         auth.user.id,

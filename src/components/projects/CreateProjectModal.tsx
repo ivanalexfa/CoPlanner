@@ -6,12 +6,14 @@ import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
 import Modal from "@/components/ui/Modal";
 import {
+  getMinDueDate,
   IMPORTANCE_META,
   PROJECT_PHASE_META,
   PROJECT_PLATFORM_META,
   PROJECT_STATUS_META,
+  validateScheduleDates,
 } from "@/lib/domain";
-import { getInitials } from "@/lib/utils";
+import { getInitials, getTodayISO } from "@/lib/utils";
 import type {
   ImportanceLevel,
   Project,
@@ -71,9 +73,23 @@ export default function CreateProjectModal({
     });
   };
 
+  const todayISO = getTodayISO();
+  const isClosedStatus = status === "completado" || status === "cancelado";
+  const minDueDate = getMinDueDate(startDate, isClosedStatus ? null : todayISO);
+  const dateCheck = validateScheduleDates({
+    startDate: startDate || null,
+    dueDate: dueDate || null,
+    todayISO,
+    forbidPastDue: !isClosedStatus,
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile || !title.trim()) return;
+    if (!dateCheck.ok) {
+      toast.error("Fechas inválidas", dateCheck.error);
+      return;
+    }
     setSaving(true);
     try {
       const members = Object.entries(selectedMembers).map(([userId, roleId]) => ({
@@ -309,7 +325,13 @@ export default function CreateProjectModal({
                 id="proj-start"
                 type="date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setStartDate(v);
+                  if (dueDate && v && dueDate < v) {
+                    setDueDate(getMinDueDate(v, isClosedStatus ? null : todayISO) || v);
+                  }
+                }}
                 className="input-field font-mono-tech text-xs"
               />
             </div>
@@ -320,12 +342,19 @@ export default function CreateProjectModal({
               <input
                 id="proj-due"
                 type="date"
+                min={minDueDate}
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 className="input-field font-mono-tech text-xs"
               />
             </div>
           </div>
+
+          {!dateCheck.ok && (
+            <p className="text-xs text-[#B91C1C] dark:text-red-400">
+              {dateCheck.error}
+            </p>
+          )}
 
           <div>
             <span className="label-tech">Asignar usuarios y rol por proyecto</span>
@@ -379,7 +408,11 @@ export default function CreateProjectModal({
             <button type="button" onClick={onClose} className="btn-secondary">
               Cancelar
             </button>
-            <button type="submit" disabled={saving} className="btn-primary">
+            <button
+              type="submit"
+              disabled={saving || !dateCheck.ok}
+              className="btn-primary disabled:opacity-50"
+            >
               {saving ? "Creando…" : "Crear proyecto"}
             </button>
           </div>

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { isProjectMember, requireAdmin, requireUser } from "@/lib/auth";
+import { normalizeOptionalISODate, validateScheduleDates } from "@/lib/domain";
 import { publishEvent } from "@/lib/realtime";
+import { getTodayISO } from "@/lib/utils";
 
 export async function GET(
   _request: Request,
@@ -144,6 +146,61 @@ export async function PATCH(
 
   const { projectId } = await context.params;
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const normalizedPatch: Record<string, unknown> = { ...body };
+
+  if ("start_date" in body || "due_date" in body) {
+    const existingRes = await query<{
+      start_date: string | null;
+      due_date: string | null;
+      status: string;
+    }>(
+      "SELECT start_date, due_date, status FROM public.projects WHERE id = $1",
+      [projectId]
+    );
+    const existing = existingRes.rows[0];
+    if (!existing) {
+      return NextResponse.json({ error: "Proyecto no encontrado." }, { status: 404 });
+    }
+
+    let nextStart = existing.start_date;
+    let nextDue = existing.due_date;
+
+    if ("start_date" in body) {
+      const startRes = normalizeOptionalISODate(body.start_date);
+      if (!startRes.ok) {
+        return NextResponse.json({ error: startRes.error }, { status: 400 });
+      }
+      nextStart = startRes.value;
+      normalizedPatch.start_date = startRes.value;
+    }
+
+    if ("due_date" in body) {
+      const dueRes = normalizeOptionalISODate(body.due_date);
+      if (!dueRes.ok) {
+        return NextResponse.json({ error: dueRes.error }, { status: 400 });
+      }
+      nextDue = dueRes.value;
+      normalizedPatch.due_date = dueRes.value;
+    }
+
+    const nextStatus =
+      typeof body.status === "string" ? body.status : existing.status;
+    const isClosed = nextStatus === "completado" || nextStatus === "cancelado";
+
+    const dateCheck = validateScheduleDates({
+      startDate: nextStart,
+      dueDate: nextDue,
+      todayISO: getTodayISO(),
+      forbidPastDue:
+        !isClosed &&
+        "due_date" in body &&
+        Boolean(nextDue && nextDue !== existing.due_date),
+    });
+    if (!dateCheck.ok) {
+      return NextResponse.json({ error: dateCheck.error }, { status: 400 });
+    }
+  }
+
   const nullableFields = new Set(["start_date", "due_date"]);
   const textFields = new Set([
     "title",
@@ -169,8 +226,8 @@ export async function PATCH(
   const params: unknown[] = [];
 
   for (const key of allowed) {
-    if (key in body) {
-      let val = body[key];
+    if (key in normalizedPatch) {
+      let val = normalizedPatch[key];
       if (nullableFields.has(key) && val === "") {
         val = null;
       } else if (textFields.has(key)) {

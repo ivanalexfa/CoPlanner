@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { canAccessTask, requireAdmin, requireUser } from "@/lib/auth";
+import { normalizeOptionalISODate, validateScheduleDates } from "@/lib/domain";
 import { publishEvent } from "@/lib/realtime";
+import { getTodayISO } from "@/lib/utils";
 
 export async function GET(
   _request: Request,
@@ -78,6 +80,46 @@ export async function PATCH(
     );
   }
 
+  const normalizedPatch: Record<string, unknown> = { ...body };
+  if ("start_date" in body || "due_date" in body) {
+    let nextStart: string | null = existing.start_date ?? null;
+    let nextDue: string | null = existing.due_date ?? null;
+
+    if ("start_date" in body) {
+      const startRes = normalizeOptionalISODate(body.start_date);
+      if (!startRes.ok) {
+        return NextResponse.json({ error: startRes.error }, { status: 400 });
+      }
+      nextStart = startRes.value;
+      normalizedPatch.start_date = startRes.value;
+    }
+
+    if ("due_date" in body) {
+      const dueRes = normalizeOptionalISODate(body.due_date);
+      if (!dueRes.ok) {
+        return NextResponse.json({ error: dueRes.error }, { status: 400 });
+      }
+      nextDue = dueRes.value;
+      normalizedPatch.due_date = dueRes.value;
+    }
+
+    const nextStatus =
+      typeof body.status === "string" ? body.status : existing.status;
+
+    const dateCheck = validateScheduleDates({
+      startDate: nextStart,
+      dueDate: nextDue,
+      todayISO: getTodayISO(),
+      forbidPastDue:
+        nextStatus !== "completada" &&
+        "due_date" in body &&
+        Boolean(nextDue && nextDue !== existing.due_date),
+    });
+    if (!dateCheck.ok) {
+      return NextResponse.json({ error: dateCheck.error }, { status: 400 });
+    }
+  }
+
   const nullableFields = new Set(["start_date", "due_date", "reviewer_id"]);
   const textFields = new Set(["title", "description", "observations"]);
   const allowed = [
@@ -93,8 +135,8 @@ export async function PATCH(
   const sets: string[] = [];
   const params: unknown[] = [];
   for (const key of allowed) {
-    if (key in body) {
-      let val = body[key];
+    if (key in normalizedPatch) {
+      let val = normalizedPatch[key];
       if (nullableFields.has(key) && val === "") {
         val = null;
       } else if (textFields.has(key)) {

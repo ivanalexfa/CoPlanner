@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { isProjectMember, requireUser } from "@/lib/auth";
+import { isValidISODate } from "@/lib/domain";
 import { notifyDeliverableAssignment } from "@/lib/notifications";
 import { publishEvent } from "@/lib/realtime";
+import { getTodayISO } from "@/lib/utils";
 
 export async function POST(
   request: Request,
@@ -47,9 +49,22 @@ export async function POST(
   };
 
   const title = (body.title || "").trim();
-  if (!title || !body.target_date) {
+  const targetDate = typeof body.target_date === "string" ? body.target_date.trim() : "";
+  if (!title || !targetDate) {
     return NextResponse.json(
       { error: "Título y fecha objetivo son obligatorios." },
+      { status: 400 }
+    );
+  }
+  if (!isValidISODate(targetDate)) {
+    return NextResponse.json(
+      { error: "La fecha objetivo no es válida (usa YYYY-MM-DD)." },
+      { status: 400 }
+    );
+  }
+  if (targetDate < getTodayISO()) {
+    return NextResponse.json(
+      { error: "La fecha objetivo del entregable no puede ser anterior al día de hoy." },
       { status: 400 }
     );
   }
@@ -65,7 +80,7 @@ export async function POST(
       task.project_id,
       title,
       (body.description || "").trim(),
-      body.target_date,
+      targetDate,
       body.importance || "media",
       assigneeId,
       isAdmin,

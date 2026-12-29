@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/auth";
+import { normalizeOptionalISODate, validateScheduleDates } from "@/lib/domain";
 import { notifyProjectAssignment } from "@/lib/notifications";
 import { publishEvent } from "@/lib/realtime";
+import { getTodayISO } from "@/lib/utils";
 
 export async function GET() {
   const auth = await requireUser();
@@ -95,6 +97,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "El título es obligatorio." }, { status: 400 });
   }
 
+  const startRes = normalizeOptionalISODate(body.start_date);
+  if (!startRes.ok) {
+    return NextResponse.json({ error: startRes.error }, { status: 400 });
+  }
+  const dueRes = normalizeOptionalISODate(body.due_date);
+  if (!dueRes.ok) {
+    return NextResponse.json({ error: dueRes.error }, { status: 400 });
+  }
+  const status = body.status || "planificacion";
+  const isClosed = status === "completado" || status === "cancelado";
+  const dateCheck = validateScheduleDates({
+    startDate: startRes.value,
+    dueDate: dueRes.value,
+    todayISO: getTodayISO(),
+    forbidPastDue: !isClosed,
+  });
+  if (!dateCheck.ok) {
+    return NextResponse.json({ error: dateCheck.error }, { status: 400 });
+  }
+
   const phase = body.phase === "ejecucion" ? "ejecucion" : "diseno";
   const platform =
     body.platform && ["revit", "cad", "revit_cad", "otro"].includes(body.platform)
@@ -125,10 +147,10 @@ export async function POST(request: Request) {
           platform,
           (body.activity || "").trim(),
           (body.status_note || "").trim(),
-          body.status || "planificacion",
+          status,
           body.importance || "media",
-          body.start_date || null,
-          body.due_date || null,
+          startRes.value,
+          dueRes.value,
           auth.user.id,
         ]
       );

@@ -11,9 +11,12 @@ import BlockEditor from "@/components/editor/BlockEditor";
 import {
   canDeleteDeliverable,
   canEditDeliverableDeadline,
+  getMinDueDate,
   IMPORTANCE_META,
+  isValidISODate,
   OUTCOME_META,
   TASK_STATUS_META,
+  validateScheduleDates,
 } from "@/lib/domain";
 import { formatShortDate, getTodayISO } from "@/lib/utils";
 import type {
@@ -78,8 +81,28 @@ export default function TaskDetailPage() {
   const isAssignedToTask = profile ? assignees.includes(profile.id) : false;
   const canCreateDeliverable = isAdmin || isAssignedToTask;
 
+  const todayISO = getTodayISO();
+
   const updateTask = async (patch: Partial<Task>) => {
     if (!task) return;
+    if ("start_date" in patch || "due_date" in patch) {
+      const nextStart = "start_date" in patch ? patch.start_date : task.start_date;
+      const nextDue = "due_date" in patch ? patch.due_date : task.due_date;
+      const nextStatus = patch.status ?? task.status;
+      const dateCheck = validateScheduleDates({
+        startDate: nextStart || null,
+        dueDate: nextDue || null,
+        todayISO,
+        forbidPastDue:
+          nextStatus !== "completada" &&
+          "due_date" in patch &&
+          Boolean(nextDue && nextDue !== task.due_date),
+      });
+      if (!dateCheck.ok) {
+        toast.error("Fechas inválidas", dateCheck.error);
+        return;
+      }
+    }
     try {
       await apiFetch(`/api/tasks/${task.id}`, {
         method: "PATCH",
@@ -95,6 +118,13 @@ export default function TaskDetailPage() {
   const handleAddDeliverable = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile || !task || !newTitle.trim()) return;
+    if (!isValidISODate(newDate) || newDate < todayISO) {
+      toast.error(
+        "Fecha inválida",
+        "La fecha objetivo del entregable no puede ser anterior al día de hoy."
+      );
+      return;
+    }
     try {
       const { deliverable: data } = await apiFetch<{ deliverable: Deliverable }>(
         `/api/tasks/${task.id}/deliverables`,
@@ -117,6 +147,17 @@ export default function TaskDetailPage() {
   };
 
   const handleUpdateDeliverableDate = async (d: Deliverable, nextDate: string) => {
+    if (!isValidISODate(nextDate)) {
+      toast.error("Fecha inválida", "Selecciona una fecha válida.");
+      return;
+    }
+    if (d.status !== "cumplido" && nextDate !== d.target_date && nextDate < todayISO) {
+      toast.error(
+        "Fecha inválida",
+        "La fecha objetivo del entregable no puede ser anterior al día de hoy."
+      );
+      return;
+    }
     try {
       await apiFetch(`/api/deliverables/${d.id}`, {
         method: "PATCH",
@@ -306,6 +347,7 @@ export default function TaskDetailPage() {
             <input
               type="date"
               disabled={!isAdmin}
+              max={task.due_date || undefined}
               value={task.start_date || ""}
               onChange={(e) => updateTask({ start_date: e.target.value || null })}
               className="input-field py-1.5 text-xs font-mono-tech disabled:opacity-60"
@@ -326,6 +368,10 @@ export default function TaskDetailPage() {
             <input
               type="date"
               disabled={!isAdmin}
+              min={getMinDueDate(
+                task.start_date,
+                task.status === "completada" ? null : todayISO
+              )}
               value={task.due_date || ""}
               onChange={(e) => updateTask({ due_date: e.target.value || null })}
               className="input-field py-1.5 text-xs font-mono-tech disabled:opacity-60"
@@ -396,6 +442,7 @@ export default function TaskDetailPage() {
                     {editableDate ? (
                       <input
                         type="date"
+                        min={d.status === "cumplido" ? undefined : todayISO}
                         value={d.target_date}
                         onChange={(e) => handleUpdateDeliverableDate(d, e.target.value)}
                         className="input-field py-1 text-[11px] font-mono-tech w-36"
@@ -438,6 +485,7 @@ export default function TaskDetailPage() {
               <input
                 type="date"
                 required
+                min={todayISO}
                 value={newDate}
                 onChange={(e) => setNewDate(e.target.value)}
                 className="input-field text-xs font-mono-tech"

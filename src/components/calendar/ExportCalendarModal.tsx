@@ -264,8 +264,12 @@ export default function ExportCalendarModal({
                   type="date"
                   value={startDate}
                   onChange={(e) => {
+                    const nextVal = e.target.value;
                     setPreset("custom");
-                    setStartDate(e.target.value);
+                    setStartDate(nextVal);
+                    if (endDate && nextVal && endDate < nextVal) {
+                      setEndDate(nextVal);
+                    }
                     setErrorMsg("");
                   }}
                   required
@@ -278,6 +282,7 @@ export default function ExportCalendarModal({
                 </label>
                 <input
                   type="date"
+                  min={startDate || undefined}
                   value={endDate}
                   onChange={(e) => {
                     setPreset("custom");

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import { useToast } from "@/components/layout/ToastProvider";
 import Modal from "@/components/ui/Modal";
-import { IMPORTANCE_META } from "@/lib/domain";
+import { getMinDueDate, IMPORTANCE_META, validateScheduleDates } from "@/lib/domain";
 import { getTodayISO } from "@/lib/utils";
 import type { ImportanceLevel, Profile, Task } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
@@ -45,18 +45,28 @@ export default function CreateCalendarTaskModal({
 
   useEffect(() => {
     if (!open) return;
+    const todayISO = getTodayISO();
     setProjectId(defaultProjectId || projects[0]?.id || "");
     setTitle("");
     setDescription("");
     setImportance("media");
     setStartDate("");
-    setDueDate(defaultDate || getTodayISO());
+    setDueDate(defaultDate && defaultDate >= todayISO ? defaultDate : todayISO);
     setReviewerId("");
     setObservations("");
     setAssigneeIds(defaultAssigneeId ? [defaultAssigneeId] : []);
   }, [open, defaultDate, defaultProjectId, defaultAssigneeId, projects]);
 
   if (!open) return null;
+
+  const todayISO = getTodayISO();
+  const minDueDate = getMinDueDate(startDate, todayISO);
+  const dateCheck = validateScheduleDates({
+    startDate: startDate || null,
+    dueDate: dueDate || null,
+    todayISO,
+    forbidPastDue: true,
+  });
 
   const toggleAssignee = (uid: string) => {
     setAssigneeIds((prev) =>
@@ -67,6 +77,10 @@ export default function CreateCalendarTaskModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectId || !title.trim()) return;
+    if (!dateCheck.ok) {
+      toast.error("Fechas inválidas", dateCheck.error);
+      return;
+    }
     setSaving(true);
     try {
       const { task } = await apiFetch<{ task: Task }>(
@@ -205,7 +219,13 @@ export default function CreateCalendarTaskModal({
                   id="cal-task-start"
                   type="date"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setStartDate(v);
+                    if (dueDate && v && dueDate < v) {
+                      setDueDate(getMinDueDate(v, todayISO) || v);
+                    }
+                  }}
                   className="input-field text-xs font-mono-tech"
                 />
               </div>
@@ -216,6 +236,7 @@ export default function CreateCalendarTaskModal({
                 <input
                   id="cal-task-due"
                   type="date"
+                  min={minDueDate}
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
                   className="input-field text-xs font-mono-tech"
@@ -240,6 +261,12 @@ export default function CreateCalendarTaskModal({
                 </select>
               </div>
             </div>
+
+            {!dateCheck.ok && (
+              <p className="text-xs text-[#B91C1C] dark:text-red-400">
+                {dateCheck.error}
+              </p>
+            )}
 
             <div>
               <span className="label-tech">Asignar colaboradores</span>
@@ -296,7 +323,11 @@ export default function CreateCalendarTaskModal({
               <button type="button" onClick={onClose} className="btn-secondary">
                 Cancelar
               </button>
-              <button type="submit" disabled={saving} className="btn-primary">
+              <button
+                type="submit"
+                disabled={saving || !dateCheck.ok}
+                className="btn-primary disabled:opacity-50"
+              >
                 {saving ? "Creando…" : "Crear tarea"}
               </button>
             </div>

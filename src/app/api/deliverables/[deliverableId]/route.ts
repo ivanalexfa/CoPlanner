@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { canAccessDeliverable, requireUser } from "@/lib/auth";
-import { canDeleteDeliverable, canEditDeliverableDeadline } from "@/lib/domain";
+import { canDeleteDeliverable, canEditDeliverableDeadline, isValidISODate } from "@/lib/domain";
 import { publishEvent } from "@/lib/realtime";
+import { getTodayISO } from "@/lib/utils";
 import type { Deliverable } from "@/types/database";
 
 export async function PATCH(
@@ -41,6 +42,25 @@ export async function PATCH(
         { status: 403 }
       );
     }
+
+    const nextDate = typeof body.target_date === "string" ? body.target_date.trim() : "";
+    if (!isValidISODate(nextDate)) {
+      return NextResponse.json(
+        { error: "La fecha objetivo no es válida (usa YYYY-MM-DD)." },
+        { status: 400 }
+      );
+    }
+    if (
+      nextDate !== existing.target_date &&
+      existing.status !== "cumplido" &&
+      nextDate < getTodayISO()
+    ) {
+      return NextResponse.json(
+        { error: "La fecha objetivo del entregable no puede ser anterior al día de hoy." },
+        { status: 400 }
+      );
+    }
+    body.target_date = nextDate;
   }
 
   const allowedKeys = ["title", "description", "target_date", "importance", "status"];

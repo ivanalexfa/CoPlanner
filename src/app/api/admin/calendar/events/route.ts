@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { isValidISODate } from "@/lib/domain";
 import { publishEvent } from "@/lib/realtime";
 
 const VALID_TYPES = new Set([
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
   if (!title) {
     return NextResponse.json({ error: "El título es obligatorio." }, { status: 400 });
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+  if (!isValidISODate(startDate) || !isValidISODate(endDate)) {
     return NextResponse.json({ error: "Fechas inválidas (usa YYYY-MM-DD)." }, { status: 400 });
   }
   if (endDate < startDate) {

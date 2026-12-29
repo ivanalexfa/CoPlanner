@@ -12,12 +12,14 @@ import ExtraDailyLogModal from "@/components/daily-log/ExtraDailyLogModal";
 import {
   BLOCKER_CATEGORY_LABEL,
   calculateProjectProgress,
+  getMinDueDate,
   IMPORTANCE_META,
   OUTCOME_META,
   PROJECT_PHASE_META,
   PROJECT_PLATFORM_META,
   PROJECT_STATUS_META,
   TASK_STATUS_META,
+  validateScheduleDates,
 } from "@/lib/domain";
 import { formatDateTime, formatShortDate, getInitials, getTodayISO, safeUrl } from "@/lib/utils";
 import type {
@@ -200,8 +202,29 @@ export default function ProjectDetailPage() {
     [pages, projectId, project?.page_id]
   );
 
+  const todayISO = getTodayISO();
+
   const updateProject = async (patch: Partial<Project>) => {
     if (!project) return;
+    if ("start_date" in patch || "due_date" in patch) {
+      const nextStart = "start_date" in patch ? patch.start_date : project.start_date;
+      const nextDue = "due_date" in patch ? patch.due_date : project.due_date;
+      const nextStatus = patch.status ?? project.status;
+      const isClosed = nextStatus === "completado" || nextStatus === "cancelado";
+      const dateCheck = validateScheduleDates({
+        startDate: nextStart || null,
+        dueDate: nextDue || null,
+        todayISO,
+        forbidPastDue:
+          !isClosed &&
+          "due_date" in patch &&
+          Boolean(nextDue && nextDue !== project.due_date),
+      });
+      if (!dateCheck.ok) {
+        toast.error("Fechas inválidas", dateCheck.error);
+        return;
+      }
+    }
     try {
       await apiFetch(`/api/projects/${project.id}`, {
         method: "PATCH",
@@ -239,6 +262,16 @@ export default function ProjectDetailPage() {
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile || !project || !taskTitle.trim()) return;
+    const dateCheck = validateScheduleDates({
+      startDate: taskStart || null,
+      dueDate: taskDue || null,
+      todayISO,
+      forbidPastDue: true,
+    });
+    if (!dateCheck.ok) {
+      toast.error("Fechas inválidas", dateCheck.error);
+      return;
+    }
     try {
       const { task: created } = await apiFetch<{ task: Task }>(
         `/api/projects/${project.id}/tasks`,
@@ -566,6 +599,7 @@ export default function ProjectDetailPage() {
                 <span className="label-tech">Fecha de inicio</span>
                 <input
                   type="date"
+                  max={project.due_date || undefined}
                   value={project.start_date || ""}
                   onChange={(e) => updateProject({ start_date: e.target.value || null })}
                   className="input-field py-1.5 text-xs font-mono-tech"
@@ -575,6 +609,12 @@ export default function ProjectDetailPage() {
                 <span className="label-tech">Fecha de entrega</span>
                 <input
                   type="date"
+                  min={getMinDueDate(
+                    project.start_date,
+                    project.status === "completado" || project.status === "cancelado"
+                      ? null
+                      : todayISO
+                  )}
                   value={project.due_date || ""}
                   onChange={(e) => updateProject({ due_date: e.target.value || null })}
                   className="input-field py-1.5 text-xs font-mono-tech"
@@ -725,7 +765,13 @@ export default function ProjectDetailPage() {
                   <input
                     type="date"
                     value={taskStart}
-                    onChange={(e) => setTaskStart(e.target.value)}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setTaskStart(v);
+                      if (taskDue && v && taskDue < v) {
+                        setTaskDue(getMinDueDate(v, todayISO) || v);
+                      }
+                    }}
                     className="input-field text-xs font-mono-tech"
                   />
                 </div>
@@ -733,6 +779,7 @@ export default function ProjectDetailPage() {
                   <label className="label-tech">Fecha entrega</label>
                   <input
                     type="date"
+                    min={getMinDueDate(taskStart, todayISO)}
                     value={taskDue}
                     onChange={(e) => setTaskDue(e.target.value)}
                     className="input-field text-xs font-mono-tech"
@@ -749,6 +796,11 @@ export default function ProjectDetailPage() {
                   />
                 </div>
               </div>
+              {project.due_date && taskDue && taskDue > project.due_date && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                  Aviso: la entrega de la tarea supera la fecha de entrega del proyecto ({formatShortDate(project.due_date)}).
+                </p>
+              )}
               <textarea
                 rows={2}
                 value={taskDesc}
