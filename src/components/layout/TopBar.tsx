@@ -44,7 +44,7 @@ export default function TopBar({ onOpenMobileMenu }: TopBarProps) {
   };
 
   return (
-    <header className="h-16 sticky top-0 z-40 bg-white/95 dark:bg-[#14211E]/95 backdrop-blur-md border-b border-neutral-200 dark:border-[#263D37] px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
+    <header className="h-16 sticky top-0 z-40 isolate bg-white dark:bg-[#14211E] border-b border-neutral-200 dark:border-[#263D37] px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"

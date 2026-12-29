@@ -28,6 +28,7 @@ const reducedMotion = () =>
 interface AnimState {
   n: number;
   vbW: number;
+  lastVbW?: number;
   curA: number;
   curG: number;
   cx: number;
@@ -130,8 +131,12 @@ export default function CoPlannerLogo({
         cur.setAttribute("opacity", String(s.curA * (blink ? 1 : 0)));
       }
       if (svg) {
-        svg.setAttribute("viewBox", `0 0 ${s.vbW} ${VB_H}`);
-        svg.setAttribute("width", String((s.vbW * height) / VB_H));
+        const vb = Math.round(s.vbW * 100) / 100;
+        if (vb !== s.lastVbW) {
+          s.lastVbW = vb;
+          svg.setAttribute("viewBox", `0 0 ${vb} ${VB_H}`);
+          svg.setAttribute("width", String((vb * height) / VB_H));
+        }
       }
 
       const settled =
@@ -145,8 +150,12 @@ export default function CoPlannerLogo({
         s.vbW = targetVbW;
         s.cx = targetCx;
         if (svg) {
-          svg.setAttribute("viewBox", `0 0 ${s.vbW} ${VB_H}`);
-          svg.setAttribute("width", String((s.vbW * height) / VB_H));
+          const vb = Math.round(s.vbW * 100) / 100;
+          if (vb !== s.lastVbW) {
+            s.lastVbW = vb;
+            svg.setAttribute("viewBox", `0 0 ${vb} ${VB_H}`);
+            svg.setAttribute("width", String((vb * height) / VB_H));
+          }
         }
         if (cur) {
           cur.setAttribute("opacity", String(s.curA));

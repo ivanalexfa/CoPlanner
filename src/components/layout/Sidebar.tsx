@@ -187,7 +187,7 @@ export default function Sidebar({
     <div className="h-full flex flex-col bg-white dark:bg-[#14211E] border-r border-neutral-200 dark:border-[#263D37]">
       {/* Logo y colapso */}
       <div
-        className={`h-16 flex items-center border-b border-neutral-200 dark:border-[#263D37] shrink-0 ${
+        className={`h-16 flex items-center border-b border-neutral-200 dark:border-[#263D37] shrink-0 overflow-hidden [contain:layout_paint] ${
           collapsed ? "justify-center px-2" : "justify-between px-3"
         }`}
       >
@@ -529,7 +529,7 @@ export default function Sidebar({
   return (
     <>
       <aside
-        className={`hidden md:block shrink-0 h-screen sticky top-0 transition-all duration-150 ${
+        className={`hidden md:block shrink-0 h-screen sticky top-0 z-30 overflow-hidden transition-[width] duration-150 ${
           collapsed ? "w-16" : "w-64"
         }`}
       >
