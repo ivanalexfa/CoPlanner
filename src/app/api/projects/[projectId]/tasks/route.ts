@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { query, withTransaction } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { normalizeOptionalISODate, validateScheduleDates } from "@/lib/domain";
+import {
+  DEFAULT_NEW_TASK_STATUS,
+  normalizeOptionalISODate,
+  TASK_KANBAN_COLUMNS,
+  validateScheduleDates,
+} from "@/lib/domain";
 import { notifyTaskAssignment } from "@/lib/notifications";
 import { publishEvent } from "@/lib/realtime";
 import { getTodayISO } from "@/lib/utils";
@@ -17,6 +22,7 @@ export async function POST(
   const body = (await request.json().catch(() => ({}))) as {
     title?: string;
     description?: string;
+    status?: string;
     importance?: string;
     start_date?: string | null;
     due_date?: string | null;
@@ -24,6 +30,12 @@ export async function POST(
     observations?: string;
     assignee_ids?: string[];
   };
+
+  const status =
+    typeof body.status === "string" &&
+    (TASK_KANBAN_COLUMNS as string[]).includes(body.status)
+      ? body.status
+      : DEFAULT_NEW_TASK_STATUS;
 
   const title = (body.title || "").trim();
   if (!title) {
@@ -71,14 +83,15 @@ export async function POST(
     );
 
     const taskRes = await client.query(
-      `INSERT INTO public.tasks (project_id, page_id, title, description, importance, start_date, due_date, reviewer_id, observations, created_by, position)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `INSERT INTO public.tasks (project_id, page_id, title, description, status, importance, start_date, due_date, reviewer_id, observations, created_by, position)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING *`,
       [
         projectId,
         pgRes.rows[0].id,
         title,
         (body.description || "").trim(),
+        status,
         body.importance || "media",
         startRes.value,
         dueRes.value,

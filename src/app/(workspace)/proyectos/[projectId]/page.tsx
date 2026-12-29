@@ -9,9 +9,11 @@ import { useToast } from "@/components/layout/ToastProvider";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import BlockEditor from "@/components/editor/BlockEditor";
 import ExtraDailyLogModal from "@/components/daily-log/ExtraDailyLogModal";
+import ProjectKanbanBoard from "@/components/projects/ProjectKanbanBoard";
 import {
   BLOCKER_CATEGORY_LABEL,
   calculateProjectProgress,
+  DEFAULT_NEW_TASK_STATUS,
   getMinDueDate,
   IMPORTANCE_META,
   OUTCOME_META,
@@ -41,7 +43,7 @@ import type {
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
 
-type TabKey = "documento" | "tareas" | "bitacoras" | "equipo";
+type TabKey = "documento" | "tareas" | "kanban" | "bitacoras" | "equipo";
 
 export default function ProjectDetailPage() {
   const params = useParams<{ projectId: string }>();
@@ -92,6 +94,7 @@ export default function ProjectDetailPage() {
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDesc, setTaskDesc] = useState("");
   const [taskImp, setTaskImp] = useState<ImportanceLevel>("media");
+  const [taskStatus, setTaskStatus] = useState<TaskStatus>(DEFAULT_NEW_TASK_STATUS);
   const [taskStart, setTaskStart] = useState("");
   const [taskDue, setTaskDue] = useState("");
   const [taskReviewer, setTaskReviewer] = useState("");
@@ -115,7 +118,7 @@ export default function ProjectDetailPage() {
 
   useEffect(() => {
     const t = searchParams.get("tab") as TabKey | null;
-    if (t && ["documento", "tareas", "bitacoras", "equipo"].includes(t)) {
+    if (t && ["documento", "tareas", "kanban", "bitacoras", "equipo"].includes(t)) {
       setTab(t);
     }
   }, [searchParams]);
@@ -280,6 +283,7 @@ export default function ProjectDetailPage() {
           body: JSON.stringify({
             title: taskTitle.trim(),
             description: taskDesc.trim(),
+            status: taskStatus,
             importance: taskImp,
             start_date: taskStart || null,
             due_date: taskDue || null,
@@ -291,6 +295,7 @@ export default function ProjectDetailPage() {
       );
       setTaskTitle("");
       setTaskDesc("");
+      setTaskStatus(DEFAULT_NEW_TASK_STATUS);
       setTaskStart("");
       setTaskDue("");
       setTaskReviewer("");
@@ -313,6 +318,42 @@ export default function ProjectDetailPage() {
       setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status } : t)));
     } catch (err) {
       toast.error("No se pudo cambiar el estado", (err as Error).message);
+    }
+  };
+
+  const handleMoveTask = async (
+    taskId: string,
+    nextStatus: TaskStatus,
+    nextPosition?: number
+  ) => {
+    const previous = tasks;
+    setTasks((prev) =>
+      prev
+        .map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                status: nextStatus,
+                position: nextPosition ?? t.position,
+              }
+            : t
+        )
+        .sort((a, b) => a.position - b.position)
+    );
+    try {
+      const payload: { status: TaskStatus; position?: number } = {
+        status: nextStatus,
+      };
+      if (typeof nextPosition === "number") {
+        payload.position = nextPosition;
+      }
+      await apiFetch(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      setTasks(previous);
+      toast.error("No se pudo mover la tarea", (err as Error).message);
     }
   };
 
@@ -646,6 +687,10 @@ export default function ProjectDetailPage() {
           <AppIcon name="task_alt" size={16} className={`${tab === "tareas" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Tareas y entregables ({tasks.length + projectExtraLogs.length})
         </button>
+        <button type="button" role="tab" aria-selected={tab === "kanban"} onClick={() => changeTab("kanban")} className={tabClass("kanban")}>
+          <AppIcon name="view_kanban" size={16} className={`${tab === "kanban" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
+          Kanban ({tasks.length})
+        </button>
         <button type="button" role="tab" aria-selected={tab === "bitacoras"} onClick={() => changeTab("bitacoras")} className={tabClass("bitacoras")}>
           <AppIcon name="history_edu" size={16} className={`${tab === "bitacoras" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Bitácoras ({logs.length})
@@ -725,7 +770,7 @@ export default function ProjectDetailPage() {
               <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-900 dark:text-white">
                 Crear tarea principal
               </h2>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                 <input
                   type="text"
                   required
@@ -734,6 +779,18 @@ export default function ProjectDetailPage() {
                   placeholder="Título de la tarea…"
                   className="input-field md:col-span-2"
                 />
+                <select
+                  value={taskStatus}
+                  onChange={(e) => setTaskStatus(e.target.value as TaskStatus)}
+                  className="input-field text-xs"
+                  aria-label="Estado inicial"
+                >
+                  {Object.entries(TASK_STATUS_META).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      Estado: {v.label}
+                    </option>
+                  ))}
+                </select>
                 <select
                   value={taskImp}
                   onChange={(e) => setTaskImp(e.target.value as ImportanceLevel)}
@@ -1054,6 +1111,184 @@ export default function ProjectDetailPage() {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Tab: Kanban */}
+      {tab === "kanban" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-neutral-500 dark:text-neutral-400">
+              Arrastra las tareas para reorganizarlas o cambiar su estado. Las nuevas tareas inician en <strong>En progreso</strong> y pasan a <strong>Completada</strong> al enviar sus entregas como cumplidas.
+            </span>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTaskStatus(DEFAULT_NEW_TASK_STATUS);
+                  setShowNewTask((v) => !v);
+                }}
+                className="btn-primary"
+              >
+                <AppIcon name={showNewTask ? "close" : "add"} size={16} />
+                {showNewTask ? "Cancelar" : "Nueva tarea principal"}
+              </button>
+            )}
+          </div>
+
+          {showNewTask && isAdmin && (
+            <form onSubmit={handleCreateTask} className="card-flat p-5 space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-900 dark:text-white">
+                Crear tarea principal
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  placeholder="Título de la tarea…"
+                  className="input-field md:col-span-2"
+                />
+                <select
+                  value={taskStatus}
+                  onChange={(e) => setTaskStatus(e.target.value as TaskStatus)}
+                  className="input-field text-xs"
+                  aria-label="Estado inicial"
+                >
+                  {Object.entries(TASK_STATUS_META).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      Estado: {v.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={taskImp}
+                  onChange={(e) => setTaskImp(e.target.value as ImportanceLevel)}
+                  className="input-field text-xs"
+                >
+                  {Object.entries(IMPORTANCE_META).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      Importancia: {v.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={taskReviewer}
+                  onChange={(e) => setTaskReviewer(e.target.value)}
+                  className="input-field text-xs"
+                  aria-label="Revisor o coordinador"
+                >
+                  <option value="">Sin revisor</option>
+                  {profiles.filter((u) => u.is_active).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      Revisa: {u.full_name || u.email}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="label-tech">Fecha inicio</label>
+                  <input
+                    type="date"
+                    value={taskStart}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setTaskStart(v);
+                      if (taskDue && v && taskDue < v) {
+                        setTaskDue(getMinDueDate(v, todayISO) || v);
+                      }
+                    }}
+                    className="input-field text-xs font-mono-tech"
+                  />
+                </div>
+                <div>
+                  <label className="label-tech">Fecha entrega</label>
+                  <input
+                    type="date"
+                    min={getMinDueDate(taskStart, todayISO)}
+                    value={taskDue}
+                    onChange={(e) => setTaskDue(e.target.value)}
+                    className="input-field text-xs font-mono-tech"
+                  />
+                </div>
+                <div>
+                  <label className="label-tech">Observaciones / Compromiso</label>
+                  <input
+                    type="text"
+                    value={taskObs}
+                    onChange={(e) => setTaskObs(e.target.value)}
+                    placeholder="Ej. Reunión revisión martes 2:30 pm…"
+                    className="input-field text-xs"
+                  />
+                </div>
+              </div>
+              {project.due_date && taskDue && taskDue > project.due_date && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                  Aviso: la entrega de la tarea supera la fecha de entrega del proyecto ({formatShortDate(project.due_date)}).
+                </p>
+              )}
+              <textarea
+                rows={2}
+                value={taskDesc}
+                onChange={(e) => setTaskDesc(e.target.value)}
+                placeholder="Descripción o criterios de aceptación…"
+                className="input-field text-xs"
+              />
+              <div>
+                <span className="label-tech">Asignar a miembros del proyecto</span>
+                <div className="flex flex-wrap gap-2">
+                  {members.map((m) => {
+                    const active = taskMembers.includes(m.user_id);
+                    return (
+                      <button
+                        key={m.user_id}
+                        type="button"
+                        onClick={() =>
+                          setTaskMembers((prev) =>
+                            active
+                              ? prev.filter((id) => id !== m.user_id)
+                              : [...prev, m.user_id]
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded-sm border text-xs transition ${
+                          active
+                            ? "border-[#0F5C4D] bg-[#0F5C4D]/10 text-[#0F5C4D] dark:text-emerald-300 font-semibold"
+                            : "border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
+                        }`}
+                      >
+                        {m.profile?.full_name || m.profile?.email}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button type="submit" className="btn-primary">
+                  Crear tarea
+                </button>
+              </div>
+            </form>
+          )}
+
+          <ProjectKanbanBoard
+            projectId={project.id}
+            tasks={tasks}
+            deliverables={deliverables}
+            taskAssignees={taskAssignees}
+            profiles={profiles}
+            isAdmin={isAdmin}
+            onMoveTask={handleMoveTask}
+            onAddTaskInColumn={
+              isAdmin
+                ? (colStatus) => {
+                    setTaskStatus(colStatus);
+                    setShowNewTask(true);
+                  }
+                : undefined
+            }
+          />
         </div>
       )}
 

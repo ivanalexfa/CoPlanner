@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { canAccessTask, requireAdmin, requireUser } from "@/lib/auth";
-import { normalizeOptionalISODate, validateScheduleDates } from "@/lib/domain";
+import {
+  normalizeOptionalISODate,
+  TASK_KANBAN_COLUMNS,
+  validateScheduleDates,
+} from "@/lib/domain";
 import { publishEvent } from "@/lib/realtime";
 import { getTodayISO } from "@/lib/utils";
 
@@ -120,6 +124,21 @@ export async function PATCH(
     }
   }
 
+  if (
+    "status" in body &&
+    (typeof body.status !== "string" ||
+      !(TASK_KANBAN_COLUMNS as string[]).includes(body.status))
+  ) {
+    return NextResponse.json({ error: "Estado de tarea inválido." }, { status: 400 });
+  }
+
+  if (
+    "position" in body &&
+    (typeof body.position !== "number" || !Number.isFinite(body.position))
+  ) {
+    return NextResponse.json({ error: "Posición de tarea inválida." }, { status: 400 });
+  }
+
   const nullableFields = new Set(["start_date", "due_date", "reviewer_id"]);
   const textFields = new Set(["title", "description", "observations"]);
   const allowed = [
@@ -131,6 +150,7 @@ export async function PATCH(
     "due_date",
     "reviewer_id",
     "observations",
+    "position",
   ];
   const sets: string[] = [];
   const params: unknown[] = [];

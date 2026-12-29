@@ -1,0 +1,481 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  computeTaskMovePosition,
+  IMPORTANCE_META,
+  isItemOverdue,
+  TASK_KANBAN_COLUMNS,
+  TASK_STATUS_META,
+} from "@/lib/domain";
+import { formatShortDate, getInitials, getTodayISO } from "@/lib/utils";
+import type {
+  Deliverable,
+  Profile,
+  Task,
+  TaskAssignee,
+  TaskStatus,
+} from "@/types/database";
+import AppIcon from "@/components/ui/AppIcon";
+
+interface ProjectKanbanBoardProps {
+  projectId: string;
+  tasks: Task[];
+  deliverables: Deliverable[];
+  taskAssignees: TaskAssignee[];
+  profiles: Profile[];
+  isAdmin: boolean;
+  onMoveTask: (taskId: string, nextStatus: TaskStatus, nextPosition: number) => void;
+  onAddTaskInColumn?: (status: TaskStatus) => void;
+}
+
+const COLUMN_PREFIX = "col:";
+
+function isColumnId(id: string): boolean {
+  return id.startsWith(COLUMN_PREFIX);
+}
+
+function toColumnId(status: TaskStatus): string {
+  return `${COLUMN_PREFIX}${status}`;
+}
+
+function fromColumnId(id: string): TaskStatus | null {
+  if (!isColumnId(id)) return null;
+  const raw = id.slice(COLUMN_PREFIX.length);
+  return (TASK_KANBAN_COLUMNS as string[]).includes(raw)
+    ? (raw as TaskStatus)
+    : null;
+}
+
+function TaskCardBody({
+  projectId,
+  task,
+  delivDone,
+  delivTotal,
+  assignees,
+  isOverdue,
+  isOverlay = false,
+  dragHandleProps,
+}: {
+  projectId: string;
+  task: Task;
+  delivDone: number;
+  delivTotal: number;
+  assignees: Profile[];
+  isOverdue: boolean;
+  isOverlay?: boolean;
+  dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>;
+}) {
+  const imp = IMPORTANCE_META[task.importance];
+  const visibleAssignees = assignees.slice(0, 3);
+  const extraCount = assignees.length - visibleAssignees.length;
+
+  return (
+    <div
+      className={`card-flat p-3 space-y-2.5 transition ${
+        isOverlay
+          ? "shadow-xl border-[#0F5C4D] dark:border-emerald-400 cursor-grabbing"
+          : "hover:border-neutral-400 dark:hover:border-emerald-400/70"
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span
+            className={`px-1.5 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase font-semibold ${imp.badgeClass}`}
+          >
+            {imp.label}
+          </span>
+          {isOverdue && (
+            <span className="px-1.5 py-0.5 rounded-none border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-[#B91C1C] dark:text-red-300 text-[10px] font-mono-tech uppercase font-semibold">
+              Vencida
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          {...dragHandleProps}
+          aria-label={`Mover tarea ${task.title}`}
+          title="Arrastrar tarea"
+          className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-grab active:cursor-grabbing p-0.5 -mr-1 -mt-0.5 shrink-0 touch-none"
+        >
+          <AppIcon name="drag_indicator" size={14} />
+        </button>
+      </div>
+
+      {isOverlay ? (
+        <p className="text-xs font-semibold text-neutral-950 dark:text-white leading-snug line-clamp-2">
+          {task.title}
+        </p>
+      ) : (
+        <Link
+          href={`/proyectos/${projectId}/tareas/${task.id}`}
+          className="block text-xs font-semibold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 leading-snug line-clamp-2"
+        >
+          {task.title}
+        </Link>
+      )}
+
+      {delivTotal > 0 && (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
+            <span>Entregables</span>
+            <span>
+              {delivDone}/{delivTotal}
+            </span>
+          </div>
+          <div className="h-1 w-full bg-neutral-100 dark:bg-[#1C2E29] overflow-hidden">
+            <div
+              className="h-full bg-[#0F5C4D] dark:bg-emerald-500 transition-[width] duration-200"
+              style={{ width: `${Math.round((delivDone / delivTotal) * 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-2 pt-1 border-t border-neutral-100 dark:border-[#263D37]">
+        <span
+          className={`inline-flex items-center gap-1 text-[10px] font-mono-tech ${
+            isOverdue
+              ? "text-[#B91C1C] dark:text-red-400 font-semibold"
+              : "text-neutral-500 dark:text-neutral-400"
+          }`}
+        >
+          <AppIcon name="event" size={12} />
+          {task.due_date ? formatShortDate(task.due_date) : "Sin fecha"}
+        </span>
+
+        {visibleAssignees.length > 0 && (
+          <div className="flex items-center -space-x-1">
+            {visibleAssignees.map((u) => (
+              <span
+                key={u.id}
+                title={u.full_name || u.email}
+                className="w-5 h-5 rounded-none bg-[#0F5C4D] dark:bg-[#12705E] text-white border border-white dark:border-[#14211E] text-[9px] font-mono-tech font-semibold flex items-center justify-center"
+              >
+                {getInitials(u.full_name, u.email)}
+              </span>
+            ))}
+            {extraCount > 0 && (
+              <span className="w-5 h-5 rounded-none bg-neutral-200 dark:bg-[#1C2E29] text-neutral-700 dark:text-neutral-200 border border-white dark:border-[#14211E] text-[9px] font-mono-tech font-semibold flex items-center justify-center">
+                +{extraCount}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SortableTaskCard({
+  projectId,
+  task,
+  delivDone,
+  delivTotal,
+  assignees,
+  isOverdue,
+}: {
+  projectId: string;
+  task: Task;
+  delivDone: number;
+  delivTotal: number;
+  assignees: Profile[];
+  isOverdue: boolean;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.35 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      <TaskCardBody
+        projectId={projectId}
+        task={task}
+        delivDone={delivDone}
+        delivTotal={delivTotal}
+        assignees={assignees}
+        isOverdue={isOverdue}
+        dragHandleProps={{ ...attributes, ...listeners }}
+      />
+    </div>
+  );
+}
+
+function KanbanColumn({
+  status,
+  count,
+  isAdmin,
+  onAddTaskInColumn,
+  children,
+}: {
+  status: TaskStatus;
+  count: number;
+  isAdmin: boolean;
+  onAddTaskInColumn?: (status: TaskStatus) => void;
+  children: React.ReactNode;
+}) {
+  const meta = TASK_STATUS_META[status];
+  const { setNodeRef, isOver } = useDroppable({ id: toColumnId(status) });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`w-72 shrink-0 flex flex-col p-2.5 space-y-2 border transition ${
+        isOver
+          ? "bg-[#0F5C4D]/5 dark:bg-emerald-950/30 border-[#0F5C4D] dark:border-emerald-400"
+          : "bg-neutral-50/80 dark:bg-[#0E1715]/60 border-neutral-200 dark:border-[#263D37]"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 px-1 pb-1">
+        <span
+          className={`px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase tracking-wider font-semibold ${meta.badgeClass}`}
+        >
+          {meta.label}
+        </span>
+        <span className="text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
+          {count}
+        </span>
+      </div>
+
+      <div className="space-y-2 min-h-[64px]">{children}</div>
+
+      {isAdmin && onAddTaskInColumn && (
+        <button
+          type="button"
+          onClick={() => onAddTaskInColumn(status)}
+          className="w-full flex items-center gap-1 px-2 py-1.5 text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-white dark:hover:bg-[#14211E] border border-transparent hover:border-neutral-200 dark:hover:border-[#263D37] transition"
+        >
+          <AppIcon name="add" size={14} />
+          Añadir
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function ProjectKanbanBoard({
+  projectId,
+  tasks,
+  deliverables,
+  taskAssignees,
+  profiles,
+  isAdmin,
+  onMoveTask,
+  onAddTaskInColumn,
+}: ProjectKanbanBoardProps) {
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const todayISO = getTodayISO();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const profMap = useMemo(
+    () => new Map(profiles.map((u) => [u.id, u])),
+    [profiles]
+  );
+
+  const delivStatsByTask = useMemo(() => {
+    const map = new Map<string, { done: number; total: number }>();
+    for (const d of deliverables) {
+      const cur = map.get(d.task_id) ?? { done: 0, total: 0 };
+      cur.total += 1;
+      if (d.status === "cumplido") cur.done += 1;
+      map.set(d.task_id, cur);
+    }
+    return map;
+  }, [deliverables]);
+
+  const assigneesByTask = useMemo(() => {
+    const map = new Map<string, Profile[]>();
+    for (const a of taskAssignees) {
+      const prof = a.profile ?? profMap.get(a.user_id);
+      if (!prof) continue;
+      const list = map.get(a.task_id) ?? [];
+      list.push(prof);
+      map.set(a.task_id, list);
+    }
+    return map;
+  }, [taskAssignees, profMap]);
+
+  const tasksByColumn = useMemo(() => {
+    const map = new Map<TaskStatus, Task[]>();
+    for (const status of TASK_KANBAN_COLUMNS) {
+      map.set(status, []);
+    }
+    const sorted = [...tasks].sort((a, b) => a.position - b.position);
+    for (const t of sorted) {
+      const list = map.get(t.status) ?? map.get("en_progreso")!;
+      list.push(t);
+    }
+    return map;
+  }, [tasks]);
+
+  const activeTask = activeTaskId
+    ? tasks.find((t) => t.id === activeTaskId) ?? null
+    : null;
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveTaskId(String(event.active.id));
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    setActiveTaskId(null);
+    const { active, over } = event;
+    if (!over) return;
+
+    const draggedId = String(active.id);
+    const overId = String(over.id);
+    if (draggedId === overId) return;
+
+    const draggedTask = tasks.find((t) => t.id === draggedId);
+    if (!draggedTask) return;
+
+    const directCol = fromColumnId(overId);
+    let targetStatus: TaskStatus;
+    let targetIndex: number;
+
+    if (directCol) {
+      targetStatus = directCol;
+      const colWithoutDragged = (tasksByColumn.get(targetStatus) ?? []).filter(
+        (t) => t.id !== draggedId
+      );
+      targetIndex = colWithoutDragged.length;
+    } else {
+      const overTask = tasks.find((t) => t.id === overId);
+      if (!overTask) return;
+      targetStatus = overTask.status;
+      const colWithoutDragged = (tasksByColumn.get(targetStatus) ?? []).filter(
+        (t) => t.id !== draggedId
+      );
+      const foundIdx = colWithoutDragged.findIndex((t) => t.id === overId);
+      targetIndex = foundIdx === -1 ? colWithoutDragged.length : foundIdx;
+    }
+
+    const colWithoutDragged = (tasksByColumn.get(targetStatus) ?? []).filter(
+      (t) => t.id !== draggedId
+    );
+    const currentInCol = (tasksByColumn.get(draggedTask.status) ?? []).findIndex(
+      (t) => t.id === draggedId
+    );
+    if (draggedTask.status === targetStatus && currentInCol === targetIndex) {
+      return;
+    }
+
+    const orderedPositions = colWithoutDragged.map((t) => t.position);
+    const nextPosition = computeTaskMovePosition(orderedPositions, targetIndex);
+    onMoveTask(draggedId, targetStatus, nextPosition);
+  };
+
+  return (
+    <div className="overflow-x-auto pb-2">
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setActiveTaskId(null)}
+      >
+        <div className="flex gap-3 items-start min-w-max">
+          {TASK_KANBAN_COLUMNS.map((status) => {
+            const colTasks = tasksByColumn.get(status) ?? [];
+            return (
+              <KanbanColumn
+                key={status}
+                status={status}
+                count={colTasks.length}
+                isAdmin={isAdmin}
+                onAddTaskInColumn={onAddTaskInColumn}
+              >
+                <SortableContext
+                  items={colTasks.map((t) => t.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {colTasks.length === 0 ? (
+                    <div className="py-5 px-2 text-center text-[11px] text-neutral-400 border border-dashed border-neutral-200 dark:border-[#263D37]">
+                      Arrastra tareas aquí
+                    </div>
+                  ) : (
+                    colTasks.map((t) => {
+                      const stats = delivStatsByTask.get(t.id) ?? { done: 0, total: 0 };
+                      const overdue = isItemOverdue(
+                        t.due_date,
+                        todayISO,
+                        t.status === "completada",
+                        false
+                      );
+                      return (
+                        <SortableTaskCard
+                          key={t.id}
+                          projectId={projectId}
+                          task={t}
+                          delivDone={stats.done}
+                          delivTotal={stats.total}
+                          assignees={assigneesByTask.get(t.id) ?? []}
+                          isOverdue={overdue}
+                        />
+                      );
+                    })
+                  )}
+                </SortableContext>
+              </KanbanColumn>
+            );
+          })}
+        </div>
+
+        <DragOverlay>
+          {activeTask ? (
+            <div className="w-[266px]">
+              <TaskCardBody
+                projectId={projectId}
+                task={activeTask}
+                delivDone={delivStatsByTask.get(activeTask.id)?.done ?? 0}
+                delivTotal={delivStatsByTask.get(activeTask.id)?.total ?? 0}
+                assignees={assigneesByTask.get(activeTask.id) ?? []}
+                isOverdue={isItemOverdue(
+                  activeTask.due_date,
+                  todayISO,
+                  activeTask.status === "completada",
+                  false
+                )}
+                isOverlay
+              />
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+    </div>
+  );
+}

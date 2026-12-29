@@ -82,6 +82,25 @@ export async function PATCH(
     params
   );
 
+  if ("status" in body) {
+    const countsRes = await query<{ total: string; done: string }>(
+      `SELECT
+         count(*)::text AS total,
+         count(*) FILTER (WHERE status = 'cumplido')::text AS done
+       FROM public.deliverables
+       WHERE task_id = $1`,
+      [existing.task_id]
+    );
+    const total = Number(countsRes.rows[0]?.total ?? 0);
+    const done = Number(countsRes.rows[0]?.done ?? 0);
+    if (total > 0 && done === total) {
+      await query(
+        "UPDATE public.tasks SET status = 'completada' WHERE id = $1",
+        [existing.task_id]
+      );
+    }
+  }
+
   publishEvent({
     channel: "project",
     eventType: "UPDATE",

@@ -176,6 +176,28 @@ export const PROJECT_STATUS_META: Record<
   },
 };
 
+export const DEFAULT_NEW_TASK_STATUS: TaskStatus = "en_progreso";
+
+export const TASK_KANBAN_COLUMNS: TaskStatus[] = [
+  "por_hacer",
+  "en_progreso",
+  "en_revision",
+  "bloqueada",
+  "completada",
+];
+
+export function computeTaskMovePosition(
+  orderedPositions: number[],
+  targetIndex: number
+): number {
+  if (orderedPositions.length === 0) return 1000;
+  if (targetIndex <= 0) return orderedPositions[0] - 1000;
+  if (targetIndex >= orderedPositions.length) {
+    return orderedPositions[orderedPositions.length - 1] + 1000;
+  }
+  return (orderedPositions[targetIndex - 1] + orderedPositions[targetIndex]) / 2;
+}
+
 export const TASK_STATUS_META: Record<
   TaskStatus,
   { label: string; badgeClass: string }

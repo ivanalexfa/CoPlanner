@@ -6,11 +6,14 @@ import {
   canDeleteDeliverable,
   canEditDeliverableDeadline,
   canSubmitDailyLogForDate,
+  computeTaskMovePosition,
+  DEFAULT_NEW_TASK_STATUS,
   filterAndSortDatabaseRows,
   getMinDueDate,
   isItemOverdue,
   isValidISODate,
   normalizeOptionalISODate,
+  TASK_KANBAN_COLUMNS,
   validateScheduleDates,
 } from "@/lib/domain";
 import type { DatabaseProperty, DatabaseRow } from "@/types/database";
@@ -350,5 +353,27 @@ describe("Validación de rangos de fechas en proyectos, tareas y entregables", (
         forbidPastDue: true,
       })
     ).toEqual({ ok: true });
+  });
+});
+
+describe("Tablero Kanban de proyectos y posicionamiento de tareas", () => {
+  it("define 'en_progreso' como estado inicial y las 5 columnas ordenadas", () => {
+    expect(DEFAULT_NEW_TASK_STATUS).toBe("en_progreso");
+    expect(TASK_KANBAN_COLUMNS).toEqual([
+      "por_hacer",
+      "en_progreso",
+      "en_revision",
+      "bloqueada",
+      "completada",
+    ]);
+  });
+
+  it("calcula posiciones correctas al mover tareas en columna vacía, inicio, final e intermedio", () => {
+    expect(computeTaskMovePosition([], 0)).toBe(1000);
+    expect(computeTaskMovePosition([1000, 2000, 3000], 0)).toBe(0);
+    expect(computeTaskMovePosition([500, 1500], 0)).toBe(-500);
+    expect(computeTaskMovePosition([1000, 2000, 3000], 3)).toBe(4000);
+    expect(computeTaskMovePosition([1000, 2000, 3000], 1)).toBe(1500);
+    expect(computeTaskMovePosition([1000, 2000, 3000], 2)).toBe(2500);
   });
 });
