@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { buildIcoBuffer, ICO_SIZES } from "../../scripts/generate-ico.mjs";
@@ -33,6 +34,47 @@ describe("Generador de icono corporativo (.ico)", () => {
       expect(png.readUInt32BE(16)).toBe(ICO_SIZES[i]);
       expect(png.readUInt32BE(20)).toBe(ICO_SIZES[i]);
     }
+  });
+
+  it("mantiene el icono SVG y el bitmap 16x16 con margen perimetral transparente (sin sangrado)", () => {
+    const root = path.resolve(import.meta.dirname, "../..");
+    const svg = fs.readFileSync(path.join(root, "src/app/icon.svg"), "utf8");
+    expect(svg).toContain('d="M2 6H18V10H6V22H18V26H2Z"');
+    expect(svg).toContain('d="M16 12H30V26H16ZM20 16V22H26V16Z"');
+
+    const ico = buildIcoBuffer([16]);
+    const imgSize = ico.readUInt32LE(6 + 8);
+    const imgOffset = ico.readUInt32LE(6 + 12);
+    const png = ico.subarray(imgOffset, imgOffset + imgSize);
+
+    // Extraer chunk IDAT del PNG 16x16 RGBA
+    let pos = 8;
+    const idatParts: Buffer[] = [];
+    while (pos < png.length) {
+      const length = png.readUInt32BE(pos);
+      const type = png.subarray(pos + 4, pos + 8).toString("ascii");
+      if (type === "IDAT") {
+        idatParts.push(png.subarray(pos + 8, pos + 8 + length));
+      }
+      pos += 12 + length;
+      if (type === "IEND") break;
+    }
+
+    const raw = zlib.inflateSync(Buffer.concat(idatParts));
+    const stride = 1 + 16 * 4;
+    expect(raw.length).toBe(16 * stride);
+
+    const alphaAt = (x: number, y: number) => raw[y * stride + 1 + x * 4 + 3];
+
+    for (let i = 0; i < 16; i++) {
+      expect(alphaAt(0, i), `left edge (0,${i})`).toBe(0);
+      expect(alphaAt(15, i), `right edge (15,${i})`).toBe(0);
+      expect(alphaAt(i, 0), `top edge (${i},0)`).toBe(0);
+      expect(alphaAt(i, 15), `bottom edge (${i},15)`).toBe(0);
+    }
+
+    expect(alphaAt(2, 4), "interior C").toBe(255);
+    expect(alphaAt(9, 7), "interior o").toBe(255);
   });
 });
 

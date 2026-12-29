@@ -20,19 +20,19 @@ function inRect(x, y, x0, y0, x1, y1) {
 
 /**
  * Geometría idéntica a src/app/icon.svg (viewBox 0..32 x 0..32):
- *   C: M1 5H17V9.2H5.4V22.8H17V27H1Z
- *   o: M14.5 11.5H29.5V27H14.5ZM18.7 15.7V22.8H25.3V15.7Z (evenodd)
+ *   C: M2 6H18V10H6V22H18V26H2Z
+ *   o: M16 12H30V26H16ZM20 16V22H26V16Z (evenodd)
  */
 function sampleMonogram(x, y) {
   const inO =
-    inRect(x, y, 14.5, 11.5, 29.5, 27.0) &&
-    !inRect(x, y, 18.7, 15.7, 25.3, 22.8);
+    inRect(x, y, 16.0, 12.0, 30.0, 26.0) &&
+    !inRect(x, y, 20.0, 16.0, 26.0, 22.0);
   if (inO) return [...COLOR_O, 255];
 
   const inC =
-    inRect(x, y, 1.0, 5.0, 17.0, 9.2) ||
-    inRect(x, y, 1.0, 5.0, 5.4, 27.0) ||
-    inRect(x, y, 1.0, 22.8, 17.0, 27.0);
+    inRect(x, y, 2.0, 6.0, 18.0, 10.0) ||
+    inRect(x, y, 2.0, 6.0, 6.0, 26.0) ||
+    inRect(x, y, 2.0, 22.0, 18.0, 26.0);
   if (inC) return [...COLOR_C, 255];
 
   return [0, 0, 0, 0];
