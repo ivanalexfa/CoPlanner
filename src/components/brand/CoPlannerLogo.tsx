@@ -15,10 +15,10 @@ const WORD = "Planner";
 const WORD_X = 33.5;
 const WORD_Y = 27;
 const FONT_SIZE = 24;
-const FULL_VB_W = 132;
+const FULL_VB_W = 120;
 const COMPACT_VB_W = 32;
 const VB_H = 32;
-const FALLBACK_WIDTHS = [0, 15, 22, 36, 51, 66, 80, 93];
+const FALLBACK_WIDTHS = [0, 14, 20, 33, 46, 59, 72, 82];
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const reducedMotion = () =>
@@ -101,12 +101,16 @@ export default function CoPlannerLogo({
       s.curA += (s.curG - s.curA) * k(0.22);
 
       const w = s.widths[s.n] ?? 0;
+      const expandedVbW = Math.max(
+        COMPACT_VB_W,
+        WORD_X + (s.widths[WORD.length] ?? FALLBACK_WIDTHS[WORD.length]) + 4
+      );
       const targetVbW =
         s.n === 0 && s.curG === 0 && s.wantCollapsed
           ? COMPACT_VB_W
           : s.n === WORD.length && s.curG === 0 && !s.wantCollapsed
-            ? FULL_VB_W
-            : Math.max(COMPACT_VB_W, WORD_X + w + 6);
+            ? expandedVbW
+            : Math.max(COMPACT_VB_W, WORD_X + w + 5);
 
       s.vbW += (targetVbW - s.vbW) * k(targetVbW > s.vbW ? 0.24 : 0.16);
 
@@ -172,10 +176,14 @@ export default function CoPlannerLogo({
       const target = s.wantCollapsed;
 
       if (reducedMotion()) {
+        const expandedVbW = Math.max(
+          COMPACT_VB_W,
+          WORD_X + (s.widths[WORD.length] ?? FALLBACK_WIDTHS[WORD.length]) + 4
+        );
         s.n = target ? 0 : WORD.length;
         s.curG = 0;
         s.curA = 0;
-        s.vbW = target ? COMPACT_VB_W : FULL_VB_W;
+        s.vbW = target ? COMPACT_VB_W : expandedVbW;
         s.shownCollapsed = target;
         s.busy = false;
         s.wake?.();
@@ -386,7 +394,7 @@ export default function CoPlannerLogo({
       role="img"
       aria-label="CoPlanner"
       height={height}
-      viewBox="0 0 132 32"
+      viewBox={`0 0 ${FULL_VB_W} ${VB_H}`}
       className={`block shrink-0 overflow-visible ${className}`}
     >
       {monogram}

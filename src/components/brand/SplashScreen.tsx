@@ -218,10 +218,10 @@ export default function SplashScreen() {
             height={BASE_HEIGHT}
           />
           <div
-            className="flex flex-col border-l border-neutral-300/80 dark:border-[#263D37] overflow-hidden whitespace-nowrap"
+            className="flex items-center h-[14px] mt-[4px] border-l border-neutral-300/80 dark:border-[#263D37] overflow-hidden whitespace-nowrap"
             style={{
               maxWidth: showTagline && !isFlyingToNav ? 220 : 0,
-              marginLeft: showTagline && !isFlyingToNav ? 12 : 0,
+              marginLeft: showTagline && !isFlyingToNav ? 10 : 0,
               paddingLeft: showTagline && !isFlyingToNav ? 12 : 0,
               opacity: showTagline && !isFlyingToNav ? 1 : 0,
               transition: isFlyingToNav
@@ -229,7 +229,7 @@ export default function SplashScreen() {
                 : "max-width 600ms cubic-bezier(.4,0,.2,1), margin 600ms cubic-bezier(.4,0,.2,1), padding 600ms cubic-bezier(.4,0,.2,1), opacity 300ms ease-out",
             }}
           >
-            <span className="text-[9px] tracking-[0.2em] uppercase font-mono-tech text-neutral-500 dark:text-neutral-400 font-medium">
+            <span className="text-[9px] leading-none tracking-[0.2em] uppercase font-mono-tech text-neutral-500 dark:text-neutral-400 font-medium">
               {TAGLINE.slice(0, typed)}
               <span className="opacity-0">{TAGLINE.slice(typed)}</span>
             </span>
