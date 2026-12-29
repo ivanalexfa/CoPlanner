@@ -5,6 +5,7 @@ import React, { useEffect, useRef } from "react";
 interface CoPlannerLogoProps {
   collapsed?: boolean;
   animated?: boolean;
+  speed?: "normal" | "fast";
   entered?: boolean;
   height?: number;
   className?: string;
@@ -53,6 +54,7 @@ interface AnimState {
 export default function CoPlannerLogo({
   collapsed = false,
   animated = false,
+  speed = "normal",
   entered = true,
   height = 28,
   className = "",
@@ -64,7 +66,7 @@ export default function CoPlannerLogo({
   const animRef = useRef<AnimState | null>(null);
 
   if (animated && animRef.current === null) {
-    const startCollapsed = collapsed && !reducedMotion();
+    const startCollapsed = collapsed;
     const startN = startCollapsed ? 0 : WORD.length;
     const startVbW = startCollapsed ? COMPACT_VB_W : FULL_VB_W;
     animRef.current = {
@@ -180,30 +182,38 @@ export default function CoPlannerLogo({
         return;
       }
 
+      const isFast = speed === "fast";
+      const eraseStep = isFast ? 26 : 45;
+      const afterErase = isFast ? 50 : 110;
+      const beforeType = isFast ? 35 : 140;
+      const typeBase = isFast ? 40 : 70;
+      const typeJitter = isFast ? 6 : 14;
+      const afterType = isFast ? 120 : 160;
+
       s.busy = true;
       if (target) {
         s.curG = 1;
         s.last = performance.now();
         s.wake?.();
         for (let n = s.n - 1; n >= 0; n--) {
-          await sleep(45);
+          await sleep(eraseStep);
           if (!ok()) return;
           setStep(n);
         }
-        await sleep(110);
+        await sleep(afterErase);
         if (!ok()) return;
         s.curG = 0;
       } else {
         s.curG = 1;
         s.last = performance.now();
         s.wake?.();
-        await sleep(140);
+        await sleep(beforeType);
         for (let n = s.n + 1; n <= WORD.length; n++) {
           if (!ok()) return;
           setStep(n);
-          await sleep(70 + Math.random() * 14);
+          await sleep(typeBase + Math.random() * typeJitter);
         }
-        await sleep(160);
+        await sleep(afterType);
         if (!ok()) return;
         s.curG = 0;
       }
@@ -251,7 +261,7 @@ export default function CoPlannerLogo({
         s.raf = 0;
       }
     };
-  }, [animated, height]);
+  }, [animated, height, speed]);
 
   useEffect(() => {
     if (!animated) return;
@@ -351,7 +361,7 @@ export default function CoPlannerLogo({
       <path
         d="M14.5 11.5H29.5V27H14.5ZM18.7 15.7V22.8H25.3V15.7Z"
         fillRule="evenodd"
-        className="fill-[#10B981] dark:fill-[#A7F3D0] transition-transform duration-200 group-hover:-translate-x-[1.5px] motion-reduce:transition-none"
+        className="fill-[#10B981] dark:fill-[#A7F3D0]"
       />
     </g>
   );

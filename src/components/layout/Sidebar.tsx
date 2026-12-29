@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api-client";
@@ -118,6 +118,11 @@ export default function Sidebar({
   const toast = useToast();
   const { profile, isAdmin, projects, pages, upsertPageLocal } = useWorkspace();
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
+  const [logoHovered, setLogoHovered] = useState(false);
+
+  useEffect(() => {
+    if (collapsed) setLogoHovered(false);
+  }, [collapsed]);
 
   const workspaceRoots = useMemo(
     () =>
@@ -189,10 +194,19 @@ export default function Sidebar({
         <Link
           href={isAdmin ? "/admin/dashboard" : "/mi-dia"}
           onClick={onCloseMobile}
+          onMouseEnter={() => {
+            if (!collapsed) setLogoHovered(true);
+          }}
+          onMouseLeave={() => setLogoHovered(false)}
           data-nav-logo
           className="group flex items-center min-w-0"
         >
-          <CoPlannerLogo collapsed={collapsed} height={collapsed ? 24 : 26} />
+          <CoPlannerLogo
+            animated={!collapsed}
+            collapsed={collapsed || !logoHovered}
+            speed="fast"
+            height={collapsed ? 24 : 26}
+          />
         </Link>
         {!collapsed && (
           <button
