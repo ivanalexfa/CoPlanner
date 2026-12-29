@@ -93,4 +93,14 @@ describe("Scripts PowerShell del instalador", () => {
     expect(tray).toMatch(/function Get-AppUrl[\s\S]*?\$st\.lanUrl/);
     expect(tray).toMatch(/\$itemCopy\.Add_Click[\s\S]*?\$st\.lanUrl/);
   });
+
+  it("build-installer empaqueta dependencias externas completas de exceljs y pg y verifica el runtime", () => {
+    const root = path.resolve(import.meta.dirname, "../..");
+    const buildScript = fs.readFileSync(path.join(root, "scripts/build-installer.mjs"), "utf8");
+
+    expect(buildScript).toContain("ensureExternalServerPackages");
+    expect(buildScript).toContain('"exceljs"');
+    expect(buildScript).toContain('"pg"');
+    expect(buildScript).toContain("verifyStagedRuntime");
+  });
 });

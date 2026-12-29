@@ -26,35 +26,172 @@ function copyDir(src, dst) {
   return true;
 }
 
-function ensurePgModulesForMigrate() {
-  const targetNodeModules = path.join(STAGE_DIR, "node_modules");
+const SKIP_DIRS = new Set([
+  "node_modules",
+  "test",
+  "tests",
+  "__tests__",
+  "example",
+  "examples",
+  "doc",
+  "docs",
+  ".github",
+  "benchmark",
+  "bench",
+]);
+
+const SKIP_FILES = new Set([
+  ".travis.yml",
+  ".npmignore",
+  ".editorconfig",
+  ".gitattributes",
+  "tsconfig.json",
+]);
+
+function shouldCopyPackageEntry(relFromPkg, isDir, pkgName) {
+  const base = path.basename(relFromPkg);
+  const lower = base.toLowerCase();
+
+  if (isDir) {
+    if (SKIP_DIRS.has(base)) return false;
+    // Omitir bundles de navegador de exceljs (no usados en Node.js y pesan varios MB)
+    if (pkgName === "exceljs" && relFromPkg === "dist") return false;
+    return true;
+  }
+
+  if (SKIP_FILES.has(base)) return false;
+  if (lower.startsWith(".eslintrc") || lower.startsWith(".nycrc")) return false;
+  if (lower.startsWith("eslint.config.")) return false;
+  if (
+    lower.startsWith("license") ||
+    lower.startsWith("readme") ||
+    lower.startsWith("changelog") ||
+    lower.startsWith("history")
+  ) {
+    return false;
+  }
+  if (
+    lower.endsWith(".d.ts") ||
+    lower.endsWith(".d.mts") ||
+    lower.endsWith(".d.cts") ||
+    lower.endsWith(".map") ||
+    lower.endsWith(".md") ||
+    lower.endsWith(".markdown")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function copyPackageRuntimeFiles(srcDir, dstDir, pkgName, relBase = "") {
+  if (!fs.existsSync(srcDir)) return;
+  fs.mkdirSync(dstDir, { recursive: true });
+
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const rel = relBase ? path.join(relBase, entry.name) : entry.name;
+    const isDir = entry.isDirectory();
+    if (!shouldCopyPackageEntry(rel, isDir, pkgName)) continue;
+
+    const srcPath = path.join(srcDir, entry.name);
+    const dstPath = path.join(dstDir, entry.name);
+    if (isDir) {
+      copyPackageRuntimeFiles(srcPath, dstPath, pkgName, rel);
+    } else if (!fs.existsSync(dstPath)) {
+      fs.copyFileSync(srcPath, dstPath);
+    }
+  }
+}
+
+function resolvePackageDir(pkgName, fromPkgDir, rootNodeModules) {
+  let cursor = fromPkgDir;
+  while (true) {
+    const candidate = path.join(cursor, "node_modules", pkgName);
+    if (fs.existsSync(path.join(candidate, "package.json"))) {
+      return candidate;
+    }
+    const parent = path.dirname(cursor);
+    if (parent === cursor || path.resolve(cursor) === path.resolve(ROOT)) {
+      break;
+    }
+    cursor = parent;
+  }
+
+  const rootCandidate = path.join(rootNodeModules, pkgName);
+  if (fs.existsSync(path.join(rootCandidate, "package.json"))) {
+    return rootCandidate;
+  }
+  return null;
+}
+
+function ensureExternalServerPackages(packageNames = ["exceljs", "pg"]) {
   const rootNodeModules = path.join(ROOT, "node_modules");
+  const stageNodeModules = path.join(STAGE_DIR, "node_modules");
   if (!fs.existsSync(rootNodeModules)) return;
 
-  // Dependencias directas e indirectas de `pg` usadas por scripts/db-migrate.mjs
-  const pgPackages = [
-    "pg",
-    "pg-cloudflare",
-    "pg-connection-string",
-    "pg-int8",
-    "pg-pool",
-    "pg-protocol",
-    "pg-types",
-    "pgpass",
-    "postgres-array",
-    "postgres-bytea",
-    "postgres-date",
-    "postgres-interval",
-    "split2",
-    "xtend",
-  ];
+  const visited = new Set();
 
-  for (const pkgName of pgPackages) {
-    const src = path.join(rootNodeModules, pkgName);
-    const dst = path.join(targetNodeModules, pkgName);
-    if (fs.existsSync(src) && !fs.existsSync(dst)) {
-      fs.cpSync(src, dst, { recursive: true, force: true });
+  function visit(pkgName, fromPkgDir) {
+    const resolved = resolvePackageDir(pkgName, fromPkgDir, rootNodeModules);
+    if (!resolved) return;
+
+    const realDir = fs.realpathSync(resolved);
+    if (visited.has(realDir)) return;
+    visited.add(realDir);
+
+    const relFromRootNM = path.relative(rootNodeModules, realDir);
+    if (relFromRootNM.startsWith("..")) return;
+
+    const dstDir = path.join(stageNodeModules, relFromRootNM);
+    copyPackageRuntimeFiles(realDir, dstDir, pkgName);
+
+    const pkgJsonPath = path.join(realDir, "package.json");
+    if (!fs.existsSync(pkgJsonPath)) return;
+    const meta = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"));
+    const deps = Object.keys({
+      ...(meta.dependencies || {}),
+      ...(meta.optionalDependencies || {}),
+    });
+    for (const dep of deps) {
+      visit(dep, realDir);
     }
+  }
+
+  for (const pkgName of packageNames) {
+    visit(pkgName, ROOT);
+  }
+  console.log(
+    `[build:installer] Dependencias externas verificadas (${packageNames.join(", ")}): ${visited.size} paquetes.`
+  );
+}
+
+function verifyStagedRuntime() {
+  console.log("[build:installer] Verificando runtime staged (pg + exceljs)...");
+  const checkScript = `
+    (async () => {
+      require("pg");
+      const ExcelJS = require("exceljs");
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("Verificacion");
+      ws.addRow(["CoPlanner", "OK"]);
+      const buf = await wb.xlsx.writeBuffer();
+      const bytes = Buffer.from(buf);
+      if (bytes.length <= 1000 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+        throw new Error("Buffer XLSX inválido generado en stage (len=" + bytes.length + ")");
+      }
+      console.log("[build:installer] Smoke runtime OK (XLSX " + bytes.length + " bytes).");
+    })().catch((err) => {
+      console.error("[build:installer] Smoke runtime FALLO:", err);
+      process.exit(1);
+    });
+  `;
+  const res = spawnSync(process.execPath, ["-e", checkScript], {
+    cwd: STAGE_DIR,
+    stdio: "inherit",
+  });
+  if (res.status !== 0) {
+    throw new Error(
+      `La verificación de runtime en dist-installer/stage falló (código ${res.status ?? 1}).`
+    );
   }
 }
 
@@ -126,8 +263,9 @@ function main() {
     path.join(stageAssets, "coplanner.ico")
   );
 
-  // Asegurar que `pg` y sus subdependencias existan para `scripts/db-migrate.mjs`
-  ensurePgModulesForMigrate();
+  // Asegurar grafo completo de dependencias externas (`exceljs` y `pg`) y probar en Node.js
+  ensureExternalServerPackages(["exceljs", "pg"]);
+  verifyStagedRuntime();
 
   // 4. Verificar que Inno Setup 6 esté instalado y compilar el .exe
   const iscc = findIscc();
