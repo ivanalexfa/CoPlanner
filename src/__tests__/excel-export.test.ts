@@ -69,7 +69,7 @@ function createSampleInput(
         id: "t1",
         project_id: "p1",
         title: "Modelar ductos Nivel 3",
-        description: "",
+        description: "Incluir retornos y difusores",
         status: "en_progreso",
         importance: "critica",
         start_date: "2026-12-05",
@@ -89,6 +89,7 @@ function createSampleInput(
         task_id: "t1",
         project_id: "p1",
         title: "Modelo RVT Nivel 3",
+        description: "Versión revisada sin choques",
         target_date: "2026-12-12",
         importance: "alta",
         assignee_id: "u2",
@@ -123,6 +124,11 @@ function createSampleInput(
         reason: "Falta plano estructural actualizado",
         blocker_category: "falta_informacion",
         notes: "Se avanzó 70%",
+        evidence_links: [
+          { label: "Carpeta Drive", url: "https://drive.google.com/drive/folders/abc123" },
+        ],
+        evidence_files: [],
+        edited_at: "2026-12-12T19:30:00Z",
         is_extra: false,
         project_title: "Torre Norte",
         project_client: "Grupo Horizonte",
@@ -140,6 +146,13 @@ function createSampleInput(
         reason: "",
         blocker_category: "ninguno",
         notes: "Apoyo por ausencia de compañero",
+        evidence_links: [
+          { label: "Lámina PDF", url: "https://example.com/a-102.pdf" },
+        ],
+        evidence_files: [
+          { name: "Captura.png", path: "p1/u1/captura.png", size: 12000, mimeType: "image/png" },
+        ],
+        edited_at: null,
         is_extra: true,
         extra_task_title: "Corrección de lámina A-102",
         affected_file: "Planos/Nivel3/A-102.dwg",
@@ -179,28 +192,126 @@ describe("Exportación corporativa de Calendario a Excel (.xlsx)", () => {
     ]);
 
     const scheduleWs = wb.getWorksheet(SHEET_NAMES.schedule)!;
-    const scheduleHeaders = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((c) =>
-      String(scheduleWs.getRow(4).getCell(c).value)
-    );
-    expect(scheduleHeaders).toContain("Cliente");
-    expect(scheduleHeaders).toContain("Fase");
-    expect(scheduleHeaders).toContain("Plataforma");
-    expect(scheduleHeaders).toContain("Revisor / Coordinador");
-    expect(scheduleWs.getRow(5).getCell(2).value).toBe("Grupo Horizonte");
-    expect(scheduleWs.getRow(5).getCell(5).value).toBe("REVIT + CAD");
+    // Bloque 1: Fase DISEÑO (fila 4 banner, fila 5-6 cabeceras con subroles, fila 7 proyecto)
+    expect(String(scheduleWs.getRow(4).getCell(1).value)).toContain("FASE: DISEÑO");
+    expect(scheduleWs.getRow(5).getCell(6).value).toBe("RESPONSABLES");
+    expect(scheduleWs.getRow(6).getCell(6).value).toBe("Ingeniería 1");
+    expect(scheduleWs.getRow(6).getCell(8).value).toBe("Modelador");
+    expect(scheduleWs.getRow(6).getCell(10).value).toBe("Revisor / Otros");
+    expect(scheduleWs.getRow(7).getCell(1).value).toBe("REVIT + CAD");
+    expect(scheduleWs.getRow(7).getCell(2).value).toBe(1);
+    expect(scheduleWs.getRow(7).getCell(3).value).toBe("Grupo Horizonte");
+    expect(scheduleWs.getRow(7).getCell(4).value).toBe("Torre Norte");
+    expect(String(scheduleWs.getRow(7).getCell(8).value)).toContain("Luis Pérez");
+    expect(String(scheduleWs.getRow(7).getCell(10).value)).toContain("Ana Gómez");
+    expect(String(scheduleWs.getRow(7).getCell(15).value)).toContain("Pendiente aprobación");
+    expect(String(scheduleWs.getRow(7).getCell(15).value)).toContain("Diseño integral MEP");
+
+    // Bloque 2: DETALLE DE TAREAS Y ENTREGABLES (fila 9 banner, 10 header, 11 Tarea, 12 Entregable, 13 TOTAL)
+    expect(String(scheduleWs.getRow(9).getCell(1).value)).toContain("DETALLE DE TAREAS Y ENTREGABLES");
+    expect(scheduleWs.getRow(11).getCell(1).value).toBe("Tarea");
+    expect(String(scheduleWs.getRow(11).getCell(15).value)).toContain("Validar interferencias");
+    expect(String(scheduleWs.getRow(11).getCell(15).value)).toContain("Incluir retornos");
+    expect(scheduleWs.getRow(12).getCell(1).value).toBe("Entregable");
+    expect(String(scheduleWs.getRow(12).getCell(5).value)).toContain("Modelo RVT Nivel 3");
+    const schedTotal = scheduleWs.getRow(13).getCell(4).value as { formula?: string; result?: number };
+    expect(schedTotal.result).toBe(2);
+
+    const summaryWs = wb.getWorksheet(SHEET_NAMES.summary)!;
+    const kpiPct = summaryWs.getRow(11).getCell(7).value as { formula?: string; result?: number };
+    expect(kpiPct.formula).toContain("IFERROR");
+    expect(kpiPct.result).toBeCloseTo(0.5, 4);
 
     const perfWs = wb.getWorksheet(SHEET_NAMES.performance)!;
-    const complianceFormula = perfWs.getRow(5).getCell(9).value as { formula?: string };
+    expect(perfWs.getRow(4).getCell(1).value).toBe("Colaborador");
+    expect(perfWs.getRow(4).getCell(3).value).toBe("% Cumplimiento");
+    const complianceFormula = perfWs.getRow(5).getCell(3).value as {
+      formula?: string;
+      result?: number | string;
+    };
     expect(complianceFormula?.formula).toMatch(/^IF\(/);
+    expect(complianceFormula?.result).toBeDefined();
+
+    const gridWs = wb.getWorksheet(SHEET_NAMES.dailyGrid)!;
+    expect(String(gridWs.getRow(4).getCell(3).value)).toBe("Martes\n01 Dic");
+    const luisRowIdx = [5, 6].find((r) => String(gridWs.getRow(r).getCell(2).value) === "Luis Pérez")!;
+    expect(luisRowIdx).toBeGreaterThanOrEqual(5);
+    // Día 12 está en col 3 + 11 = 14 (richText)
+    const day12Val = gridWs.getRow(luisRowIdx).getCell(14).value as {
+      richText?: Array<{ text: string }>;
+    };
+    const day12Text = day12Val?.richText?.map((p) => p.text).join("") || String(day12Val);
+    expect(day12Text).toContain("◇ Torre Norte: Modelo RVT Nivel 3");
+    expect(String(gridWs.getRow(8).getCell(1).value)).toContain("Leyenda:");
 
     const logsWs = wb.getWorksheet(SHEET_NAMES.logs)!;
-    const logHeaders = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((c) =>
-      String(logsWs.getRow(4).getCell(c).value)
+    const logHeaders = Array.from({ length: 16 }, (_, i) =>
+      String(logsWs.getRow(4).getCell(i + 1).value)
     );
     expect(logHeaders).toContain("Archivo / Carpeta");
     expect(logHeaders).toContain("Causa / Motivo");
+    expect(logHeaders).toContain("Evidencias (enlaces y archivos)");
+    expect(logHeaders).toContain("Última edición");
     expect(String(logsWs.getRow(6).getCell(9).value)).toBe("Planos/Nivel3/A-102.dwg");
+    expect(String(logsWs.getRow(6).getCell(11).value)).toBe("—");
     expect(String(logsWs.getRow(5).getCell(14).value)).toContain("Ya solicité el plano");
+    // Un solo enlace -> hipervínculo clicable
+    const singleLink = logsWs.getRow(5).getCell(15).value as { text?: string; hyperlink?: string };
+    expect(singleLink.hyperlink).toBe("https://drive.google.com/drive/folders/abc123");
+    expect(singleLink.text).toBe("Carpeta Drive");
+    expect(String(logsWs.getRow(5).getCell(16).value)).not.toBe("—");
+    // Enlace + archivo -> multilínea
+    const mixedEv = String(logsWs.getRow(6).getCell(15).value);
+    expect(mixedEv).toContain("Enlace: Lámina PDF — https://example.com/a-102.pdf");
+    expect(mixedEv).toContain("Archivo: Captura.png");
+    // Fila TOTAL
+    expect(logsWs.getRow(7).getCell(1).value).toBe("TOTAL");
+    const logTotal = logsWs.getRow(7).getCell(2).value as { formula?: string; result?: number };
+    expect(logTotal.result).toBe(2);
+  });
+
+  it("incluye usuarios inactivos con bitácoras en el período para cuadrar totales", async () => {
+    const inactiveUser = {
+      ...baseProfiles[1],
+      id: "u3",
+      email: "ex@coplanner.local",
+      full_name: "Carlos Ex",
+      is_active: false,
+    };
+    const input = createSampleInput({
+      profiles: [...baseProfiles, inactiveUser],
+      dailyLogs: [
+        ...createSampleInput().dailyLogs,
+        {
+          id: "l3",
+          project_id: "p1",
+          task_id: "t1",
+          deliverable_id: "d1",
+          user_id: "u3",
+          log_date: "2026-12-13",
+          outcome: "cumplido",
+          reason: "",
+          blocker_category: "ninguno",
+          notes: "Cerrado antes de salir",
+          is_extra: false,
+          project_title: "Torre Norte",
+          project_client: "Grupo Horizonte",
+          task_title: "Modelar ductos Nivel 3",
+          deliverable_title: "Modelo RVT Nivel 3",
+        },
+      ],
+    });
+    const buffer = await buildCalendarExcelBuffer(input);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer as unknown as Parameters<typeof wb.xlsx.load>[0]);
+
+    const perfWs = wb.getWorksheet(SHEET_NAMES.performance)!;
+    const names = [5, 6, 7].map((r) => String(perfWs.getRow(r).getCell(1).value));
+    expect(names).toContain("Carlos Ex (Inactivo)");
+
+    const totalCumplido = perfWs.getRow(8).getCell(6).value as { result?: number };
+    const summaryWs = wb.getWorksheet(SHEET_NAMES.summary)!;
+    expect(summaryWs.getRow(11).getCell(4).value).toBe(totalCumplido.result);
   });
 
   it("genera únicamente Resumen Ejecutivo y Programación Mensual cuando scope='schedule'", async () => {

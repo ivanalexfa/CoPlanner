@@ -99,8 +99,7 @@ export async function GET(request: Request) {
         `SELECT id, title, description, client_name, phase, platform, activity, status_note,
                 status, importance, start_date, due_date
          FROM public.projects
-         WHERE due_date IS NOT NULL OR start_date IS NOT NULL
-         ORDER BY COALESCE(due_date, start_date) ASC`
+         ORDER BY COALESCE(due_date, start_date) ASC NULLS LAST, title ASC`
       ),
       query<ExportProjectMemberRecord>(
         `SELECT pm.project_id,
@@ -118,14 +117,13 @@ export async function GET(request: Request) {
                 p.platform AS project_platform
          FROM public.tasks t
          JOIN public.projects p ON p.id = t.project_id
-         WHERE t.due_date IS NOT NULL OR t.start_date IS NOT NULL
-         ORDER BY COALESCE(t.due_date, t.start_date) ASC`
+         ORDER BY COALESCE(t.due_date, t.start_date) ASC NULLS LAST, t.title ASC`
       ),
       query<{ task_id: string; user_id: string }>(
         "SELECT task_id, user_id FROM public.task_assignees"
       ),
       query<ExportDeliverableRecord>(
-        `SELECT id, task_id, project_id, title, target_date, importance, assignee_id, status
+        `SELECT id, task_id, project_id, title, description, target_date, importance, assignee_id, status
          FROM public.deliverables
          ORDER BY target_date ASC`
       ),
@@ -136,6 +134,7 @@ export async function GET(request: Request) {
       query<ExportDailyLogRecord>(
         `SELECT l.id, l.project_id, l.task_id, l.deliverable_id, l.user_id, l.log_date,
                 l.outcome, l.reason, l.blocker_category, l.notes,
+                l.evidence_links, l.evidence_files, l.edited_at,
                 l.is_extra, l.extra_task_title, l.affected_file,
                 p.title AS project_title,
                 p.client_name AS project_client,
