@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   closestCorners,
   DndContext,
@@ -75,7 +76,7 @@ function TaskCardBody({
   assignees,
   isOverdue,
   isOverlay = false,
-  dragHandleProps,
+  onLinkClick,
 }: {
   projectId: string;
   task: Task;
@@ -84,7 +85,7 @@ function TaskCardBody({
   assignees: Profile[];
   isOverdue: boolean;
   isOverlay?: boolean;
-  dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>;
+  onLinkClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const imp = IMPORTANCE_META[task.importance];
   const visibleAssignees = assignees.slice(0, 3);
@@ -95,7 +96,7 @@ function TaskCardBody({
       className={`card-flat p-3 space-y-2.5 transition ${
         isOverlay
           ? "shadow-xl border-[#0F5C4D] dark:border-emerald-400 cursor-grabbing"
-          : "hover:border-neutral-400 dark:hover:border-emerald-400/70"
+          : "cursor-grab active:cursor-grabbing hover:border-neutral-400 dark:hover:border-emerald-400/70"
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -111,15 +112,12 @@ function TaskCardBody({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          {...dragHandleProps}
-          aria-label={`Mover tarea ${task.title}`}
-          title="Arrastrar tarea"
-          className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-grab active:cursor-grabbing p-0.5 -mr-1 -mt-0.5 shrink-0 touch-none"
+        <span
+          aria-hidden="true"
+          className="text-neutral-400 p-0.5 -mr-1 -mt-0.5 shrink-0"
         >
           <AppIcon name="drag_indicator" size={14} />
-        </button>
+        </span>
       </div>
 
       {isOverlay ? (
@@ -129,6 +127,8 @@ function TaskCardBody({
       ) : (
         <Link
           href={`/proyectos/${projectId}/tareas/${task.id}`}
+          draggable={false}
+          onClick={onLinkClick}
           className="block text-xs font-semibold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 leading-snug line-clamp-2"
         >
           {task.title}
@@ -194,6 +194,8 @@ function SortableTaskCard({
   delivTotal,
   assignees,
   isOverdue,
+  recentlyDraggedRef,
+  onOpenTask,
 }: {
   projectId: string;
   task: Task;
@@ -201,6 +203,8 @@ function SortableTaskCard({
   delivTotal: number;
   assignees: Profile[];
   isOverdue: boolean;
+  recentlyDraggedRef: React.MutableRefObject<boolean>;
+  onOpenTask: (taskId: string) => void;
 }) {
   const {
     attributes,
@@ -217,8 +221,23 @@ function SortableTaskCard({
     opacity: isDragging ? 0.35 : 1,
   };
 
+  const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (recentlyDraggedRef.current) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("a")) return;
+    onOpenTask(task.id);
+  };
+
   return (
-    <div ref={setNodeRef} style={style}>
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      onClick={handleCardClick}
+      className="cursor-grab active:cursor-grabbing select-none touch-none"
+    >
       <TaskCardBody
         projectId={projectId}
         task={task}
@@ -226,7 +245,9 @@ function SortableTaskCard({
         delivTotal={delivTotal}
         assignees={assignees}
         isOverdue={isOverdue}
-        dragHandleProps={{ ...attributes, ...listeners }}
+        onLinkClick={(e) => {
+          if (recentlyDraggedRef.current) e.preventDefault();
+        }}
       />
     </div>
   );
@@ -294,7 +315,9 @@ export default function ProjectKanbanBoard({
   onMoveTask,
   onAddTaskInColumn,
 }: ProjectKanbanBoardProps) {
+  const router = useRouter();
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const recentlyDraggedRef = useRef(false);
   const todayISO = getTodayISO();
 
   const sensors = useSensors(
@@ -347,12 +370,20 @@ export default function ProjectKanbanBoard({
     ? tasks.find((t) => t.id === activeTaskId) ?? null
     : null;
 
+  const clearRecentlyDragged = () => {
+    setTimeout(() => {
+      recentlyDraggedRef.current = false;
+    }, 120);
+  };
+
   const handleDragStart = (event: DragStartEvent) => {
+    recentlyDraggedRef.current = true;
     setActiveTaskId(String(event.active.id));
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveTaskId(null);
+    clearRecentlyDragged();
     const { active, over } = event;
     if (!over) return;
 
@@ -406,7 +437,10 @@ export default function ProjectKanbanBoard({
         collisionDetection={closestCorners}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
-        onDragCancel={() => setActiveTaskId(null)}
+        onDragCancel={() => {
+          setActiveTaskId(null);
+          clearRecentlyDragged();
+        }}
       >
         <div className="flex gap-3 items-start min-w-max">
           {TASK_KANBAN_COLUMNS.map((status) => {
@@ -445,6 +479,10 @@ export default function ProjectKanbanBoard({
                           delivTotal={stats.total}
                           assignees={assigneesByTask.get(t.id) ?? []}
                           isOverdue={overdue}
+                          recentlyDraggedRef={recentlyDraggedRef}
+                          onOpenTask={(id) =>
+                            router.push(`/proyectos/${projectId}/tareas/${id}`)
+                          }
                         />
                       );
                     })
