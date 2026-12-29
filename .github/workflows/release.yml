@@ -1,0 +1,172 @@
+name: Release Windows Installer
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build, Sign & Publish Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Resolve release version
+        id: meta
+        shell: pwsh
+        run: |
+          $pkg = Get-Content -Raw package.json | ConvertFrom-Json
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -match '^v(\d+\.\d+\.\d+)$') {
+            $ver = $Matches[1]
+            $tag = "${{ github.ref_name }}"
+          } else {
+            $ver = $pkg.version
+            $tag = "v$ver"
+          }
+          if ($pkg.version -ne $ver) {
+            npm version $ver --no-git-tag-version --allow-same-version
+          }
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build unsigned installer
+        run: npm run build:installer
+
+      - name: Upload unsigned installer artifact
+        id: upload-unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: coplanner-installer-unsigned
+          path: dist-installer/CoPlanner-Setup-${{ steps.meta.outputs.version }}.exe
+          if-no-files-found: error
+
+      - name: Submit signing request to SignPath
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: SignPath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'coplanner' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG || 'inno-setup-installer' }}
+          github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist-signed
+
+      - name: Verify Authenticode signature & prepare checksums (signed)
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        id: verify-signed
+        shell: pwsh
+        run: |
+          $exeName = "CoPlanner-Setup-${{ steps.meta.outputs.version }}.exe"
+          $signedPath = Join-Path "dist-signed" $exeName
+          if (-not (Test-Path $signedPath)) {
+            $found = Get-ChildItem -Path "dist-signed" -Filter "*.exe" -Recurse | Select-Object -First 1
+            if (-not $found) { throw "No signed .exe returned by SignPath." }
+            $signedPath = $found.FullName
+          }
+          $sig = Get-AuthenticodeSignature -FilePath $signedPath
+          Write-Host "Signature status: $($sig.Status)"
+          Write-Host "Signer subject: $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne "Valid") {
+            throw "Authenticode signature is not valid: $($sig.StatusMessage)"
+          }
+          $hash = (Get-FileHash -Path $signedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          New-Item -ItemType Directory -Path "release-assets" -Force | Out-Null
+          Copy-Item -Path $signedPath -Destination (Join-Path "release-assets" $exeName) -Force
+          "$hash  $exeName" | Set-Content -Path "release-assets/SHA256SUMS.txt" -Encoding ascii
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Publish signed GitHub Release
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $exeName = "CoPlanner-Setup-${{ steps.meta.outputs.version }}.exe"
+          $sha = "${{ steps.verify-signed.outputs.sha256 }}"
+          $notes = @"
+          ## CoPlanner $tag
+
+          Instalador oficial firmado digitalmente para Windows 10/11 (x64).
+
+          > Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+          ### Verificación SHA-256
+          - ``$exeName``: ``$sha``
+          - Archivo de sumas: ``SHA256SUMS.txt``
+          "@
+          Set-Content -Path "release-notes.md" -Value $notes -Encoding utf8
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "release-assets/$exeName" "release-assets/SHA256SUMS.txt" --clobber
+            gh release edit $tag --draft=false --notes-file "release-notes.md"
+          } else {
+            gh release create $tag "release-assets/$exeName" "release-assets/SHA256SUMS.txt" --title "CoPlanner $tag" --notes-file "release-notes.md"
+          }
+
+      - name: Prepare unsigned draft release (SignPath not configured yet)
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $exeName = "CoPlanner-Setup-${{ steps.meta.outputs.version }}.exe"
+          $unsignedPath = Join-Path "dist-installer" $exeName
+          $hash = (Get-FileHash -Path $unsignedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          New-Item -ItemType Directory -Path "release-assets" -Force | Out-Null
+          Copy-Item -Path $unsignedPath -Destination (Join-Path "release-assets" $exeName) -Force
+          "$hash  $exeName" | Set-Content -Path "release-assets/SHA256SUMS.txt" -Encoding ascii
+          $notes = @"
+          ## CoPlanner $tag (Borrador — pendiente de firma SignPath)
+
+          Este borrador se generó automáticamente en GitHub Actions porque ``SIGNPATH_ORGANIZATION_ID`` aún no está configurado en el repositorio.
+
+          Configura los secretos y variables de SignPath descritos en ``CODE_SIGNING_POLICY.md`` y vuelve a ejecutar el release para publicar un instalador firmado y verificado por Windows Smart App Control.
+
+          ### Verificación SHA-256
+          - ``$exeName``: ``$hash``
+          - Archivo de sumas: ``SHA256SUMS.txt``
+          "@
+          Set-Content -Path "release-notes.md" -Value $notes -Encoding utf8
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag already exists; skipping unsigned draft creation."
+          } else {
+            gh release create $tag "release-assets/$exeName" "release-assets/SHA256SUMS.txt" --draft --title "CoPlanner $tag (pendiente de firma)" --notes-file "release-notes.md"
+          }

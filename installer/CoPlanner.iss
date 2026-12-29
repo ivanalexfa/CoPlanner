@@ -1,6 +1,6 @@
 ; Instalador oficial de Windows para CoPlanner (Inno Setup 6)
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 
 [Setup]
@@ -8,6 +8,15 @@ AppId={{8C9B5A42-6D31-4F7A-9B2E-4E7A1D9C3F10}
 AppName=CoPlanner
 AppVersion={#AppVersion}
 AppPublisher=CoPlanner
+AppPublisherURL=https://github.com/ivanalexfa/CoPlanner
+AppSupportURL=https://github.com/ivanalexfa/CoPlanner/issues
+AppUpdatesURL=https://github.com/ivanalexfa/CoPlanner/releases
+LicenseFile=..\LICENSE
+VersionInfoVersion={#AppVersion}.0
+VersionInfoCompany=CoPlanner
+VersionInfoDescription=Instalador oficial de CoPlanner
+VersionInfoProductName=CoPlanner
+VersionInfoProductVersion={#AppVersion}.0
 DefaultDirName={autopf}\CoPlanner
 DefaultGroupName=CoPlanner
 AllowNoIcons=yes

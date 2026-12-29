@@ -144,5 +144,37 @@ describe("Scripts PowerShell del instalador", () => {
     expect(buildScript).toContain('"exceljs"');
     expect(buildScript).toContain('"pg"');
     expect(buildScript).toContain("verifyStagedRuntime");
+    expect(buildScript).toContain("--stage-only");
+  });
+
+  it("incluye políticas de SignPath Foundation, licencia MIT, workflows y metadatos PE en CoPlanner.iss", () => {
+    const root = path.resolve(import.meta.dirname, "../..");
+    for (const rel of [
+      "LICENSE",
+      "PRIVACY.md",
+      "SECURITY.md",
+      "CODE_SIGNING_POLICY.md",
+      ".github/workflows/ci.yml",
+      ".github/workflows/release.yml",
+      "scripts/update-installed.mjs",
+    ]) {
+      expect(fs.existsSync(path.join(root, rel)), `Falta ${rel}`).toBe(true);
+    }
+
+    const policy = fs.readFileSync(path.join(root, "CODE_SIGNING_POLICY.md"), "utf8");
+    expect(policy).toContain(
+      "Free code signing provided by SignPath.io, certificate by SignPath Foundation."
+    );
+
+    const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+    expect(readme).toContain(
+      "Free code signing provided by SignPath.io, certificate by SignPath Foundation."
+    );
+
+    const iss = fs.readFileSync(path.join(root, "installer/CoPlanner.iss"), "utf8");
+    expect(iss).toContain("LicenseFile=..\\LICENSE");
+    expect(iss).toContain("VersionInfoVersion=");
+    expect(iss).toContain("VersionInfoProductName=CoPlanner");
+    expect(iss).toContain("VersionInfoDescription=");
   });
 });

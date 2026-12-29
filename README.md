@@ -23,7 +23,7 @@ CoPlanner funciona **100% en local** sobre **PostgreSQL** (sin servicios externo
    - El asistente genera `.env.local` con un `SESSION_SECRET` aleatorio, **crea la base de datos automáticamente** y ejecuta las migraciones de `db/migrations/`.
 3. Haz doble clic en **`Iniciar CoPlanner.bat`**:
    - Aplica cualquier migración pendiente, compila solo si hubo cambios y levanta el servidor en `0.0.0.0:3000` junto con el puerto **`80`** (directo cuando está libre) y anuncio mDNS opcional `http://coplanner.local`.
-   - De forma predeterminada **abre el navegador en la IP LAN del equipo** (ejemplo: `http://192.168.1.31`).
+   - De forma predeterminada **abre el navegador en la IP LAN del equipo** (ejemplo: `http://192.168.1.10`).
    - Muestra en consola `Enlace principal` (`http://<IP-LAN>`) y el `Alias mDNS` opcional (`http://coplanner.local`).
    - Entra a **`http://<IP-LAN>/setup`** la primera vez para crear tu cuenta de Administrador.
 
@@ -52,6 +52,7 @@ Los demás usuarios de la oficina/red pueden entrar usando la **IP LAN** que mue
 - `npm.cmd run start:lan` — Levantar servidor de producción (IP LAN principal en puerto `80` + alias mDNS opcional).
 - `Iniciar CoPlanner.bat dev` — Levantar en modo desarrollo con Turbopack y apertura en la IP LAN.
 - `npm.cmd run build:installer` — Generar el instalador Windows `dist-installer/CoPlanner-Setup-<version>.exe` (requiere Inno Setup 6).
+- `npm.cmd run update:local` — Compilar en modo `--stage-only` y actualizar la instalación local en `C:\Program Files\CoPlanner` sin ejecutar un `.exe` sin firmar (útil con Smart App Control activo durante desarrollo).
 
 ---
 
@@ -66,3 +67,14 @@ Para desplegar CoPlanner en un equipo nuevo sin necesidad de abrir CMD:
 El instalador empaqueta la compilación `standalone` de Next.js, instala **Node.js LTS** y **PostgreSQL** con `winget` si faltan, aplica migraciones, configura reglas de **Firewall** (`80`, puerto HTTP y mDNS UDP `5353`), registra el **inicio automático** y ejecuta el servidor oculto con su ícono junto al reloj de Windows (menú con abrir, copiar enlace LAN, reiniciar, ver registro, inicio automático y salir).
 
 > **Nota sobre HTTPS:** Para HTTP en red LAN mantén `COOKIE_SECURE=false` en `.env.local`. Si instalas un proxy inverso con HTTPS, cámbialo a `COOKIE_SECURE=true`.
+
+---
+
+## Seguridad, Privacidad y Firma de Código
+
+- **Licencia:** [MIT License](./LICENSE)
+- **Privacidad:** [PRIVACY.md](./PRIVACY.md) (100% autohospedado, sin telemetría ni envío de datos a terceros)
+- **Seguridad:** [SECURITY.md](./SECURITY.md) (reporte responsable y controles implementados)
+- **Política de firma de código:** [CODE_SIGNING_POLICY.md](./CODE_SIGNING_POLICY.md)
+
+> Free code signing provided by SignPath.io, certificate by SignPath Foundation.

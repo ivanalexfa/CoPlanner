@@ -198,10 +198,9 @@ function RichTextBlockInner({
 
   if (!editor) {
     return (
-      <div
-        className={`min-h-[1.4em] text-neutral-400 ${className}`}
-        dangerouslySetInnerHTML={{ __html: content || "" }}
-      />
+      <div className={`min-h-[1.4em] text-neutral-400 ${className}`}>
+        {content ? content.replace(/<[^>]*>/g, "") : ""}
+      </div>
     );
   }
 

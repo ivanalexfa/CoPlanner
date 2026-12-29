@@ -35,10 +35,24 @@ export async function GET(
       return NextResponse.json({ error: "Archivo no encontrado." }, { status: 404 });
     }
     const filename = decoded[decoded.length - 1] || "archivo";
+    const safeFilename = filename.replace(/[\r\n"\\/\u0000-\u001f\u007f]/g, "_");
+    const mimeType = guessMimeType(filename);
+    const safeInlineTypes = new Set([
+      "image/png",
+      "image/jpeg",
+      "image/gif",
+      "image/webp",
+      "application/pdf",
+      "text/plain; charset=utf-8",
+    ]);
+    const disposition = safeInlineTypes.has(mimeType) ? "inline" : "attachment";
+
     return new NextResponse(new Uint8Array(data), {
       status: 200,
       headers: {
-        "Content-Type": guessMimeType(filename),
+        "Content-Type": mimeType,
+        "Content-Disposition": `${disposition}; filename="${safeFilename}"`,
+        "Content-Security-Policy": "default-src 'none'; sandbox",
         "Cache-Control": "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
       },
