@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| `0.2.x` (latest release) | Yes |
+| `0.3.x` (latest release) | Yes |
+| `<= 0.2.x` | No |
 
 ## Reporting a Vulnerability
 If you discover a security vulnerability in CoPlanner, **please do not disclose it publicly in an issue**.
@@ -25,6 +26,7 @@ CoPlanner is designed to run on a local area network (LAN) and implements defens
 - **File storage hardening:** Strict bucket allow-list, filename sanitization, path traversal containment checks, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, and `Content-Disposition: attachment` for active/non-raster formats (e.g., `.svg`, `.html`, `.xml`).
 - **XSS & HTTP headers:** Plain-text fallback while the rich-text editor mounts (no unsafe `dangerouslySetInnerHTML` for user HTML), `poweredByHeader: false`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, and restrictive `Permissions-Policy`.
 - **Secrets hygiene:** `.env.local`, runtime data, logs, and storage directories are excluded from Git. Official installers never bundle credentials or private keys.
+- **Supply-chain & installer integrity:** The online portable installer (`installer/install.ps1`) enforces TLS 1.2, verifies the **SHA-256** checksum of `CoPlanner-Portable-<version>.zip` against `SHA256SUMS.txt` before extracting any file, passes PostgreSQL passwords via a temporary UTF-8 file (`-DbPasswordFile`) deleted in `finally`, and relies exclusively on vendor-signed executables (`powershell.exe`, `wscript.exe`, Node.js LTS, and the official PostgreSQL installer).
 
 ## Deployment Recommendations
 - Run CoPlanner behind a trusted LAN firewall. Do not expose the raw HTTP server directly to the public internet without a reverse proxy providing TLS (HTTPS) and setting `COOKIE_SECURE=true` in `.env.local`.

@@ -20,9 +20,10 @@ CoPlanner operates over your local network (HTTP on port `80` / configured `PORT
 The only outbound external requests are optional and initiated outside CoPlanner's data storage:
 1. **Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`):** Requested by end-user browsers to load the `Hanken Grotesk` and `Space Grotesk` web fonts. No application data is sent in these requests.
 2. **Windows Package Manager (`winget`):** Executed only during initial installation if Node.js LTS or PostgreSQL 16 is not yet installed on the host machine and the operator chooses automatic installation.
+3. **GitHub Releases (`api.github.com` / `github.com`):** Contacted only when an operator runs the optional one-line online installer (`install.ps1`) to download `CoPlanner-Portable-<version>.zip` and `SHA256SUMS.txt`. Never contacted during normal CoPlanner runtime, and skipped entirely when installing offline from a downloaded ZIP.
 
 ## Data Control & Removal
-Operators have full ownership and control over their data and may export reports (`.xlsx`), back up PostgreSQL, or delete `C:\ProgramData\CoPlanner` when uninstalling CoPlanner.
+Operators have full ownership and control over their data and may export reports (`.xlsx`), back up PostgreSQL, or remove CoPlanner via **Windows Settings → Apps → CoPlanner** (or `installer\Uninstall-CoPlanner.ps1`), which gives the explicit choice to keep or delete `C:\ProgramData\CoPlanner`.
 
 ## Contact
 For privacy questions, open an issue in the repository: https://github.com/ivanalexfa/CoPlanner/issues.
