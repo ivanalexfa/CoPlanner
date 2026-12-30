@@ -1,8 +1,16 @@
-# Code Signing Policy
+# Code Signing & Distribution Policy
 
-Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+This document describes how official Windows releases for **CoPlanner** are built, verified, and distributed.
 
-This document describes how official Windows release binaries for **CoPlanner** are built, reviewed, signed, and published.
+## Current Distribution Model
+Official releases currently ship as a **Portable Windows Package** (`CoPlanner-Portable-<version>.zip` + `install.ps1` + `SHA256SUMS.txt`).
+
+- No unsigned custom `.exe` installer is required to install or update CoPlanner.
+- Installation and runtime rely solely on vendor-signed executables already provided by Windows or downloaded from their official publishers (`powershell.exe`, `wscript.exe`, Node.js LTS via `winget`, and the official PostgreSQL 16 installer via `winget`).
+- `install.ps1` verifies the **SHA-256 checksum** of `CoPlanner-Portable-<version>.zip` against `SHA256SUMS.txt` before extracting any file.
+
+## Future Authenticode Signing
+This repository remains ready for Authenticode code signing of `CoPlanner-Setup-<version>.exe` (via `.github/workflows/release.yml` when `SIGNPATH_ORGANIZATION_ID` is configured in GitHub repository variables).
 
 ## Links
 - **Source repository:** https://github.com/ivanalexfa/CoPlanner
@@ -11,22 +19,13 @@ This document describes how official Windows release binaries for **CoPlanner** 
 - **Security Policy:** [SECURITY.md](./SECURITY.md)
 
 ## Team Roles
-All team members with commit, review, or signing approval privileges are required to maintain **Multi-Factor Authentication (2FA)** on both GitHub and SignPath.
+All maintainers with commit, review, or release privileges maintain **Multi-Factor Authentication (2FA)** on GitHub.
 
 - **Committers & Reviewers:** [@ivanalexfa](https://github.com/ivanalexfa) — Review changes, maintain CI checks, and manage releases.
-- **Approvers:** [@ivanalexfa](https://github.com/ivanalexfa) — Manually inspect build provenance and approve release-signing requests in the SignPath dashboard.
+- **Release Approvers:** [@ivanalexfa](https://github.com/ivanalexfa) — Verify CI status, build provenance, and published SHA-256 checksums.
 
-## What Gets Signed
-Only official release artifacts generated exclusively from tagged commits (`v*.*.*`) on the `main` branch via **GitHub-hosted runners** (`windows-latest`) are submitted for signing:
-
-- The Inno Setup installer: `CoPlanner-Setup-<version>.exe`
-
-Third-party runtimes and external dependencies (such as Node.js LTS or PostgreSQL, which are downloaded directly from their official publishers via `winget` during installation if absent) are **never** re-signed under the CoPlanner certificate.
-
-## Release & Signing Process
+## Release Process
 1. Changes are pushed to `main` and verified by automated CI (`.github/workflows/ci.yml`: type-checking, linting, and unit tests).
 2. A maintainer creates and pushes a release tag (`v*.*.*`).
-3. GitHub Actions (`.github/workflows/release.yml`) runs on a clean GitHub-hosted `windows-latest` runner, verifies all tests, compiles Next.js in standalone mode, runs the staged runtime smoke test, and builds the unsigned Inno Setup installer.
-4. The unsigned installer artifact is uploaded and submitted to SignPath via `SignPath/github-action-submit-signing-request`.
-5. An authorized Approver manually reviews the signing request and source provenance in the SignPath dashboard and approves it.
-6. The workflow downloads the signed executable, verifies `Get-AuthenticodeSignature` reports `Status -eq 'Valid'`, computes `SHA256SUMS.txt`, and publishes the official GitHub Release.
+3. GitHub Actions (`.github/workflows/release.yml`) runs on a clean GitHub-hosted `windows-latest` runner, executes all tests, compiles Next.js in standalone mode, runs the staged runtime smoke test, packages `CoPlanner-Portable-<version>.zip`, computes `SHA256SUMS.txt`, and publishes the GitHub Release.
+4. If Authenticode signing is enabled in the future (`SIGNPATH_ORGANIZATION_ID` configured), the workflow also builds, signs, verifies (`Get-AuthenticodeSignature`), and attaches `CoPlanner-Setup-<version>.exe`.

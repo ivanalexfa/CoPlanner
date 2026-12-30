@@ -51,20 +51,36 @@ Los demás usuarios de la oficina/red pueden entrar usando la **IP LAN** que mue
 - `npm.cmd run build` — Compilar versión optimizada.
 - `npm.cmd run start:lan` — Levantar servidor de producción (IP LAN principal en puerto `80` + alias mDNS opcional).
 - `Iniciar CoPlanner.bat dev` — Levantar en modo desarrollo con Turbopack y apertura en la IP LAN.
-- `npm.cmd run build:installer` — Generar el instalador Windows `dist-installer/CoPlanner-Setup-<version>.exe` (requiere Inno Setup 6).
+- `npm.cmd run build:portable` — Generar el paquete portable para Windows `dist-installer/CoPlanner-Portable-<version>.zip`, `install.ps1` y `SHA256SUMS.txt` (compatible con Smart App Control).
+- `npm.cmd run build:installer` — Generar el instalador opcional Inno Setup `dist-installer/CoPlanner-Setup-<version>.exe` (requiere Inno Setup 6).
 - `npm.cmd run update:local` — Compilar en modo `--stage-only` y actualizar la instalación local en `C:\Program Files\CoPlanner` sin ejecutar un `.exe` sin firmar (útil con Smart App Control activo durante desarrollo).
 
 ---
 
-## Instalador Windows (`.exe`) con Bandeja del Sistema
+## Instalador Portable de Windows (Recomendado — compatible con Smart App Control)
 
-Para desplegar CoPlanner en un equipo nuevo sin necesidad de abrir CMD:
+CoPlanner se distribuye sin archivos `.exe` sin firmar, utilizando únicamente ejecutables firmados oficialmente (`powershell.exe`, `wscript.exe`, Node.js LTS y el instalador oficial de PostgreSQL).
 
-1. Instala **Inno Setup 6** en tu equipo de compilación (`winget install --id JRSoftware.InnoSetup -e`).
+### Opción A: Instalación o actualización en 1 comando
+Abre **PowerShell como Administrador** y ejecuta:
+
+```powershell
+irm https://github.com/ivanalexfa/CoPlanner/releases/latest/download/install.ps1 | iex
+```
+
+El instalador descarga `CoPlanner-Portable-<version>.zip` desde GitHub Releases, verifica su hash **SHA-256** contra `SHA256SUMS.txt`, abre el asistente gráfico (PostgreSQL, red LAN, Firewall, inicio automático y accesos directos) e inicia el ícono en la bandeja del sistema.
+
+### Opción B: Descarga manual del ZIP
+1. Descarga `CoPlanner-Portable-<version>.zip` desde [Releases](https://github.com/ivanalexfa/CoPlanner/releases).
+2. Antes de extraerlo, haz clic derecho en el ZIP → **Propiedades** → marca **Desbloquear** → **Aceptar**.
+3. Extrae la carpeta y ejecuta **`Install-CoPlanner.cmd`** como Administrador.
+
+> **Desinstalación:** Desde **Configuración → Aplicaciones → CoPlanner** o ejecutando `installer\Uninstall-CoPlanner.ps1`.
+
+### Instalador opcional `.exe` (Inno Setup 6)
+Para compilar un `.exe` tradicional (por ejemplo cuando se habilite firma Authenticode):
+1. Instala **Inno Setup 6** (`winget install --id JRSoftware.InnoSetup -e`).
 2. Ejecuta `npm.cmd run build:installer`.
-3. Distribuye `dist-installer/CoPlanner-Setup-<version>.exe`.
-
-El instalador empaqueta la compilación `standalone` de Next.js, instala **Node.js LTS** y **PostgreSQL** con `winget` si faltan, aplica migraciones, configura reglas de **Firewall** (`80`, puerto HTTP y mDNS UDP `5353`), registra el **inicio automático** y ejecuta el servidor oculto con su ícono junto al reloj de Windows (menú con abrir, copiar enlace LAN, reiniciar, ver registro, inicio automático y salir).
 
 > **Nota sobre HTTPS:** Para HTTP en red LAN mantén `COOKIE_SECURE=false` en `.env.local`. Si instalas un proxy inverso con HTTPS, cámbialo a `COOKIE_SECURE=true`.
 
@@ -75,6 +91,4 @@ El instalador empaqueta la compilación `standalone` de Next.js, instala **Node.
 - **Licencia:** [MIT License](./LICENSE)
 - **Privacidad:** [PRIVACY.md](./PRIVACY.md) (100% autohospedado, sin telemetría ni envío de datos a terceros)
 - **Seguridad:** [SECURITY.md](./SECURITY.md) (reporte responsable y controles implementados)
-- **Política de firma de código:** [CODE_SIGNING_POLICY.md](./CODE_SIGNING_POLICY.md)
-
-> Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+- **Política de distribución y firma:** [CODE_SIGNING_POLICY.md](./CODE_SIGNING_POLICY.md)

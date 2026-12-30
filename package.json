@@ -1,6 +1,6 @@
 {
   "name": "coplanner",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -H 0.0.0.0",
@@ -15,6 +15,7 @@
     "setup": "node scripts/setup-wizard.mjs",
     "build:ico": "node scripts/generate-ico.mjs",
     "build:installer": "node scripts/build-installer.mjs",
+    "build:portable": "node scripts/build-installer.mjs --portable",
     "update:local": "node scripts/update-installed.mjs"
   },
   "dependencies": {

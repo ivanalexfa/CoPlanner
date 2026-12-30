@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -195,6 +196,94 @@ function verifyStagedRuntime() {
   }
 }
 
+function sha256File(filePath) {
+  const hash = crypto.createHash("sha256");
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest("hex");
+}
+
+function buildPortablePackage(version) {
+  const distDir = path.join(ROOT, "dist-installer");
+  const portableStage = path.join(distDir, "portable-stage");
+  const zipPath = path.join(distDir, `CoPlanner-Portable-${version}.zip`);
+  const standaloneInstallPs1 = path.join(distDir, "install.ps1");
+  const sumsPath = path.join(distDir, "SHA256SUMS.txt");
+
+  console.log(`[build:portable] Preparando paquete portable v${version}...`);
+  fs.rmSync(portableStage, { recursive: true, force: true });
+  fs.mkdirSync(portableStage, { recursive: true });
+
+  copyDir(STAGE_DIR, path.join(portableStage, "app"));
+  fs.copyFileSync(
+    path.join(ROOT, "installer", "install.ps1"),
+    path.join(portableStage, "install.ps1")
+  );
+  fs.copyFileSync(
+    path.join(ROOT, "installer", "Install-CoPlanner.cmd"),
+    path.join(portableStage, "Install-CoPlanner.cmd")
+  );
+  fs.copyFileSync(
+    path.join(ROOT, "installer", "Uninstall-CoPlanner.ps1"),
+    path.join(portableStage, "Uninstall-CoPlanner.ps1")
+  );
+
+  const readmeLines = [
+    `CoPlanner v${version} - Instalador Portable para Windows 10/11 (x64)`,
+    "================================================================",
+    "",
+    "Este paquete no incluye un archivo .exe sin firmar: utiliza unicamente",
+    "herramientas oficiales firmadas (powershell.exe, node.exe, PostgreSQL).",
+    "",
+    "OPCION A - Instalacion directa en 1 comando (recomendada en Windows 11):",
+    "  1. Abre PowerShell como Administrador.",
+    "  2. Ejecuta:",
+    "     irm https://github.com/ivanalexfa/CoPlanner/releases/latest/download/install.ps1 | iex",
+    "  El asistente descarga este ZIP, verifica su hash SHA-256 y abre la ventana de instalacion.",
+    "",
+    "OPCION B - Instalacion manual desde este ZIP:",
+    "  1. Antes de extraer el ZIP, haz clic derecho -> Propiedades -> marca 'Desbloquear' -> Aceptar.",
+    "  2. Extrae todo el contenido en una carpeta temporal.",
+    "  3. Haz clic derecho en Install-CoPlanner.cmd -> Ejecutar como administrador.",
+    "",
+    "Desinstalacion:",
+    "  Disponible desde Configuracion -> Aplicaciones -> CoPlanner,",
+    "  o ejecutando installer\\Uninstall-CoPlanner.ps1 dentro de la carpeta instalada.",
+    "",
+  ];
+  fs.writeFileSync(
+    path.join(portableStage, "LEEME-INSTALACION.txt"),
+    readmeLines.join("\r\n"),
+    "utf8"
+  );
+
+  fs.rmSync(zipPath, { force: true });
+  const psStage = portableStage.replace(/'/g, "''");
+  const psZip = zipPath.replace(/'/g, "''");
+  const zipCmd = `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${psStage}', '${psZip}', [System.IO.Compression.CompressionLevel]::Optimal, $false)`;
+  if (process.platform === "win32") {
+    run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", zipCmd]);
+  } else {
+    run("zip", ["-r", "-q", zipPath, "."], portableStage);
+  }
+
+  fs.copyFileSync(path.join(ROOT, "installer", "install.ps1"), standaloneInstallPs1);
+
+  const zipName = path.basename(zipPath);
+  const zipHash = sha256File(zipPath);
+  const ps1Hash = sha256File(standaloneInstallPs1);
+  fs.writeFileSync(
+    sumsPath,
+    `${zipHash}  ${zipName}\n${ps1Hash}  install.ps1\n`,
+    "ascii"
+  );
+
+  const sizeMB = (fs.statSync(zipPath).size / (1024 * 1024)).toFixed(2);
+  console.log("");
+  console.log(`[build:portable] LISTO: ${zipPath} (${sizeMB} MB)`);
+  console.log(`[build:portable] SHA-256 ${zipName}: ${zipHash}`);
+  console.log(`[build:portable] SHA-256 install.ps1: ${ps1Hash}`);
+}
+
 function findIscc() {
   const pathCheck = spawnSync("where", ["iscc"], { encoding: "utf8" });
   if (pathCheck.status === 0 && pathCheck.stdout.trim()) {
@@ -253,7 +342,7 @@ function main() {
   copyDir(path.join(ROOT, "installer", "runtime"), path.join(STAGE_DIR, "runtime"));
   const stageInstaller = path.join(STAGE_DIR, "installer");
   fs.mkdirSync(stageInstaller, { recursive: true });
-  for (const file of ["provision.ps1", "uninstall-cleanup.ps1"]) {
+  for (const file of ["provision.ps1", "uninstall-cleanup.ps1", "Uninstall-CoPlanner.ps1"]) {
     fs.copyFileSync(path.join(ROOT, "installer", file), path.join(stageInstaller, file));
   }
   const stageAssets = path.join(STAGE_DIR, "assets");
@@ -266,6 +355,11 @@ function main() {
   // Asegurar grafo completo de dependencias externas (`exceljs` y `pg`) y probar en Node.js
   ensureExternalServerPackages(["exceljs", "pg"]);
   verifyStagedRuntime();
+
+  if (process.argv.includes("--portable")) {
+    buildPortablePackage(version);
+    return;
+  }
 
   if (process.argv.includes("--stage-only")) {
     console.log(`[build:installer] Staging listo en ${STAGE_DIR} (--stage-only).`);

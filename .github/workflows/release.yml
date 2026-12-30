@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Build, Sign & Publish Release
+    name: Build & Publish Windows Release
     runs-on: windows-latest
 
     steps:
@@ -54,7 +54,41 @@ jobs:
           "version=$ver" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
 
-      - name: Ensure Inno Setup 6
+      - name: Build portable Windows package
+        run: npm run build:portable
+
+      - name: Prepare portable release assets & checksums
+        id: portable-assets
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $zipName = "CoPlanner-Portable-$ver.zip"
+          $zipPath = Join-Path "dist-installer" $zipName
+          $ps1Path = Join-Path "dist-installer" "install.ps1"
+          New-Item -ItemType Directory -Path "release-assets" -Force | Out-Null
+          Copy-Item -Path $zipPath -Destination (Join-Path "release-assets" $zipName) -Force
+          Copy-Item -Path $ps1Path -Destination (Join-Path "release-assets" "install.ps1") -Force
+          $zipHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $ps1Hash = (Get-FileHash -Path $ps1Path -Algorithm SHA256).Hash.ToLowerInvariant()
+          @(
+            "$zipHash  $zipName",
+            "$ps1Hash  install.ps1"
+          ) | Set-Content -Path "release-assets/SHA256SUMS.txt" -Encoding ascii
+          "zip_sha256=$zipHash" >> $env:GITHUB_OUTPUT
+          "ps1_sha256=$ps1Hash" >> $env:GITHUB_OUTPUT
+
+      - name: Upload portable package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coplanner-portable-windows
+          path: |
+            release-assets/CoPlanner-Portable-${{ steps.meta.outputs.version }}.zip
+            release-assets/install.ps1
+            release-assets/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Ensure Inno Setup 6 (when code signing is configured)
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
         shell: pwsh
         run: |
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue
@@ -62,10 +96,12 @@ jobs:
             choco install innosetup -y --no-progress
           }
 
-      - name: Build unsigned installer
+      - name: Build unsigned Inno Setup installer (for signing)
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
         run: npm run build:installer
 
       - name: Upload unsigned installer artifact
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
         id: upload-unsigned-installer
         uses: actions/upload-artifact@v4
         with:
@@ -86,7 +122,7 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: dist-signed
 
-      - name: Verify Authenticode signature & prepare checksums (signed)
+      - name: Verify Authenticode signature & append checksum
         if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
         id: verify-signed
         shell: pwsh
@@ -105,68 +141,62 @@ jobs:
             throw "Authenticode signature is not valid: $($sig.StatusMessage)"
           }
           $hash = (Get-FileHash -Path $signedPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          New-Item -ItemType Directory -Path "release-assets" -Force | Out-Null
           Copy-Item -Path $signedPath -Destination (Join-Path "release-assets" $exeName) -Force
-          "$hash  $exeName" | Set-Content -Path "release-assets/SHA256SUMS.txt" -Encoding ascii
+          Add-Content -Path "release-assets/SHA256SUMS.txt" -Value "$hash  $exeName" -Encoding ascii
           "sha256=$hash" >> $env:GITHUB_OUTPUT
 
-      - name: Publish signed GitHub Release
-        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $tag = "${{ steps.meta.outputs.tag }}"
-          $exeName = "CoPlanner-Setup-${{ steps.meta.outputs.version }}.exe"
-          $sha = "${{ steps.verify-signed.outputs.sha256 }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $zipName = "CoPlanner-Portable-$ver.zip"
+          $zipSha = "${{ steps.portable-assets.outputs.zip_sha256 }}"
+          $ps1Sha = "${{ steps.portable-assets.outputs.ps1_sha256 }}"
+          $signedSha = "${{ steps.verify-signed.outputs.sha256 }}"
+
+          $signedSection = ""
+          if ($signedSha) {
+            $exeName = "CoPlanner-Setup-$ver.exe"
+            $signedSection = @"
+
+          ### Instalador firmado (.exe)
+          - ``$exeName`` (SHA-256: ``$signedSha``)
+          "@
+          }
+
           $notes = @"
           ## CoPlanner $tag
 
-          Instalador oficial firmado digitalmente para Windows 10/11 (x64).
+          Instalador portable para **Windows 10/11 (x64)** compatible con **Smart App Control** (sin archivos ``.exe`` sin firmar).
 
-          > Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+          ### Opcion A — Instalacion en 1 comando (recomendada)
+          Abre **PowerShell como Administrador** y ejecuta:
+          ``````powershell
+          irm https://github.com/ivanalexfa/CoPlanner/releases/latest/download/install.ps1 | iex
+          ``````
+          El instalador descarga ``$zipName``, verifica automaticamente su hash **SHA-256** y abre la ventana grafica de configuracion (PostgreSQL, puerto, Firewall, inicio automatico y bandeja del sistema).
 
-          ### Verificación SHA-256
-          - ``$exeName``: ``$sha``
-          - Archivo de sumas: ``SHA256SUMS.txt``
+          ### Opcion B — Descarga manual del ZIP
+          1. Descarga ``$zipName``.
+          2. Antes de extraer, haz clic derecho en el ZIP -> **Propiedades** -> marca **Desbloquear** -> **Aceptar**.
+          3. Extrae la carpeta y ejecuta **``Install-CoPlanner.cmd``** como Administrador.
+          $signedSection
+          ### Verificacion SHA-256
+          | Archivo | SHA-256 |
+          |---|---|
+          | ``$zipName`` | ``$zipSha`` |
+          | ``install.ps1`` | ``$ps1Sha`` |
+          | Sumas completas | ``SHA256SUMS.txt`` |
           "@
           Set-Content -Path "release-notes.md" -Value $notes -Encoding utf8
+          $assets = Get-ChildItem -Path "release-assets" -File | Select-Object -ExpandProperty FullName
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag "release-assets/$exeName" "release-assets/SHA256SUMS.txt" --clobber
-            gh release edit $tag --draft=false --notes-file "release-notes.md"
+            gh release upload $tag $assets --clobber
+            gh release edit $tag --draft=false --title "CoPlanner $tag" --notes-file "release-notes.md"
           } else {
-            gh release create $tag "release-assets/$exeName" "release-assets/SHA256SUMS.txt" --title "CoPlanner $tag" --notes-file "release-notes.md"
-          }
-
-      - name: Prepare unsigned draft release (SignPath not configured yet)
-        if: ${{ vars.SIGNPATH_ORGANIZATION_ID == '' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          $tag = "${{ steps.meta.outputs.tag }}"
-          $exeName = "CoPlanner-Setup-${{ steps.meta.outputs.version }}.exe"
-          $unsignedPath = Join-Path "dist-installer" $exeName
-          $hash = (Get-FileHash -Path $unsignedPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          New-Item -ItemType Directory -Path "release-assets" -Force | Out-Null
-          Copy-Item -Path $unsignedPath -Destination (Join-Path "release-assets" $exeName) -Force
-          "$hash  $exeName" | Set-Content -Path "release-assets/SHA256SUMS.txt" -Encoding ascii
-          $notes = @"
-          ## CoPlanner $tag (Borrador — pendiente de firma SignPath)
-
-          Este borrador se generó automáticamente en GitHub Actions porque ``SIGNPATH_ORGANIZATION_ID`` aún no está configurado en el repositorio.
-
-          Configura los secretos y variables de SignPath descritos en ``CODE_SIGNING_POLICY.md`` y vuelve a ejecutar el release para publicar un instalador firmado y verificado por Windows Smart App Control.
-
-          ### Verificación SHA-256
-          - ``$exeName``: ``$hash``
-          - Archivo de sumas: ``SHA256SUMS.txt``
-          "@
-          Set-Content -Path "release-notes.md" -Value $notes -Encoding utf8
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            Write-Host "Release $tag already exists; skipping unsigned draft creation."
-          } else {
-            gh release create $tag "release-assets/$exeName" "release-assets/SHA256SUMS.txt" --draft --title "CoPlanner $tag (pendiente de firma)" --notes-file "release-notes.md"
+            gh release create $tag $assets --title "CoPlanner $tag" --notes-file "release-notes.md"
           }
