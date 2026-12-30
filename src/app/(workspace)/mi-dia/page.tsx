@@ -412,7 +412,7 @@ function MiDiaContent() {
             <button
               type="button"
               onClick={() => shiftDate(-1)}
-              className="btn-secondary p-2"
+              className="btn-secondary w-[38px] h-[38px] p-0"
               aria-label="Día anterior"
               title="Día anterior"
             >
@@ -425,12 +425,12 @@ function MiDiaContent() {
               onChange={(e) => {
                 if (e.target.value) changeSelectedDate(e.target.value);
               }}
-              className="input-field font-mono-tech text-xs w-auto"
+              className="input-field h-[38px] py-0 font-mono-tech text-xs w-auto"
             />
             <button
               type="button"
               onClick={() => shiftDate(1)}
-              className="btn-secondary p-2"
+              className="btn-secondary w-[38px] h-[38px] p-0"
               aria-label="Día siguiente"
               title="Día siguiente"
             >
@@ -440,7 +440,7 @@ function MiDiaContent() {
               type="button"
               onClick={() => changeSelectedDate(todayISO)}
               disabled={isToday}
-              className="btn-secondary py-2 px-2.5 text-[11px] font-mono-tech uppercase"
+              className="btn-secondary h-[38px] py-0 px-3 text-[11px] font-mono-tech uppercase"
             >
               Hoy
             </button>
@@ -509,11 +509,11 @@ function MiDiaContent() {
 
       {/* Selector de pestañas: Tareas vs Bitácoras */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5">
+        <div className="inline-grid grid-cols-2 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 h-[38px]">
           <button
             type="button"
             onClick={() => changeTab("tareas")}
-            className={`relative isolate px-4 py-2 text-xs font-medium inline-flex items-center gap-2 transition-[color] duration-150 ${
+            className={`relative isolate h-full px-4 text-xs font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap transition-[color] duration-150 ${
               activeTab === "tareas"
                 ? "text-neutral-950 dark:text-white font-semibold"
                 : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
@@ -531,7 +531,7 @@ function MiDiaContent() {
           <button
             type="button"
             onClick={() => changeTab("bitacoras")}
-            className={`relative isolate px-4 py-2 text-xs font-medium inline-flex items-center gap-2 transition-[color] duration-150 ${
+            className={`relative isolate h-full px-4 text-xs font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap transition-[color] duration-150 ${
               activeTab === "bitacoras"
                 ? "text-neutral-950 dark:text-white font-semibold"
                 : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
@@ -551,11 +551,11 @@ function MiDiaContent() {
         <div className="flex flex-wrap items-center gap-2">
           {activeTab === "bitacoras" && (
             <>
-              <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5">
+              <div className="inline-grid grid-cols-2 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 h-[38px]">
                 <button
                   type="button"
                   onClick={() => changeLogScope("day")}
-                  className={`relative isolate px-2.5 py-1 text-[11px] font-medium transition-[color] duration-150 ${
+                  className={`relative isolate h-full px-3 text-[11px] font-medium inline-flex items-center justify-center whitespace-nowrap transition-[color] duration-150 ${
                     logScope === "day"
                       ? "text-neutral-950 dark:text-white font-semibold"
                       : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
@@ -569,7 +569,7 @@ function MiDiaContent() {
                 <button
                   type="button"
                   onClick={() => changeLogScope("recent")}
-                  className={`relative isolate px-2.5 py-1 text-[11px] font-medium transition-[color] duration-150 ${
+                  className={`relative isolate h-full px-3 text-[11px] font-medium inline-flex items-center justify-center whitespace-nowrap transition-[color] duration-150 ${
                     logScope === "recent"
                       ? "text-neutral-950 dark:text-white font-semibold"
                       : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
@@ -585,7 +585,7 @@ function MiDiaContent() {
               <select
                 value={outcomeFilter}
                 onChange={(e) => setOutcomeFilter(e.target.value as "" | DailyLogOutcome)}
-                className="input-field py-1.5 pl-2.5 pr-8 text-xs w-auto min-w-[165px]"
+                className="input-field h-[38px] py-0 pl-2.5 pr-8 text-xs w-auto min-w-[165px]"
                 aria-label="Filtrar por resultado"
               >
                 <option value="">Todos los resultados</option>
@@ -599,7 +599,7 @@ function MiDiaContent() {
           <button
             type="button"
             onClick={() => setExtraModalOpen(true)}
-            className="btn-primary py-2 px-3 text-xs"
+            className="btn-primary h-[38px] py-0 px-3 text-xs"
           >
             <AppIcon name="add" size={16} />
             Bitácora extra

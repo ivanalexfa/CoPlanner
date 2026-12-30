@@ -696,11 +696,11 @@ export default function AdminCalendarioPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5">
+          <div className="inline-grid grid-cols-2 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 h-[34px]">
             <button
               type="button"
               onClick={() => changeMode("monthly")}
-              className={`relative isolate px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-[color] duration-150 ${
+              className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
                 mode === "monthly"
                   ? "text-neutral-950 dark:text-white font-semibold"
                   : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
@@ -715,7 +715,7 @@ export default function AdminCalendarioPage() {
             <button
               type="button"
               onClick={() => changeMode("weekly")}
-              className={`relative isolate px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-[color] duration-150 ${
+              className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
                 mode === "weekly"
                   ? "text-neutral-950 dark:text-white font-semibold"
                   : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
@@ -732,7 +732,7 @@ export default function AdminCalendarioPage() {
           <button
             type="button"
             onClick={() => setExportModalOpen(true)}
-            className="btn-secondary py-1.5"
+            className="btn-secondary h-[34px] py-0"
           >
             <AppIcon name="download" size={16} />
             Exportar Excel
@@ -742,7 +742,7 @@ export default function AdminCalendarioPage() {
             <button
               type="button"
               onClick={() => openNewTask(selectedDate)}
-              className="btn-primary py-1.5"
+              className="btn-primary h-[34px] py-0"
             >
               <AppIcon name="add" size={16} />
               Nueva tarea
@@ -752,7 +752,7 @@ export default function AdminCalendarioPage() {
               <button
                 type="button"
                 onClick={() => openNewTask(selectedDate)}
-                className="btn-secondary py-1.5"
+                className="btn-secondary h-[34px] py-0"
               >
                 <AppIcon name="task_alt" size={16} />
                 Nueva tarea
@@ -760,7 +760,7 @@ export default function AdminCalendarioPage() {
               <button
                 type="button"
                 onClick={() => openQuickEvent("", selectedDate)}
-                className="btn-primary py-1.5"
+                className="btn-primary h-[34px] py-0"
               >
                 <AppIcon name="add" size={16} />
                 Evento
@@ -996,7 +996,7 @@ export default function AdminCalendarioPage() {
                 <button
                   type="button"
                   onClick={() => setCursor((d) => subMonths(d, 1))}
-                  className="btn-ghost p-1"
+                  className="btn-ghost w-7 h-7 p-0"
                   aria-label="Mes anterior"
                 >
                   <AppIcon name="chevron_left" size={18} />
@@ -1009,14 +1009,14 @@ export default function AdminCalendarioPage() {
                     setSelectedDate(todayISO);
                     setInspectorTab("day");
                   }}
-                  className="btn-secondary py-1 px-2.5 text-[10px] font-mono-tech uppercase"
+                  className="btn-secondary h-7 py-0 px-2.5 text-[10px] font-mono-tech uppercase"
                 >
                   Hoy
                 </button>
                 <button
                   type="button"
                   onClick={() => setCursor((d) => addMonths(d, 1))}
-                  className="btn-ghost p-1"
+                  className="btn-ghost w-7 h-7 p-0"
                   aria-label="Mes siguiente"
                 >
                   <AppIcon name="chevron_right" size={18} />
@@ -1367,7 +1367,7 @@ export default function AdminCalendarioPage() {
               <button
                 type="button"
                 onClick={() => setCursor((d) => subWeeks(d, 1))}
-                className="btn-ghost p-1"
+                className="btn-ghost w-7 h-7 p-0"
                 aria-label="Semana anterior"
               >
                 <AppIcon name="chevron_left" size={18} />
@@ -1378,14 +1378,14 @@ export default function AdminCalendarioPage() {
                   setCursor(new Date());
                   setSelectedDate(todayISO);
                 }}
-                className="btn-secondary py-1 px-2.5 text-[10px] font-mono-tech uppercase"
+                className="btn-secondary h-7 py-0 px-2.5 text-[10px] font-mono-tech uppercase"
               >
                 Esta semana
               </button>
               <button
                 type="button"
                 onClick={() => setCursor((d) => addWeeks(d, 1))}
-                className="btn-ghost p-1"
+                className="btn-ghost w-7 h-7 p-0"
                 aria-label="Semana siguiente"
               >
                 <AppIcon name="chevron_right" size={18} />
