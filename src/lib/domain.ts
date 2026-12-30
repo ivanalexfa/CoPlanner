@@ -32,12 +32,12 @@ export const PROJECT_PHASE_META: Record<
   diseno: {
     label: "Diseño",
     badgeClass:
-      "bg-neutral-100 text-neutral-700 border-neutral-200 dark:bg-[#1C2E29] dark:text-neutral-200 dark:border-[#263D37]",
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]",
   },
   ejecucion: {
     label: "Ejecución",
     badgeClass:
-      "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600",
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]",
   },
 };
 
@@ -48,22 +48,22 @@ export const PROJECT_PLATFORM_META: Record<
   revit: {
     label: "REVIT",
     badgeClass:
-      "bg-neutral-100 text-neutral-700 border-neutral-200 dark:bg-[#1C2E29] dark:text-neutral-200 dark:border-[#263D37]",
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]",
   },
   cad: {
     label: "CAD",
     badgeClass:
-      "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600",
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]",
   },
   revit_cad: {
     label: "REVIT + CAD",
     badgeClass:
-      "bg-neutral-100 text-neutral-800 border-neutral-300 dark:bg-[#1C2E29] dark:text-neutral-100 dark:border-[#263D37]",
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]",
   },
   otro: {
     label: "Otro",
     badgeClass:
-      "bg-neutral-100 text-neutral-600 border-neutral-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]",
   },
 };
 
@@ -75,72 +75,72 @@ export const CALENDAR_EVENT_META: Record<
     label: "Reunión",
     icon: "groups",
     badgeClass:
-      "bg-violet-50 text-violet-800 border-violet-300 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-700",
+      "bg-neutral-50/75 text-neutral-700 border-neutral-200/90 border-l-2 border-l-violet-500/80 dark:bg-[#162420] dark:text-neutral-200 dark:border-[#263D37] dark:border-l-violet-400",
     cellClass:
-      "bg-violet-50/90 text-violet-900 border-violet-300 dark:bg-violet-950/50 dark:text-violet-200 dark:border-violet-700",
+      "bg-neutral-50/90 text-neutral-800 border-neutral-200 border-l-2 border-l-violet-500/80 dark:bg-[#162420] dark:text-neutral-100 dark:border-[#263D37] dark:border-l-violet-400",
     isAbsence: false,
   },
   visita: {
     label: "Visita técnica",
     icon: "location_on",
     badgeClass:
-      "bg-sky-50 text-sky-800 border-sky-300 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-700",
+      "bg-neutral-50/75 text-neutral-700 border-neutral-200/90 border-l-2 border-l-sky-600/80 dark:bg-[#162420] dark:text-neutral-200 dark:border-[#263D37] dark:border-l-sky-400",
     cellClass:
-      "bg-sky-50/90 text-sky-900 border-sky-300 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-700",
+      "bg-neutral-50/90 text-neutral-800 border-neutral-200 border-l-2 border-l-sky-600/80 dark:bg-[#162420] dark:text-neutral-100 dark:border-[#263D37] dark:border-l-sky-400",
     isAbsence: false,
   },
   hito: {
     label: "Hito / Entrega",
     icon: "flag",
     badgeClass:
-      "bg-[#0F5C4D] text-white border-[#0F5C4D] dark:bg-emerald-700 dark:text-white dark:border-emerald-700",
+      "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 border-l-2 border-l-[#0F5C4D] dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37] dark:border-l-emerald-400",
     cellClass:
-      "bg-[#0F5C4D] text-white border-[#0F5C4D] dark:bg-emerald-700 dark:text-white dark:border-emerald-700",
+      "bg-[#0F5C4D]/[0.07] text-[#0F5C4D] border-[#0F5C4D]/25 border-l-2 border-l-[#0F5C4D] dark:bg-emerald-950/35 dark:text-emerald-200 dark:border-emerald-800/60 dark:border-l-emerald-400",
     isAbsence: false,
   },
   vacaciones: {
     label: "Vacaciones",
     icon: "beach_access",
     badgeClass:
-      "bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700",
+      "bg-neutral-50/75 text-amber-900/90 border-neutral-200/90 border-l-2 border-l-amber-500/85 dark:bg-[#162420] dark:text-amber-300 dark:border-[#263D37] dark:border-l-amber-400",
     cellClass:
-      "bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-700",
+      "bg-neutral-50/90 text-amber-900/90 border-neutral-200 border-l-2 border-l-amber-500/85 dark:bg-[#162420] dark:text-amber-200 dark:border-[#263D37] dark:border-l-amber-400",
     isAbsence: true,
   },
   permiso: {
     label: "Permiso",
     icon: "event_busy",
     badgeClass:
-      "bg-orange-50 text-orange-900 border-orange-300 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-700",
+      "bg-neutral-50/75 text-orange-900/90 border-neutral-200/90 border-l-2 border-l-orange-500/80 dark:bg-[#162420] dark:text-orange-300 dark:border-[#263D37] dark:border-l-orange-400",
     cellClass:
-      "bg-orange-50 text-orange-900 border-orange-300 dark:bg-orange-950/50 dark:text-orange-200 dark:border-orange-700",
+      "bg-neutral-50/90 text-orange-900/90 border-neutral-200 border-l-2 border-l-orange-500/80 dark:bg-[#162420] dark:text-orange-200 dark:border-[#263D37] dark:border-l-orange-400",
     isAbsence: true,
   },
   asueto: {
     label: "Asueto",
     icon: "celebration",
     badgeClass:
-      "bg-emerald-50 text-[#0F5C4D] border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
+      "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 border-l-2 border-l-[#10B981] dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37] dark:border-l-emerald-400",
     cellClass:
-      "bg-emerald-50 text-[#0F5C4D] border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-700",
+      "bg-neutral-50/90 text-[#0F5C4D] border-neutral-200 border-l-2 border-l-[#10B981] dark:bg-[#162420] dark:text-emerald-200 dark:border-[#263D37] dark:border-l-emerald-400",
     isAbsence: true,
   },
   isss: {
     label: "ISSS / Incapacidad",
     icon: "medical_services",
     badgeClass:
-      "bg-red-50 text-[#B91C1C] border-red-300 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800",
+      "bg-red-50/45 text-[#991B1B] border-red-200/75 border-l-2 border-l-[#B91C1C] dark:bg-red-950/25 dark:text-red-300 dark:border-red-900/60 dark:border-l-red-500",
     cellClass:
-      "bg-red-50 text-[#B91C1C] border-red-300 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800",
+      "bg-red-50/45 text-[#991B1B] border-red-200/75 border-l-2 border-l-[#B91C1C] dark:bg-red-950/25 dark:text-red-200 dark:border-red-900/60 dark:border-l-red-500",
     isAbsence: true,
   },
   libre: {
     label: "Día libre",
     icon: "weekend",
     badgeClass:
-      "bg-neutral-100 text-neutral-700 border-neutral-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600",
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 border-l-2 border-l-neutral-400 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37] dark:border-l-neutral-500",
     cellClass:
-      "bg-neutral-100 text-neutral-700 border-neutral-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600",
+      "bg-neutral-50/90 text-neutral-600 border-neutral-200 border-l-2 border-l-neutral-400 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37] dark:border-l-neutral-500",
     isAbsence: true,
   },
 };
@@ -151,28 +151,33 @@ export const PROJECT_STATUS_META: Record<
 > = {
   planificacion: {
     label: "Planificación",
-    badgeClass: "bg-neutral-100 text-neutral-700 border-neutral-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600",
-    dotClass: "bg-neutral-500",
+    badgeClass:
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-400 dark:border-[#263D37]",
+    dotClass: "bg-neutral-400 dark:bg-neutral-500",
   },
   en_progreso: {
     label: "En progreso",
-    badgeClass: "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600",
-    dotClass: "bg-[#334155]",
+    badgeClass:
+      "bg-neutral-50/75 text-neutral-800 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-100 dark:border-[#263D37]",
+    dotClass: "bg-[#0F5C4D] dark:bg-emerald-400",
   },
   en_pausa: {
     label: "En pausa",
-    badgeClass: "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700",
-    dotClass: "bg-amber-600",
+    badgeClass:
+      "bg-neutral-50/75 text-neutral-700 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-200 dark:border-[#263D37]",
+    dotClass: "bg-amber-500 dark:bg-amber-400",
   },
   completado: {
     label: "Completado",
-    badgeClass: "bg-emerald-50 text-[#0F5C4D] border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
-    dotClass: "bg-[#10B981]",
+    badgeClass:
+      "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37]",
+    dotClass: "bg-[#10B981] dark:bg-emerald-400",
   },
   cancelado: {
     label: "Cancelado",
-    badgeClass: "bg-red-50 text-[#B91C1C] border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800",
-    dotClass: "bg-[#B91C1C]",
+    badgeClass:
+      "bg-neutral-50/75 text-neutral-500 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-400 dark:border-[#263D37]",
+    dotClass: "bg-red-500/80 dark:bg-red-400",
   },
 };
 
@@ -204,23 +209,28 @@ export const TASK_STATUS_META: Record<
 > = {
   por_hacer: {
     label: "Por hacer",
-    badgeClass: "bg-neutral-100 text-neutral-700 border-neutral-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700",
+    badgeClass:
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 border-l-2 border-l-neutral-400 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37] dark:border-l-neutral-500",
   },
   en_progreso: {
     label: "En progreso",
-    badgeClass: "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600",
+    badgeClass:
+      "bg-neutral-50/75 text-neutral-800 border-neutral-200/90 border-l-2 border-l-[#0F5C4D] dark:bg-[#162420] dark:text-neutral-100 dark:border-[#263D37] dark:border-l-emerald-400",
   },
   en_revision: {
     label: "En revisión",
-    badgeClass: "bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-700",
+    badgeClass:
+      "bg-neutral-50/75 text-neutral-700 border-neutral-200/90 border-l-2 border-l-slate-500 dark:bg-[#162420] dark:text-neutral-200 dark:border-[#263D37] dark:border-l-slate-400",
   },
   bloqueada: {
     label: "Bloqueada",
-    badgeClass: "bg-red-50 text-[#B91C1C] border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800",
+    badgeClass:
+      "bg-red-50/45 text-[#991B1B] border-red-200/75 border-l-2 border-l-[#B91C1C] dark:bg-red-950/25 dark:text-red-300 dark:border-red-900/60 dark:border-l-red-500",
   },
   completada: {
     label: "Completada",
-    badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
+    badgeClass:
+      "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 border-l-2 border-l-[#10B981] dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37] dark:border-l-emerald-400",
   },
 };
 
@@ -230,22 +240,26 @@ export const IMPORTANCE_META: Record<
 > = {
   baja: {
     label: "Baja",
-    badgeClass: "bg-neutral-100 text-neutral-600 border-neutral-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+    badgeClass:
+      "bg-transparent text-neutral-500 border-neutral-200/80 dark:bg-transparent dark:text-neutral-400 dark:border-[#263D37]",
     icon: "south",
   },
   media: {
     label: "Media",
-    badgeClass: "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600",
+    badgeClass:
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]",
     icon: "remove",
   },
   alta: {
     label: "Alta",
-    badgeClass: "bg-amber-50/75 text-amber-800 border-amber-300/70 dark:bg-amber-950/35 dark:text-amber-300 dark:border-amber-700/60",
+    badgeClass:
+      "bg-neutral-50/75 text-amber-900/90 border-neutral-200/90 border-l-2 border-l-amber-500/90 dark:bg-[#162420] dark:text-amber-300 dark:border-[#263D37] dark:border-l-amber-400",
     icon: "north",
   },
   critica: {
     label: "Crítica",
-    badgeClass: "bg-[#B91C1C] text-white border-[#B91C1C] dark:bg-red-700 dark:text-white dark:border-red-700",
+    badgeClass:
+      "bg-red-50/45 text-[#991B1B] border-red-200/75 border-l-2 border-l-[#B91C1C] dark:bg-red-950/25 dark:text-red-300 dark:border-red-900/60 dark:border-l-red-500",
     icon: "priority_high",
   },
 };
@@ -256,22 +270,26 @@ export const OUTCOME_META: Record<
 > = {
   pendiente: {
     label: "Pendiente",
-    badgeClass: "bg-neutral-100 text-neutral-600 border-neutral-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+    badgeClass:
+      "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]",
     icon: "schedule",
   },
   cumplido: {
     label: "Cumplido",
-    badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
+    badgeClass:
+      "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 border-l-2 border-l-[#10B981] dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37] dark:border-l-emerald-400",
     icon: "check_circle",
   },
   parcial: {
     label: "Parcial",
-    badgeClass: "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700",
+    badgeClass:
+      "bg-neutral-50/75 text-amber-900/90 border-neutral-200/90 border-l-2 border-l-amber-500/90 dark:bg-[#162420] dark:text-amber-300 dark:border-[#263D37] dark:border-l-amber-400",
     icon: "timelapse",
   },
   no_cumplido: {
     label: "No cumplido",
-    badgeClass: "bg-red-50 text-[#B91C1C] border-red-300 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800",
+    badgeClass:
+      "bg-red-50/45 text-[#991B1B] border-red-200/75 border-l-2 border-l-[#B91C1C] dark:bg-red-950/25 dark:text-red-300 dark:border-red-900/60 dark:border-l-red-500",
     icon: "cancel",
   },
 };
@@ -523,13 +541,13 @@ export function isItemOverdue(
 }
 
 export const SELECT_COLOR_OPTIONS = [
-  { key: "forest", label: "Verde bosque", bg: "bg-[#0F5C4D]/15 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700" },
-  { key: "slate", label: "Pizarra", bg: "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600" },
-  { key: "emerald", label: "Menta", bg: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700" },
-  { key: "amber", label: "Ámbar", bg: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-700" },
-  { key: "red", label: "Rojo", bg: "bg-red-100 text-[#B91C1C] border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800" },
-  { key: "violet", label: "Violeta", bg: "bg-violet-100 text-violet-800 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-700" },
-  { key: "neutral", label: "Gris", bg: "bg-neutral-100 text-neutral-700 border-neutral-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" },
+  { key: "forest", label: "Verde bosque", bg: "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 border-l-2 border-l-[#0F5C4D] dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37] dark:border-l-emerald-400" },
+  { key: "slate", label: "Pizarra", bg: "bg-neutral-50/75 text-neutral-700 border-neutral-200/90 border-l-2 border-l-slate-500 dark:bg-[#162420] dark:text-slate-200 dark:border-[#263D37] dark:border-l-slate-400" },
+  { key: "emerald", label: "Menta", bg: "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 border-l-2 border-l-[#10B981] dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37] dark:border-l-emerald-400" },
+  { key: "amber", label: "Ámbar", bg: "bg-neutral-50/75 text-amber-900/90 border-neutral-200/90 border-l-2 border-l-amber-500/90 dark:bg-[#162420] dark:text-amber-300 dark:border-[#263D37] dark:border-l-amber-400" },
+  { key: "red", label: "Rojo", bg: "bg-red-50/45 text-[#991B1B] border-red-200/75 border-l-2 border-l-[#B91C1C] dark:bg-red-950/25 dark:text-red-300 dark:border-red-900/60 dark:border-l-red-500" },
+  { key: "violet", label: "Violeta", bg: "bg-neutral-50/75 text-neutral-700 border-neutral-200/90 border-l-2 border-l-violet-500/80 dark:bg-[#162420] dark:text-violet-300 dark:border-[#263D37] dark:border-l-violet-400" },
+  { key: "neutral", label: "Gris", bg: "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]" },
 ];
 
 export function getSelectOptionClass(colorKey?: string): string {

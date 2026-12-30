@@ -264,16 +264,16 @@ export default function DailyLogCard({
     item.kind === "extra"
       ? {
           label: "Bitácora extra",
-          cls: "bg-cyan-50 text-cyan-800 border-cyan-300 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-700",
+          cls: "bg-neutral-50/75 text-neutral-700 border-neutral-200/90 border-l-2 border-l-slate-500 dark:bg-[#162420] dark:text-neutral-200 dark:border-[#263D37] dark:border-l-slate-400",
         }
       : item.kind === "task"
         ? {
             label: "Tarea",
-            cls: "bg-slate-100 text-[#334155] border-slate-300 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-600",
+            cls: "bg-neutral-50/75 text-neutral-600 border-neutral-200/90 dark:bg-[#162420] dark:text-neutral-300 dark:border-[#263D37]",
           }
         : {
             label: "Entregable",
-            cls: "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700",
+            cls: "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 border-l-2 border-l-[#0F5C4D] dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37] dark:border-l-emerald-400",
           };
 
   // Vista compacta para tareas/entregables ya reportados dentro de la pestaña "Tareas"

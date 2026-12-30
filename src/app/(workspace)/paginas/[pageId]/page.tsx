@@ -9,19 +9,15 @@ import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import BlockEditor from "@/components/editor/BlockEditor";
-import { safeUrl } from "@/lib/utils";
+import { PAGE_COVER_PRESETS, resolvePageCover } from "@/lib/page-covers";
 import type { PageRecord } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
 import { CollapseSection, TactilePop } from "@/lib/motion/primitives";
 import { DURATION, REDUCED_FADE, SPRING_PANEL } from "@/lib/motion/transitions";
 
 const PAGE_ICONS = ["description", "article", "menu_book", "lightbulb", "rocket_launch", "checklist", "folder", "flag", "hub", "code"];
-const COVER_GRADIENTS = [
-  "linear-gradient(135deg, #0F5C4D 0%, #10B981 100%)",
-  "linear-gradient(135deg, #0E1715 0%, #0F5C4D 100%)",
-  "linear-gradient(135deg, #14211E 0%, #334155 100%)",
-  "linear-gradient(135deg, #1E293B 0%, #0F5C4D 100%)",
-];
+const SOLID_COVERS = PAGE_COVER_PRESETS.filter((p) => p.group === "solid");
+const PATTERN_COVERS = PAGE_COVER_PRESETS.filter((p) => p.group === "pattern");
 
 export default function DynamicPageView() {
   const params = useParams<{ pageId: string }>();
@@ -211,22 +207,19 @@ export default function DynamicPageView() {
     );
   }
 
-  const coverHref = page.cover_url?.startsWith("/api/files/")
-    ? page.cover_url
-    : safeUrl(page.cover_url);
-  const isGradient = page.cover_url?.startsWith("linear-gradient");
+  const resolvedCover = resolvePageCover(page.cover_url);
 
   return (
     <div className="min-h-[calc(100vh-4rem)] pb-24">
       {/* Portada */}
-      <CollapseSection open={Boolean(coverHref || isGradient)}>
+      <CollapseSection open={Boolean(resolvedCover)}>
         <div
           className="h-44 sm:h-52 w-full bg-neutral-200 dark:bg-[#1C2E29] relative overflow-hidden"
-          style={isGradient ? { background: page.cover_url || undefined } : undefined}
+          style={resolvedCover?.kind === "style" ? resolvedCover.style : undefined}
         >
-          {coverHref && (
+          {resolvedCover?.kind === "image" && (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={coverHref} alt="Portada" className="w-full h-full object-cover" />
+            <img src={resolvedCover.src} alt="Portada" className="w-full h-full object-cover" />
           )}
           <button
             type="button"
@@ -309,7 +302,7 @@ export default function DynamicPageView() {
                       : { opacity: 0, scale: 0.97, y: -4, transition: { duration: DURATION.exit, ease: "easeIn" } }
                   }
                   style={{ transformOrigin: "top left" }}
-                  className="absolute left-0 top-full mt-1 z-30 w-56 card-flat p-3 shadow-lg space-y-3"
+                  className="absolute left-0 top-full mt-1 z-30 w-60 card-flat p-3 shadow-lg space-y-3"
                 >
                   <label className="btn-secondary w-full py-1.5 text-[11px] cursor-pointer">
                     <AppIcon name="upload" size={16} />
@@ -327,23 +320,59 @@ export default function DynamicPageView() {
 
                   <div className="space-y-1.5">
                     <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                      Degradados corporativos
+                      Colores sólidos
                     </span>
                     <div className="grid grid-cols-4 gap-1.5">
-                      {COVER_GRADIENTS.map((grad, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            updateMeta({ cover_url: grad });
-                            setShowCoverMenu(false);
-                          }}
-                          style={{ background: grad }}
-                          className="h-6 border border-neutral-200 dark:border-[#263D37] hover:ring-1 hover:ring-[#0F5C4D] dark:hover:ring-emerald-400 transition-[box-shadow] duration-150"
-                          title={`Degradado ${idx + 1}`}
-                          aria-label={`Aplicar degradado corporativo ${idx + 1}`}
-                        />
-                      ))}
+                      {SOLID_COVERS.map((preset) => {
+                        const active = page.cover_url === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              updateMeta({ cover_url: preset.id });
+                              setShowCoverMenu(false);
+                            }}
+                            style={preset.previewStyle ?? preset.style}
+                            className={`h-7 border transition-[box-shadow] duration-150 ${
+                              active
+                                ? "border-[#0F5C4D] ring-1 ring-[#0F5C4D] dark:border-emerald-400 dark:ring-emerald-400"
+                                : "border-neutral-200 dark:border-[#263D37] hover:ring-1 hover:ring-[#0F5C4D] dark:hover:ring-emerald-400"
+                            }`}
+                            title={preset.label}
+                            aria-label={`Aplicar portada ${preset.label}`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                      Patrones corporativos
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {PATTERN_COVERS.map((preset) => {
+                        const active = page.cover_url === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              updateMeta({ cover_url: preset.id });
+                              setShowCoverMenu(false);
+                            }}
+                            style={preset.previewStyle ?? preset.style}
+                            className={`h-7 border transition-[box-shadow] duration-150 ${
+                              active
+                                ? "border-[#0F5C4D] ring-1 ring-[#0F5C4D] dark:border-emerald-400 dark:ring-emerald-400"
+                                : "border-neutral-200 dark:border-[#263D37] hover:ring-1 hover:ring-[#0F5C4D] dark:hover:ring-emerald-400"
+                            }`}
+                            title={preset.label}
+                            aria-label={`Aplicar portada ${preset.label}`}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 </m.div>
