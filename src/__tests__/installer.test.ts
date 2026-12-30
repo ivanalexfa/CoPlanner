@@ -96,17 +96,15 @@ describe("Scripts PowerShell del instalador", () => {
 
     if (process.platform !== "win32") return;
 
-    for (const rel of psFiles) {
-      const full = path.join(root, rel).replace(/'/g, "''");
-      const cmd = `$errs=$null; [System.Management.Automation.Language.Parser]::ParseFile('${full}', [ref]$null, [ref]$errs) | Out-Null; if ($errs.Count -gt 0) { $errs | ForEach-Object { Write-Output $_.ToString() }; exit 1 }`;
-      const res = spawnSync(
-        "powershell.exe",
-        ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd],
-        { encoding: "utf8" }
-      );
-      expect(res.status, `Error de sintaxis en ${rel}:\n${res.stdout}\n${res.stderr}`).toBe(0);
-    }
-  });
+    const quotedPaths = psFiles.map((rel) => `'${path.join(root, rel).replace(/'/g, "''")}'`).join(",");
+    const cmd = `$failed = $false; foreach ($p in @(${quotedPaths})) { $errs = $null; [System.Management.Automation.Language.Parser]::ParseFile($p, [ref]$null, [ref]$errs) | Out-Null; if ($errs.Count -gt 0) { $failed = $true; Write-Output "FILE: $p"; $errs | ForEach-Object { Write-Output $_.ToString() } } }; if ($failed) { exit 1 }`;
+    const res = spawnSync(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd],
+      { encoding: "utf8" }
+    );
+    expect(res.status, `Error de sintaxis en scripts PowerShell:\n${res.stdout}\n${res.stderr}`).toBe(0);
+  }, 20_000);
 
   it("CoPlanner.iss incluye validacion, ejecucion controlada de provision.ps1, marcador .provisioned y DbPasswordFile", () => {
     const root = path.resolve(import.meta.dirname, "../..");
