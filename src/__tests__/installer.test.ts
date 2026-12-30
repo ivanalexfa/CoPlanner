@@ -85,6 +85,8 @@ describe("Scripts PowerShell del instalador", () => {
     "installer/runtime/tray.ps1",
     "installer/provision.ps1",
     "installer/uninstall-cleanup.ps1",
+    "installer/install.ps1",
+    "installer/Uninstall-CoPlanner.ps1",
   ];
 
   it("existen y parsean sin errores de sintaxis en PowerShell", () => {
@@ -145,7 +147,7 @@ describe("Scripts PowerShell del instalador", () => {
     expect(buildScript).toContain("--stage-only");
   });
 
-  it("incluye políticas de SignPath Foundation, licencia MIT, workflows y metadatos PE en CoPlanner.iss", () => {
+  it("incluye instalador portable, políticas actualizadas, licencia MIT, workflows y metadatos PE en CoPlanner.iss", () => {
     const root = path.resolve(import.meta.dirname, "../..");
     for (const rel of [
       "LICENSE",
@@ -155,19 +157,32 @@ describe("Scripts PowerShell del instalador", () => {
       ".github/workflows/ci.yml",
       ".github/workflows/release.yml",
       "scripts/update-installed.mjs",
+      "installer/install.ps1",
+      "installer/Install-CoPlanner.cmd",
+      "installer/Uninstall-CoPlanner.ps1",
     ]) {
       expect(fs.existsSync(path.join(root, rel)), `Falta ${rel}`).toBe(true);
     }
 
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+    expect(pkg.scripts["build:portable"]).toBe("node scripts/build-installer.mjs --portable");
+
+    const buildScript = fs.readFileSync(path.join(root, "scripts/build-installer.mjs"), "utf8");
+    expect(buildScript).toContain("--portable");
+    expect(buildScript).toContain("buildPortablePackage");
+    expect(buildScript).toContain("SHA256SUMS.txt");
+
     const policy = fs.readFileSync(path.join(root, "CODE_SIGNING_POLICY.md"), "utf8");
-    expect(policy).toContain(
+    expect(policy).not.toContain(
       "Free code signing provided by SignPath.io, certificate by SignPath Foundation."
     );
+    expect(policy).toContain("CoPlanner-Portable-");
 
     const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
-    expect(readme).toContain(
+    expect(readme).not.toContain(
       "Free code signing provided by SignPath.io, certificate by SignPath Foundation."
     );
+    expect(readme).toContain("CoPlanner-Portable-");
 
     const iss = fs.readFileSync(path.join(root, "installer/CoPlanner.iss"), "utf8");
     expect(iss).toContain("LicenseFile=..\\LICENSE");
