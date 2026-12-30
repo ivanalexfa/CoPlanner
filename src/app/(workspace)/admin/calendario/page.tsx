@@ -732,7 +732,7 @@ export default function AdminCalendarioPage() {
           <button
             type="button"
             onClick={() => setExportModalOpen(true)}
-            className="btn-secondary h-[34px] py-0"
+            className="btn-secondary h-[34px] w-[156px] py-0 px-3 whitespace-nowrap"
           >
             <AppIcon name="download" size={16} />
             Exportar Excel
@@ -742,30 +742,20 @@ export default function AdminCalendarioPage() {
             <button
               type="button"
               onClick={() => openNewTask(selectedDate)}
-              className="btn-primary h-[34px] py-0"
+              className="btn-primary h-[34px] w-[156px] py-0 px-3 whitespace-nowrap"
             >
               <AppIcon name="add" size={16} />
               Nueva tarea
             </button>
           ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => openNewTask(selectedDate)}
-                className="btn-secondary h-[34px] py-0"
-              >
-                <AppIcon name="task_alt" size={16} />
-                Nueva tarea
-              </button>
-              <button
-                type="button"
-                onClick={() => openQuickEvent("", selectedDate)}
-                className="btn-primary h-[34px] py-0"
-              >
-                <AppIcon name="add" size={16} />
-                Evento
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => openQuickEvent("", selectedDate)}
+              className="btn-primary h-[34px] w-[156px] py-0 px-3 whitespace-nowrap"
+            >
+              <AppIcon name="add" size={16} />
+              Nuevo evento
+            </button>
           )}
         </div>
       </header>
@@ -1242,16 +1232,16 @@ export default function AdminCalendarioPage() {
 
                           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                             <span
-                              className={`inline-flex px-1.5 py-0.5 border text-[9px] font-mono-tech uppercase font-semibold ${
+                              className={`inline-flex px-1.5 py-0.5 border text-[9px] font-mono-tech uppercase font-medium ${
                                 entry.kind === "project"
-                                  ? "bg-[#0F5C4D]/10 text-[#0F5C4D] border-[#0F5C4D]/30 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
+                                  ? "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 border-l-2 border-l-[#0F5C4D] dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37] dark:border-l-emerald-400"
                                   : imp.badgeClass
                               }`}
                             >
                               {entry.kind === "project" ? "Proyecto" : imp.label}
                             </span>
                             {isOverdue ? (
-                              <span className="inline-flex px-1.5 py-0.5 border border-[#B91C1C] dark:border-red-500 bg-[#B91C1C]/10 dark:bg-red-950/50 text-[#B91C1C] dark:text-red-300 text-[9px] font-mono-tech uppercase font-semibold">
+                              <span className="inline-flex px-1.5 py-0.5 border border-red-200/75 border-l-2 border-l-[#B91C1C] dark:border-red-900/60 dark:border-l-red-500 bg-red-50/45 dark:bg-red-950/25 text-[#991B1B] dark:text-red-300 text-[9px] font-mono-tech uppercase font-medium">
                                 Vencida
                               </span>
                             ) : (

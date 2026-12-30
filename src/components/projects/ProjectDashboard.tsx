@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { m, useReducedMotion } from "motion/react";
 import { apiFetch, subscribeRealtime } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
@@ -39,6 +40,7 @@ import {
   TabPanelSlide,
   TactilePop,
 } from "@/lib/motion/primitives";
+import { EASE_OUT, REDUCED_FADE, SPRING_LAYOUT } from "@/lib/motion/transitions";
 
 interface EnrichedProject extends Project {
   members: ProjectMember[];
@@ -53,9 +55,38 @@ const VIEW_MODE_KEY = "coplanner.projects.viewMode";
 
 export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) {
   const router = useRouter();
+  const reduced = useReducedMotion();
   const toast = useToast();
   const { isAdmin, profiles } = useWorkspace();
   const canManage = adminMode && isAdmin;
+
+  const tableWrapRef = useRef<HTMLDivElement>(null);
+  const [tableHighlight, setTableHighlight] = useState<{
+    id: string;
+    top: number;
+    height: number;
+    visible: boolean;
+  } | null>(null);
+
+  const updateTableHighlight = useCallback(
+    (id: string, rowEl: HTMLTableRowElement | null) => {
+      const wrap = tableWrapRef.current;
+      if (!wrap || !rowEl) return;
+      const wrapRect = wrap.getBoundingClientRect();
+      const rowRect = rowEl.getBoundingClientRect();
+      setTableHighlight({
+        id,
+        top: Math.round(rowRect.top - wrapRect.top),
+        height: Math.round(rowRect.height),
+        visible: true,
+      });
+    },
+    []
+  );
+
+  const hideTableHighlight = useCallback(() => {
+    setTableHighlight((prev) => (prev ? { ...prev, visible: false } : null));
+  }, []);
 
   const [projects, setProjects] = useState<EnrichedProject[]>(() => cachedProjects ?? []);
   const [loading, setLoading] = useState(() => cachedProjects === null);
@@ -172,6 +203,10 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
       return true;
     });
   }, [projects, statusFilter, phaseFilter, platformFilter, impFilter, userFilter, search]);
+
+  useEffect(() => {
+    setTableHighlight(null);
+  }, [viewMode, filtered.length]);
 
   const hasActiveFilters = Boolean(
     search.trim() ||
@@ -622,145 +657,205 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
         </StaggerList>
       ) : (
         <div className="card-flat overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-neutral-50 dark:bg-[#1C2E29] border-b border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500">
-              <tr>
-                <th className="px-4 py-3">Cliente</th>
-                <th className="px-4 py-3">Proyecto / Actividad</th>
-                <th className="px-4 py-3">Fase / Plataforma</th>
-                <th className="px-4 py-3">Estado y nota</th>
-                <th className="px-4 py-3">Importancia</th>
-                <th className="px-4 py-3">Entrega</th>
-                <th className="px-4 py-3">Progreso</th>
-                <th className="px-4 py-3">Equipo y roles</th>
-                <th className="px-4 py-3 text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100 dark:divide-[#263D37]">
-              {filtered.map((p) => {
-                const imp = IMPORTANCE_META[p.importance as ImportanceLevel];
-                const phaseMeta = PROJECT_PHASE_META[(p.phase || "diseno") as ProjectPhase];
-                const platMeta = PROJECT_PLATFORM_META[(p.platform || "revit") as ProjectPlatform];
-                return (
-                  <tr
-                    key={p.id}
-                    onClick={(e) => {
-                      if ((e.target as HTMLElement).closest("a, button, select, input")) return;
-                      router.push(`/proyectos/${p.id}`);
-                    }}
-                    className="cursor-pointer hover:bg-neutral-50/70 dark:hover:bg-[#1C2E29]/40"
-                  >
-                    <td className="px-4 py-3 text-[11px] font-mono-tech uppercase text-neutral-700 dark:text-neutral-200 whitespace-nowrap max-w-[140px] truncate">
-                      {p.client_name || "—"}
-                    </td>
-                    <td className="px-4 py-3 max-w-[240px]">
-                      <Link
-                        href={`/proyectos/${p.id}`}
-                        className="font-semibold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 block truncate"
-                      >
-                        {p.title}
-                      </Link>
-                      <span className="text-[11px] text-neutral-500 block truncate">
-                        {p.activity ? `${p.activity} · ` : ""}
-                        {p.tasks.length} tareas · {p.deliverables.length} entregables
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="flex flex-wrap gap-1">
-                        <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${phaseMeta.badgeClass}`}>
-                          {phaseMeta.label}
-                        </span>
-                        <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${platMeta.badgeClass}`}>
-                          {platMeta.label}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 max-w-[190px]">
-                      {canManage ? (
-                        <select
-                          value={p.status}
-                          onChange={(e) =>
-                            handleStatusChange(p.id, e.target.value as ProjectStatus)
+          <div ref={tableWrapRef} className="relative isolate min-w-full w-max">
+            {tableHighlight && (
+              <m.div
+                aria-hidden="true"
+                initial={false}
+                animate={{
+                  y: tableHighlight.top,
+                  height: tableHighlight.height,
+                  opacity: tableHighlight.visible ? 1 : 0,
+                }}
+                transition={
+                  reduced
+                    ? REDUCED_FADE
+                    : {
+                        y: SPRING_LAYOUT,
+                        height: SPRING_LAYOUT,
+                        opacity: { duration: 0.14, ease: "easeOut" },
+                      }
+                }
+                className="pointer-events-none absolute inset-x-0 top-0 z-0 bg-[#0F5C4D]/[0.05] dark:bg-emerald-400/[0.07] border-l-2 border-[#0F5C4D] dark:border-emerald-400 shadow-[inset_0_1px_0_rgba(15,92,77,0.08),inset_0_-1px_0_rgba(15,92,77,0.08)] dark:shadow-[inset_0_1px_0_rgba(52,211,153,0.12),inset_0_-1px_0_rgba(52,211,153,0.12)]"
+              />
+            )}
+            <table className="relative z-10 w-full text-left text-xs">
+              <thead className="bg-neutral-50 dark:bg-[#1C2E29] border-b border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500">
+                <tr>
+                  <th className="px-4 py-3">Cliente</th>
+                  <th className="px-4 py-3">Proyecto / Actividad</th>
+                  <th className="px-4 py-3">Fase / Plataforma</th>
+                  <th className="px-4 py-3">Estado y nota</th>
+                  <th className="px-4 py-3">Importancia</th>
+                  <th className="px-4 py-3">Entrega</th>
+                  <th className="px-4 py-3">Progreso</th>
+                  <th className="px-4 py-3">Equipo y roles</th>
+                  <th className="px-4 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody
+                onMouseLeave={hideTableHighlight}
+                className="divide-y divide-neutral-100 dark:divide-[#263D37]"
+              >
+                {filtered.map((p, idx) => {
+                  const imp = IMPORTANCE_META[p.importance as ImportanceLevel];
+                  const phaseMeta = PROJECT_PHASE_META[(p.phase || "diseno") as ProjectPhase];
+                  const platMeta = PROJECT_PLATFORM_META[(p.platform || "revit") as ProjectPlatform];
+                  const isHovered = Boolean(tableHighlight?.visible && tableHighlight.id === p.id);
+                  return (
+                    <m.tr
+                      key={p.id}
+                      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={
+                        reduced
+                          ? REDUCED_FADE
+                          : {
+                              duration: 0.2,
+                              ease: EASE_OUT,
+                              delay: Math.min(idx, 7) * 0.03,
+                            }
+                      }
+                      onMouseEnter={(e) => updateTableHighlight(p.id, e.currentTarget)}
+                      onFocus={(e) => updateTableHighlight(p.id, e.currentTarget)}
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest("a, button, select, input")) return;
+                        recordOrigin(e.currentTarget, `/proyectos/${p.id}`);
+                        router.push(`/proyectos/${p.id}`);
+                      }}
+                      className="cursor-pointer"
+                    >
+                      <td className="px-4 py-3 text-[11px] font-mono-tech uppercase text-neutral-700 dark:text-neutral-200 whitespace-nowrap max-w-[140px] truncate">
+                        {p.client_name || "—"}
+                      </td>
+                      <td className="px-4 py-3 max-w-[240px]">
+                        <Link
+                          href={`/proyectos/${p.id}`}
+                          onClick={(e) =>
+                            recordOrigin(
+                              e.currentTarget.closest("tr"),
+                              `/proyectos/${p.id}`
+                            )
                           }
-                          className="input-field py-1 text-xs max-w-[145px]"
+                          className={`font-semibold transition-[color] duration-150 block truncate ${
+                            isHovered
+                              ? "text-[#0F5C4D] dark:text-emerald-400"
+                              : "text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400"
+                          }`}
                         >
-                          {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
-                            <option key={k} value={k}>
-                              {v.label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span className={`inline-flex px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase ${PROJECT_STATUS_META[p.status].badgeClass}`}>
-                          {PROJECT_STATUS_META[p.status].label}
+                          {p.title}
+                        </Link>
+                        <span className="text-[11px] text-neutral-500 block truncate">
+                          {p.activity ? `${p.activity} · ` : ""}
+                          {p.tasks.length} tareas · {p.deliverables.length} entregables
                         </span>
-                      )}
-                      {p.status_note && (
-                        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate mt-1" title={p.status_note}>
-                          {p.status_note}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase ${imp.badgeClass}`}>
-                        {imp.label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono-tech text-neutral-600 dark:text-neutral-300 whitespace-nowrap">
-                      {formatShortDate(p.due_date)}
-                    </td>
-                    <td className="px-4 py-3 w-36">
-                      <div className="flex items-center gap-2">
-                        <GpuProgressBar
-                          progress={p.progress}
-                          className="flex-1 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden"
-                        />
-                        <span className="font-mono-tech font-semibold tabular-nums text-[11px] w-8 text-right">
-                          <RollingNumber value={p.progress} from={0} />%
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {p.members.slice(0, 3).map((m) => (
-                          <span
-                            key={m.id}
-                            title={`${m.profile?.full_name || m.profile?.email} · ${m.custom_role_label || m.role?.name || "Miembro"}`}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none bg-neutral-100 dark:bg-[#1C2E29] text-[10px] font-mono-tech"
-                          >
-                            <span className="font-semibold text-[#0F5C4D] dark:text-emerald-400">
-                              {getInitials(m.profile?.full_name, m.profile?.email)}
-                            </span>
-                            <span className="text-neutral-500 dark:text-neutral-400">
-                              {m.custom_role_label || m.role?.name || "Miembro"}
-                            </span>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex flex-wrap gap-1">
+                          <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${phaseMeta.badgeClass}`}>
+                            {phaseMeta.label}
                           </span>
-                        ))}
-                        {p.members.length > 3 && (
-                          <span className="text-[10px] text-neutral-500 dark:text-neutral-400 font-mono-tech self-center">
-                            +{p.members.length - 3}
+                          <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${platMeta.badgeClass}`}>
+                            {platMeta.label}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 max-w-[190px]">
+                        {canManage ? (
+                          <select
+                            value={p.status}
+                            onChange={(e) =>
+                              handleStatusChange(p.id, e.target.value as ProjectStatus)
+                            }
+                            className="input-field py-1 text-xs max-w-[145px]"
+                          >
+                            {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
+                              <option key={k} value={k}>
+                                {v.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className={`inline-flex px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase ${PROJECT_STATUS_META[p.status].badgeClass}`}>
+                            {PROJECT_STATUS_META[p.status].label}
                           </span>
                         )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
-                        <Link
-                          href={`/proyectos/${p.id}?tab=bitacoras`}
-                          className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 font-medium"
-                        >
-                          Bitácoras
-                        </Link>
-                        <Link href={`/proyectos/${p.id}`} className="btn-secondary py-1 px-2 text-[11px]">
-                          Abrir
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        {p.status_note && (
+                          <p className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate mt-1" title={p.status_note}>
+                            {p.status_note}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase ${imp.badgeClass}`}>
+                          {imp.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono-tech text-neutral-600 dark:text-neutral-300 whitespace-nowrap">
+                        {formatShortDate(p.due_date)}
+                      </td>
+                      <td className="px-4 py-3 w-36">
+                        <div className="flex items-center gap-2">
+                          <GpuProgressBar
+                            progress={p.progress}
+                            className="flex-1 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden"
+                          />
+                          <span className="font-mono-tech font-semibold tabular-nums text-[11px] w-8 text-right">
+                            <RollingNumber value={p.progress} from={0} />%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {p.members.slice(0, 3).map((m) => (
+                            <span
+                              key={m.id}
+                              title={`${m.profile?.full_name || m.profile?.email} · ${m.custom_role_label || m.role?.name || "Miembro"}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none bg-neutral-100 dark:bg-[#1C2E29] text-[10px] font-mono-tech"
+                            >
+                              <span className="font-semibold text-[#0F5C4D] dark:text-emerald-400">
+                                {getInitials(m.profile?.full_name, m.profile?.email)}
+                              </span>
+                              <span className="text-neutral-500 dark:text-neutral-400">
+                                {m.custom_role_label || m.role?.name || "Miembro"}
+                              </span>
+                            </span>
+                          ))}
+                          {p.members.length > 3 && (
+                            <span className="text-[10px] text-neutral-500 dark:text-neutral-400 font-mono-tech self-center">
+                              +{p.members.length - 3}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <Link
+                            href={`/proyectos/${p.id}?tab=bitacoras`}
+                            className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 font-medium"
+                          >
+                            Bitácoras
+                          </Link>
+                          <Link
+                            href={`/proyectos/${p.id}`}
+                            onClick={(e) =>
+                              recordOrigin(
+                                e.currentTarget.closest("tr"),
+                                `/proyectos/${p.id}`
+                              )
+                            }
+                            className="btn-secondary py-1 px-2 text-[11px]"
+                          >
+                            Abrir
+                          </Link>
+                        </div>
+                      </td>
+                    </m.tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
           )}
         </TabPanelSlide>

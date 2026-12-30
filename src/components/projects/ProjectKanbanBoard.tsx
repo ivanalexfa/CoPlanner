@@ -108,7 +108,7 @@ function TaskCardBody({
             {imp.label}
           </span>
           {isOverdue && (
-            <span className="px-1.5 py-0.5 rounded-none border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-[#B91C1C] dark:text-red-300 text-[10px] font-mono-tech uppercase font-semibold">
+            <span className="px-1.5 py-0.5 rounded-none border border-red-200/75 border-l-2 border-l-[#B91C1C] dark:border-red-900/60 dark:border-l-red-500 bg-red-50/45 dark:bg-red-950/25 text-[#991B1B] dark:text-red-300 text-[10px] font-mono-tech uppercase font-medium">
               Vencida
             </span>
           )}
