@@ -1195,7 +1195,7 @@ export default function ProjectDetailPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-neutral-500 dark:text-neutral-400">
-              Arrastra las tareas para reorganizarlas o cambiar su estado. Las nuevas tareas inician en <strong>En progreso</strong> y pasan a <strong>Completada</strong> al recibir un reporte con archivo/enlace o sus entregas cumplidas.
+              Arrastra las tareas para reorganizarlas o cambiar su estado. Las nuevas tareas aparecen en <strong>Por hacer</strong> y pasan a <strong>Completada</strong> al recibir un reporte con archivo/enlace o sus entregas cumplidas.
             </span>
             {isAdmin && (
               <button

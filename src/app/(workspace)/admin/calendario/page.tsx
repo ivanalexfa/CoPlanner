@@ -1463,10 +1463,10 @@ export default function AdminCalendarioPage() {
             animate={{ opacity: 1, transition: reduced ? REDUCED_FADE : { duration: 0.18, ease: EASE_OUT } }}
             className="overflow-x-auto"
           >
-            <table className="w-full min-w-[980px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[840px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-neutral-200 dark:border-[#263D37] bg-neutral-50/80 dark:bg-[#0E1715]/60">
-                  <th className="sticky left-0 z-20 w-48 min-w-[192px] bg-neutral-50 dark:bg-[#14211E] px-3 py-2.5 border-r border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                  <th className="sticky left-0 z-20 w-40 min-w-[152px] bg-neutral-50 dark:bg-[#14211E] px-3 py-2.5 border-r border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                     Colaborador
                   </th>
                   {weekDays.map((day) => {
@@ -1475,7 +1475,7 @@ export default function AdminCalendarioPage() {
                     return (
                       <th
                         key={iso}
-                        className={`px-2 py-2 border-r last:border-r-0 border-neutral-200 dark:border-[#263D37] text-center align-middle min-w-[120px] ${
+                        className={`px-2 py-2 border-r last:border-r-0 border-neutral-200 dark:border-[#263D37] text-center align-middle min-w-[98px] ${
                           isDayToday ? "bg-[#0F5C4D]/10 dark:bg-[#0F5C4D]/25" : ""
                         }`}
                       >

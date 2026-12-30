@@ -657,7 +657,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
         </StaggerList>
       ) : (
         <div className="card-flat overflow-x-auto">
-          <div ref={tableWrapRef} className="relative isolate min-w-full w-max">
+          <div ref={tableWrapRef} className="relative isolate w-full min-w-[820px]">
             {tableHighlight && (
               <m.div
                 aria-hidden="true"
@@ -682,15 +682,14 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <table className="relative z-10 w-full text-left text-xs">
               <thead className="bg-neutral-50 dark:bg-[#1C2E29] border-b border-neutral-200 dark:border-[#263D37] text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500">
                 <tr>
-                  <th className="px-4 py-3">Cliente</th>
-                  <th className="px-4 py-3">Proyecto / Actividad</th>
-                  <th className="px-4 py-3">Fase / Plataforma</th>
-                  <th className="px-4 py-3">Estado y nota</th>
-                  <th className="px-4 py-3">Importancia</th>
-                  <th className="px-4 py-3">Entrega</th>
-                  <th className="px-4 py-3">Progreso</th>
-                  <th className="px-4 py-3">Equipo y roles</th>
-                  <th className="px-4 py-3 text-right">Acciones</th>
+                  <th className="pl-4 pr-3 py-2.5">Proyecto / Cliente</th>
+                  <th className="px-3 py-2.5">Fase / Plat.</th>
+                  <th className="px-3 py-2.5">Estado</th>
+                  <th className="px-3 py-2.5">Importancia</th>
+                  <th className="px-3 py-2.5">Entrega</th>
+                  <th className="px-3 py-2.5">Progreso</th>
+                  <th className="px-3 py-2.5">Equipo</th>
+                  <th className="pl-3 pr-4 py-2.5 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody
@@ -725,10 +724,12 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                       }}
                       className="cursor-pointer"
                     >
-                      <td className="px-4 py-3 text-[11px] font-mono-tech uppercase text-neutral-700 dark:text-neutral-200 whitespace-nowrap max-w-[140px] truncate">
-                        {p.client_name || "—"}
-                      </td>
-                      <td className="px-4 py-3 max-w-[240px]">
+                      <td className="pl-4 pr-3 py-2.5 min-w-[200px] max-w-[280px]">
+                        {p.client_name && (
+                          <span className="text-[10px] font-mono-tech uppercase text-neutral-500 dark:text-neutral-400 block truncate">
+                            {p.client_name}
+                          </span>
+                        )}
                         <Link
                           href={`/proyectos/${p.id}`}
                           onClick={(e) =>
@@ -747,11 +748,11 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                         </Link>
                         <span className="text-[11px] text-neutral-500 block truncate">
                           {p.activity ? `${p.activity} · ` : ""}
-                          {p.tasks.length} tareas · {p.deliverables.length} entregables
+                          {p.tasks.length} tareas · {p.deliverables.length} ent.
                         </span>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex flex-wrap gap-1">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
                           <span className={`inline-flex px-1.5 py-0.5 border text-[10px] font-mono-tech uppercase ${phaseMeta.badgeClass}`}>
                             {phaseMeta.label}
                           </span>
@@ -760,14 +761,14 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 max-w-[190px]">
+                      <td className="px-3 py-2.5 max-w-[160px]">
                         {canManage ? (
                           <select
                             value={p.status}
                             onChange={(e) =>
                               handleStatusChange(p.id, e.target.value as ProjectStatus)
                             }
-                            className="input-field py-1 text-xs max-w-[145px]"
+                            className="input-field py-1 text-xs w-[130px]"
                           >
                             {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
                               <option key={k} value={k}>
@@ -786,16 +787,16 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase ${imp.badgeClass}`}>
                           {imp.label}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono-tech text-neutral-600 dark:text-neutral-300 whitespace-nowrap">
+                      <td className="px-3 py-2.5 font-mono-tech text-neutral-600 dark:text-neutral-300 whitespace-nowrap">
                         {formatShortDate(p.due_date)}
                       </td>
-                      <td className="px-4 py-3 w-36">
-                        <div className="flex items-center gap-2">
+                      <td className="px-3 py-2.5 w-28">
+                        <div className="flex items-center gap-1.5">
                           <GpuProgressBar
                             progress={p.progress}
                             className="flex-1 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden"
@@ -805,34 +806,36 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {p.members.slice(0, 3).map((m) => (
-                            <span
-                              key={m.id}
-                              title={`${m.profile?.full_name || m.profile?.email} · ${m.custom_role_label || m.role?.name || "Miembro"}`}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none bg-neutral-100 dark:bg-[#1C2E29] text-[10px] font-mono-tech"
-                            >
-                              <span className="font-semibold text-[#0F5C4D] dark:text-emerald-400">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        {p.members.length === 0 ? (
+                          <span className="text-[11px] text-neutral-400">—</span>
+                        ) : (
+                          <div className="flex items-center -space-x-1">
+                            {p.members.slice(0, 4).map((m) => (
+                              <span
+                                key={m.id}
+                                title={`${m.profile?.full_name || m.profile?.email || "Usuario"} · ${m.custom_role_label || m.role?.name || "Miembro"}`}
+                                className="w-6 h-6 rounded-none bg-[#0F5C4D] dark:bg-[#12705E] text-white border border-white dark:border-[#14211E] text-[9px] font-mono-tech font-semibold flex items-center justify-center"
+                              >
                                 {getInitials(m.profile?.full_name, m.profile?.email)}
                               </span>
-                              <span className="text-neutral-500 dark:text-neutral-400">
-                                {m.custom_role_label || m.role?.name || "Miembro"}
+                            ))}
+                            {p.members.length > 4 && (
+                              <span
+                                title={`${p.members.length - 4} miembro(s) más`}
+                                className="w-6 h-6 rounded-none bg-neutral-200 dark:bg-[#1C2E29] text-neutral-700 dark:text-neutral-200 border border-white dark:border-[#14211E] text-[9px] font-mono-tech font-semibold flex items-center justify-center"
+                              >
+                                +{p.members.length - 4}
                               </span>
-                            </span>
-                          ))}
-                          {p.members.length > 3 && (
-                            <span className="text-[10px] text-neutral-500 dark:text-neutral-400 font-mono-tech self-center">
-                              +{p.members.length - 3}
-                            </span>
-                          )}
-                        </div>
+                            )}
+                          </div>
+                        )}
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="pl-3 pr-4 py-2.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           <Link
                             href={`/proyectos/${p.id}?tab=bitacoras`}
-                            className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 font-medium"
+                            className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 font-medium text-[11px]"
                           >
                             Bitácoras
                           </Link>
@@ -845,6 +848,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                               )
                             }
                             className="btn-secondary py-1 px-2 text-[11px]"
+                            aria-label={`Abrir ${p.title}`}
                           >
                             Abrir
                           </Link>

@@ -25,9 +25,10 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   computeTaskMovePosition,
+  getVisibleKanbanColumns,
   IMPORTANCE_META,
   isItemOverdue,
-  TASK_KANBAN_COLUMNS,
+  mapTaskStatusToKanbanColumn,
   TASK_STATUS_META,
 } from "@/lib/domain";
 import { formatShortDate, getInitials, getTodayISO } from "@/lib/utils";
@@ -65,10 +66,10 @@ function toColumnId(status: TaskStatus): string {
   return `${COLUMN_PREFIX}${status}`;
 }
 
-function fromColumnId(id: string): TaskStatus | null {
+function fromColumnId(id: string, allowed: TaskStatus[]): TaskStatus | null {
   if (!isColumnId(id)) return null;
   const raw = id.slice(COLUMN_PREFIX.length);
-  return (TASK_KANBAN_COLUMNS as string[]).includes(raw)
+  return (allowed as string[]).includes(raw)
     ? (raw as TaskStatus)
     : null;
 }
@@ -319,7 +320,7 @@ function KanbanColumn({
   return (
     <div
       ref={setNodeRef}
-      className={`w-72 shrink-0 flex flex-col p-2.5 space-y-2 border transition ${
+      className={`w-full min-w-0 flex flex-col p-2.5 space-y-2 border transition ${
         isOver
           ? "bg-[#0F5C4D]/5 dark:bg-emerald-950/30 border-[#0F5C4D] dark:border-emerald-400"
           : "bg-neutral-50/80 dark:bg-[#0E1715]/60 border-neutral-200 dark:border-[#263D37]"
@@ -368,8 +369,19 @@ export default function ProjectKanbanBoard({
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [manualShowBlocked, setManualShowBlocked] = useState(false);
   const recentlyDraggedRef = useRef(false);
   const todayISO = getTodayISO();
+
+  const blockedCount = useMemo(
+    () => tasks.filter((t) => t.status === "bloqueada").length,
+    [tasks]
+  );
+  const showBlocked = manualShowBlocked || blockedCount > 0;
+  const visibleColumns = useMemo(
+    () => getVisibleKanbanColumns(showBlocked),
+    [showBlocked]
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -421,16 +433,17 @@ export default function ProjectKanbanBoard({
 
   const tasksByColumn = useMemo(() => {
     const map = new Map<TaskStatus, Task[]>();
-    for (const status of TASK_KANBAN_COLUMNS) {
+    for (const status of visibleColumns) {
       map.set(status, []);
     }
     const sorted = [...tasks].sort((a, b) => a.position - b.position);
     for (const t of sorted) {
-      const list = map.get(t.status) ?? map.get("en_progreso")!;
+      const col = mapTaskStatusToKanbanColumn(t.status, showBlocked);
+      const list = map.get(col) ?? map.get("por_hacer")!;
       list.push(t);
     }
     return map;
-  }, [tasks]);
+  }, [tasks, visibleColumns, showBlocked]);
 
   const activeTask = activeTaskId
     ? tasks.find((t) => t.id === activeTaskId) ?? null
@@ -460,44 +473,64 @@ export default function ProjectKanbanBoard({
     const draggedTask = tasks.find((t) => t.id === draggedId);
     if (!draggedTask) return;
 
-    const directCol = fromColumnId(overId);
-    let targetStatus: TaskStatus;
+    const sourceCol = mapTaskStatusToKanbanColumn(draggedTask.status, showBlocked);
+    const directCol = fromColumnId(overId, visibleColumns);
+    let targetCol: TaskStatus;
     let targetIndex: number;
 
     if (directCol) {
-      targetStatus = directCol;
-      const colWithoutDragged = (tasksByColumn.get(targetStatus) ?? []).filter(
+      targetCol = directCol;
+      const colWithoutDragged = (tasksByColumn.get(targetCol) ?? []).filter(
         (t) => t.id !== draggedId
       );
       targetIndex = colWithoutDragged.length;
     } else {
       const overTask = tasks.find((t) => t.id === overId);
       if (!overTask) return;
-      targetStatus = overTask.status;
-      const colWithoutDragged = (tasksByColumn.get(targetStatus) ?? []).filter(
+      targetCol = mapTaskStatusToKanbanColumn(overTask.status, showBlocked);
+      const colWithoutDragged = (tasksByColumn.get(targetCol) ?? []).filter(
         (t) => t.id !== draggedId
       );
       const foundIdx = colWithoutDragged.findIndex((t) => t.id === overId);
       targetIndex = foundIdx === -1 ? colWithoutDragged.length : foundIdx;
     }
 
-    const colWithoutDragged = (tasksByColumn.get(targetStatus) ?? []).filter(
+    const colWithoutDragged = (tasksByColumn.get(targetCol) ?? []).filter(
       (t) => t.id !== draggedId
     );
-    const currentInCol = (tasksByColumn.get(draggedTask.status) ?? []).findIndex(
+    const currentInCol = (tasksByColumn.get(sourceCol) ?? []).findIndex(
       (t) => t.id === draggedId
     );
-    if (draggedTask.status === targetStatus && currentInCol === targetIndex) {
+    if (sourceCol === targetCol && currentInCol === targetIndex) {
       return;
     }
 
+    const nextStatus = sourceCol === targetCol ? draggedTask.status : targetCol;
     const orderedPositions = colWithoutDragged.map((t) => t.position);
     const nextPosition = computeTaskMovePosition(orderedPositions, targetIndex);
-    onMoveTask(draggedId, targetStatus, nextPosition);
+    onMoveTask(draggedId, nextStatus, nextPosition);
   };
 
   return (
-    <div className="overflow-x-auto pb-2">
+    <div className="space-y-3">
+      <div className="flex items-center justify-end">
+        {blockedCount > 0 ? (
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono-tech text-[#991B1B] dark:text-red-300">
+            <AppIcon name="block" size={13} />
+            Bloqueada visible ({blockedCount})
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setManualShowBlocked((v) => !v)}
+            className="btn-secondary py-1 px-2.5 text-[11px]"
+          >
+            <AppIcon name="block" size={13} />
+            {manualShowBlocked ? "Ocultar Bloqueada" : "Mostrar Bloqueada"}
+          </button>
+        )}
+      </div>
+
       <DndContext
         sensors={sensors}
         collisionDetection={closestCorners}
@@ -508,8 +541,14 @@ export default function ProjectKanbanBoard({
           clearRecentlyDragged();
         }}
       >
-        <div className="flex gap-3 items-start min-w-max">
-          {TASK_KANBAN_COLUMNS.map((status) => {
+        <div
+          className={`grid gap-3 items-start ${
+            showBlocked
+              ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+              : "grid-cols-1 md:grid-cols-3"
+          }`}
+        >
+          {visibleColumns.map((status) => {
             const colTasks = tasksByColumn.get(status) ?? [];
             return (
               <KanbanColumn

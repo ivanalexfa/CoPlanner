@@ -191,6 +191,27 @@ export const TASK_KANBAN_COLUMNS: TaskStatus[] = [
   "completada",
 ];
 
+export const KANBAN_CORE_COLUMNS: TaskStatus[] = [
+  "por_hacer",
+  "en_revision",
+  "completada",
+];
+
+export function getVisibleKanbanColumns(showBlocked: boolean): TaskStatus[] {
+  return showBlocked
+    ? ["por_hacer", "en_revision", "bloqueada", "completada"]
+    : [...KANBAN_CORE_COLUMNS];
+}
+
+export function mapTaskStatusToKanbanColumn(
+  status: TaskStatus,
+  showBlocked: boolean
+): TaskStatus {
+  if (status === "en_progreso") return "por_hacer";
+  if (status === "bloqueada") return showBlocked ? "bloqueada" : "por_hacer";
+  return status;
+}
+
 export function computeTaskMovePosition(
   orderedPositions: number[],
   targetIndex: number

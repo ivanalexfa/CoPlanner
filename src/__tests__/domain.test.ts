@@ -10,9 +10,12 @@ import {
   DEFAULT_NEW_TASK_STATUS,
   filterAndSortDatabaseRows,
   getMinDueDate,
+  getVisibleKanbanColumns,
   hasEvidenceDelivery,
   isItemOverdue,
   isValidISODate,
+  KANBAN_CORE_COLUMNS,
+  mapTaskStatusToKanbanColumn,
   normalizeOptionalISODate,
   shouldAutoCompleteTaskFromLog,
   TASK_KANBAN_COLUMNS,
@@ -377,6 +380,32 @@ describe("Tablero Kanban de proyectos y posicionamiento de tareas", () => {
     expect(computeTaskMovePosition([1000, 2000, 3000], 3)).toBe(4000);
     expect(computeTaskMovePosition([1000, 2000, 3000], 1)).toBe(1500);
     expect(computeTaskMovePosition([1000, 2000, 3000], 2)).toBe(2500);
+  });
+
+  it("muestra 3 columnas base y opcionalmente Bloqueada, mapeando estados de forma segura", () => {
+    expect(KANBAN_CORE_COLUMNS).toEqual([
+      "por_hacer",
+      "en_revision",
+      "completada",
+    ]);
+    expect(getVisibleKanbanColumns(false)).toEqual([
+      "por_hacer",
+      "en_revision",
+      "completada",
+    ]);
+    expect(getVisibleKanbanColumns(true)).toEqual([
+      "por_hacer",
+      "en_revision",
+      "bloqueada",
+      "completada",
+    ]);
+
+    expect(mapTaskStatusToKanbanColumn("en_progreso", false)).toBe("por_hacer");
+    expect(mapTaskStatusToKanbanColumn("en_progreso", true)).toBe("por_hacer");
+    expect(mapTaskStatusToKanbanColumn("bloqueada", false)).toBe("por_hacer");
+    expect(mapTaskStatusToKanbanColumn("bloqueada", true)).toBe("bloqueada");
+    expect(mapTaskStatusToKanbanColumn("en_revision", false)).toBe("en_revision");
+    expect(mapTaskStatusToKanbanColumn("completada", true)).toBe("completada");
   });
 });
 
