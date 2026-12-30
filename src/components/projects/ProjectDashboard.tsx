@@ -290,8 +290,9 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
 
       {/* Filtros y conmutador de vista */}
       <section className="flex flex-col lg:flex-row lg:items-end gap-3 bg-white dark:bg-[#14211E] border border-neutral-200 dark:border-[#263D37] p-3">
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${canManage ? "lg:grid-cols-6" : "lg:grid-cols-5"} gap-3 flex-1 min-w-0`}>
-          <div>
+        <div className="flex items-end gap-2 flex-1 min-w-0">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${canManage ? "lg:grid-cols-[minmax(195px,1.65fr)_repeat(5,minmax(0,1fr))]" : "lg:grid-cols-[minmax(195px,1.65fr)_repeat(4,minmax(0,1fr))]"} gap-3 flex-1 min-w-0`}>
+          <div className="min-w-0">
             <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Búsqueda
             </label>
@@ -300,10 +301,10 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Proyecto, cliente, actividad…"
-              className="w-full h-8 bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-0 px-2 focus:ring-1 focus:ring-[#0F5C4D]"
+              className="w-full h-8 bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-0 px-2.5 focus:ring-1 focus:ring-[#0F5C4D]"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Fase
             </label>
@@ -320,7 +321,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
               ))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Plataforma
             </label>
@@ -337,7 +338,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
               ))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Estado
             </label>
@@ -354,7 +355,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
               ))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Importancia
             </label>
@@ -372,7 +373,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             </select>
           </div>
           {canManage && (
-            <div>
+            <div className="min-w-0">
               <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
                 Usuario
               </label>
@@ -392,9 +393,6 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
           )}
         </div>
 
-        <div className="hidden lg:block w-px self-stretch bg-neutral-200/80 dark:bg-[#263D37] shrink-0" aria-hidden="true" />
-
-        <div className="flex items-end justify-between lg:justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-neutral-200/80 dark:border-[#263D37]">
           <button
             type="button"
             onClick={clearFilters}
@@ -411,43 +409,45 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
               <AppIcon name="filter_alt_off" size={16} />
             </TactilePop>
           </button>
+        </div>
 
-          <div className="shrink-0">
-            <span className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
-              Vista
-            </span>
-            <div className="inline-grid grid-cols-2 bg-neutral-50 dark:bg-[#0E1715] p-0.5 shrink-0 h-8 max-md:h-10">
-              <button
-                type="button"
-                onClick={() => changeViewMode("cards")}
-                className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
-                  viewMode === "cards"
-                    ? "text-neutral-950 dark:text-white font-semibold"
-                    : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
-                }`}
-              >
-                {viewMode === "cards" && (
-                  <ActiveIndicator id="dashboard-view-mode" variant="fill" />
-                )}
-                <AppIcon name="grid_view" size={15} />
-                Tarjetas
-              </button>
-              <button
-                type="button"
-                onClick={() => changeViewMode("table")}
-                className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
-                  viewMode === "table"
-                    ? "text-neutral-950 dark:text-white font-semibold"
-                    : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
-                }`}
-              >
-                {viewMode === "table" && (
-                  <ActiveIndicator id="dashboard-view-mode" variant="fill" />
-                )}
-                <AppIcon name="table_rows" size={15} />
-                Tabla
-              </button>
-            </div>
+        <div className="hidden lg:block w-px self-stretch bg-neutral-200/80 dark:bg-[#263D37] shrink-0" aria-hidden="true" />
+
+        <div className="shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-neutral-200/80 dark:border-[#263D37]">
+          <span className="block text-left text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
+            Vista
+          </span>
+          <div className="inline-grid grid-cols-2 bg-neutral-50 dark:bg-[#0E1715] p-0.5 shrink-0 h-8 max-md:h-10">
+            <button
+              type="button"
+              onClick={() => changeViewMode("cards")}
+              className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
+                viewMode === "cards"
+                  ? "text-neutral-950 dark:text-white font-semibold"
+                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+              }`}
+            >
+              {viewMode === "cards" && (
+                <ActiveIndicator id="dashboard-view-mode" variant="fill" />
+              )}
+              <AppIcon name="grid_view" size={15} />
+              Tarjetas
+            </button>
+            <button
+              type="button"
+              onClick={() => changeViewMode("table")}
+              className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
+                viewMode === "table"
+                  ? "text-neutral-950 dark:text-white font-semibold"
+                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+              }`}
+            >
+              {viewMode === "table" && (
+                <ActiveIndicator id="dashboard-view-mode" variant="fill" />
+              )}
+              <AppIcon name="table_rows" size={15} />
+              Tabla
+            </button>
           </div>
         </div>
       </section>
