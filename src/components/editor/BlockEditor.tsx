@@ -32,6 +32,7 @@ import {
 } from "./types";
 import type { BlockType, PageBlock, PageRecord, PageScope } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { CollapseSection } from "@/lib/motion/primitives";
 
 const CALLOUT_COLORS: Record<string, string> = {
   forest: "bg-[#0F5C4D]/5 border-[#0F5C4D]/30 text-neutral-800 dark:text-neutral-100",
@@ -261,7 +262,11 @@ const SortableBlockItem = memo(function SortableBlockItem({
                 onClick={() => onUpdate(block.id, { open: !block.open })}
                 className="mt-1 text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
               >
-                <AppIcon name={block.open ? "expand_more" : "chevron_right"} size={18} />
+                <AppIcon
+                  name="chevron_right"
+                  size={18}
+                  className={`transition-transform duration-150 ${block.open ? "rotate-90" : ""}`}
+                />
               </button>
               <RichTextBlock
                 key={block.type}
@@ -275,7 +280,7 @@ const SortableBlockItem = memo(function SortableBlockItem({
                 readOnly={readOnly}
               />
             </div>
-            {block.open && (
+            <CollapseSection open={Boolean(block.open)}>
               <div className="pl-7 border-l border-neutral-200 dark:border-[#263D37] ml-2.5 space-y-1">
                 <textarea
                   rows={2}
@@ -296,7 +301,7 @@ const SortableBlockItem = memo(function SortableBlockItem({
                   className="w-full bg-transparent border-0 p-1 text-sm text-neutral-700 dark:text-neutral-300 focus:ring-1 focus:ring-[#0F5C4D] rounded-sm resize-y"
                 />
               </div>
-            )}
+            </CollapseSection>
           </div>
         );
       case "code":

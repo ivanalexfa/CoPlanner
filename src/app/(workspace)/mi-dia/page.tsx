@@ -19,6 +19,12 @@ import type {
   Task,
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import {
+  ActiveIndicator,
+  CollapseSection,
+  RollingNumber,
+  TabPanelSlide,
+} from "@/lib/motion/primitives";
 
 type MiDiaTab = "tareas" | "bitacoras";
 type LogScope = "day" | "recent";
@@ -464,7 +470,7 @@ function MiDiaContent() {
                   : "text-neutral-400 dark:text-neutral-500"
               }`}
             >
-              {pendingDayItems.length}
+              <RollingNumber value={pendingDayItems.length} from={0} />
             </span>
             <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
               {isFutureDate ? "Programadas" : isToday ? "Pendientes hoy" : "Pendientes del día"}
@@ -478,7 +484,7 @@ function MiDiaContent() {
                   : "text-neutral-400 dark:text-neutral-500"
               }`}
             >
-              {reportedToday}/{dayItems.length}
+              <RollingNumber value={reportedToday} from={0} />/{dayItems.length}
             </span>
             <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
               {isFutureDate ? "Adelantadas" : "Reportadas"}
@@ -492,7 +498,7 @@ function MiDiaContent() {
                   : "text-neutral-400 dark:text-neutral-500"
               }`}
             >
-              {overdueItems.length}
+              <RollingNumber value={overdueItems.length} from={0} />
             </span>
             <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
               Atrasadas
@@ -507,12 +513,15 @@ function MiDiaContent() {
           <button
             type="button"
             onClick={() => changeTab("tareas")}
-            className={`px-4 py-2 text-xs font-medium inline-flex items-center gap-2 transition ${
+            className={`relative isolate px-4 py-2 text-xs font-medium inline-flex items-center gap-2 transition-[color] duration-150 ${
               activeTab === "tareas"
-                ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+                ? "text-neutral-950 dark:text-white font-semibold"
+                : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
             }`}
           >
+            {activeTab === "tareas" && (
+              <ActiveIndicator id="mi-dia-tab" variant="fill" />
+            )}
             <AppIcon name="task_alt" size={16} />
             <span>Tareas</span>
             <span className="px-1.5 py-0.5 text-[10px] font-mono-tech bg-neutral-200/70 dark:bg-[#263D37] text-neutral-700 dark:text-neutral-200 tabular-nums">
@@ -522,12 +531,15 @@ function MiDiaContent() {
           <button
             type="button"
             onClick={() => changeTab("bitacoras")}
-            className={`px-4 py-2 text-xs font-medium inline-flex items-center gap-2 transition ${
+            className={`relative isolate px-4 py-2 text-xs font-medium inline-flex items-center gap-2 transition-[color] duration-150 ${
               activeTab === "bitacoras"
-                ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+                ? "text-neutral-950 dark:text-white font-semibold"
+                : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
             }`}
           >
+            {activeTab === "bitacoras" && (
+              <ActiveIndicator id="mi-dia-tab" variant="fill" />
+            )}
             <AppIcon name="history_edu" size={16} />
             <span>Bitácoras</span>
             <span className="px-1.5 py-0.5 text-[10px] font-mono-tech bg-neutral-200/70 dark:bg-[#263D37] text-neutral-700 dark:text-neutral-200 tabular-nums">
@@ -543,23 +555,29 @@ function MiDiaContent() {
                 <button
                   type="button"
                   onClick={() => changeLogScope("day")}
-                  className={`px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`relative isolate px-2.5 py-1 text-[11px] font-medium transition-[color] duration-150 ${
                     logScope === "day"
-                      ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
+                      ? "text-neutral-950 dark:text-white font-semibold"
                       : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
                   }`}
                 >
+                  {logScope === "day" && (
+                    <ActiveIndicator id="mi-dia-log-scope" variant="fill" />
+                  )}
                   Del día ({dayLogs.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => changeLogScope("recent")}
-                  className={`px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`relative isolate px-2.5 py-1 text-[11px] font-medium transition-[color] duration-150 ${
                     logScope === "recent"
-                      ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
+                      ? "text-neutral-950 dark:text-white font-semibold"
                       : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
                   }`}
                 >
+                  {logScope === "recent" && (
+                    <ActiveIndicator id="mi-dia-log-scope" variant="fill" />
+                  )}
                   Historial ({logs.length})
                 </button>
               </div>
@@ -593,7 +611,12 @@ function MiDiaContent() {
         <div className="card-flat p-10 text-center text-xs font-mono-tech uppercase text-neutral-500 dark:text-neutral-400">
           Cargando bitácora…
         </div>
-      ) : activeTab === "tareas" ? (
+      ) : (
+        <TabPanelSlide
+          panelKey={activeTab}
+          direction={activeTab === "tareas" ? -1 : 1}
+        >
+          {activeTab === "tareas" ? (
         <div className="space-y-8">
           {/* Atrasadas sin reportar */}
           {overdueItems.length > 0 &&
@@ -721,7 +744,11 @@ function MiDiaContent() {
                 className="w-full flex items-center justify-between text-left py-1 group"
               >
                 <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-900 dark:group-hover:text-white transition">
-                  <AppIcon name={showReportedCompact ? "expand_more" : "chevron_right"} size={16} className="text-[#0F5C4D] dark:text-emerald-400" />
+                  <AppIcon
+                    name="chevron_right"
+                    size={16}
+                    className={`text-[#0F5C4D] dark:text-emerald-400 transition-transform duration-150 ${showReportedCompact ? "rotate-90" : ""}`}
+                  />
                   {isFutureDate
                     ? `Adelantadas para ${formatShortDate(selectedDate)}`
                     : isToday
@@ -734,7 +761,7 @@ function MiDiaContent() {
                 </span>
               </button>
 
-              {showReportedCompact && (
+              <CollapseSection open={showReportedCompact}>
                 <div className="space-y-1.5">
                   {reportedTodayEntries.map(({ item, log }) => (
                     <DailyLogCard
@@ -751,7 +778,7 @@ function MiDiaContent() {
                     />
                   ))}
                 </div>
-              )}
+              </CollapseSection>
             </section>
           )}
         </div>
@@ -786,6 +813,8 @@ function MiDiaContent() {
             ))
           )}
         </div>
+          )}
+        </TabPanelSlide>
       )}
       {profile && (
         <ExtraDailyLogModal

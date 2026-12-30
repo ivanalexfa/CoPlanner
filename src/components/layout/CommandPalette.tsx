@@ -51,8 +51,6 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
     return all.filter((item) => item.label.toLowerCase().includes(q)).slice(0, 20);
   }, [query, projects, pages, isAdmin]);
 
-  if (!open) return null;
-
   return (
     <Modal
       open={open}

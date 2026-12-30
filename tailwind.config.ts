@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import forms from "@tailwindcss/forms";
+import plugin from "tailwindcss/plugin";
 
 const config: Config = {
   darkMode: "class",
@@ -38,7 +39,12 @@ const config: Config = {
       },
     },
   },
-  plugins: [forms],
+  plugins: [
+    forms,
+    plugin(({ addVariant }) => {
+      addVariant("pointer-fine", "@media (hover: hover) and (pointer: fine)");
+    }),
+  ],
 };
 
 export default config;

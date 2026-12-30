@@ -17,6 +17,11 @@
   --cp-border-strong: #171717;
   --cp-ink: #0a0a0a;
   --cp-ink-muted: #6b7280;
+  --ease-cp-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-cp-tactile: cubic-bezier(0.2, 0.9, 0.3, 1.12);
+  --dur-exit: 140ms;
+  --dur-enter: 210ms;
+  --dur-move: 320ms;
 }
 
 .dark {
@@ -45,15 +50,15 @@ body {
 /* Utilidades de diseño CoPlanner */
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-none bg-[#0F5C4D] hover:bg-[#0F5C4D]/90 active:bg-[#0F5C4D]/80 dark:bg-[#12705E] dark:hover:bg-[#15836E] dark:active:bg-[#0F5C4D] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold tracking-wider uppercase transition;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-none bg-[#0F5C4D] hover:bg-[#0F5C4D]/90 active:bg-[#0F5C4D]/80 dark:bg-[#12705E] dark:hover:bg-[#15836E] dark:active:bg-[#0F5C4D] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold tracking-wider uppercase transition-[background-color,border-color,color,opacity] duration-150;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-none border border-neutral-300 dark:border-[#263D37] hover:bg-neutral-900/[0.05] dark:hover:bg-white/[0.06] hover:border-neutral-400 dark:hover:border-emerald-400/70 bg-white dark:bg-[#14211E] text-neutral-800 dark:text-neutral-100 text-xs font-medium transition disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-none border border-neutral-300 dark:border-[#263D37] hover:bg-neutral-900/[0.05] dark:hover:bg-white/[0.06] hover:border-neutral-400 dark:hover:border-emerald-400/70 bg-white dark:bg-[#14211E] text-neutral-800 dark:text-neutral-100 text-xs font-medium transition-[background-color,border-color,color,opacity] duration-150 disabled:opacity-40;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-none text-neutral-600 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-900/[0.05] dark:hover:bg-white/[0.06] text-xs font-medium transition;
+    @apply inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-none text-neutral-600 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-900/[0.05] dark:hover:bg-white/[0.06] text-xs font-medium transition-[background-color,border-color,color,opacity] duration-150;
   }
 
   .input-field {
@@ -149,6 +154,57 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Elevación arquitectónica con pseudoelemento (solo opacidad, sin repintar box-shadow) */
+.cp-card-lift {
+  position: relative;
+}
+
+.cp-card-lift::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 14px 28px -12px rgba(14, 23, 21, 0.22);
+  transition: opacity 180ms var(--ease-cp-out);
+}
+
+.dark .cp-card-lift::after {
+  box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cp-card-lift:hover::after,
+  .cp-card-lift:focus-within::after {
+    opacity: 1;
+  }
+}
+
+/* Detalles progresivos con altura animada */
+@media (prefers-reduced-motion: no-preference) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 220ms var(--ease-cp-out),
+      content-visibility 220ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* Transición suave de tema claro/oscuro (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
+  animation-timing-function: var(--ease-cp-out);
+  mix-blend-mode: normal;
 }
 
 /* Animación de entrada (splash screen) */

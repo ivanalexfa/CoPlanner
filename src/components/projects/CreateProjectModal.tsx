@@ -23,6 +23,9 @@ import type {
   ProjectStatus,
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { CollapseSection } from "@/lib/motion/primitives";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { EASE_OUT, REDUCED_FADE } from "@/lib/motion/transitions";
 
 interface CreateProjectModalProps {
   open: boolean;
@@ -37,6 +40,7 @@ export default function CreateProjectModal({
 }: CreateProjectModalProps) {
   const { profile, profiles, refreshWorkspace } = useWorkspace();
   const toast = useToast();
+  const reduced = useReducedMotion();
   const [roles, setRoles] = useState<ProjectRole[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -350,11 +354,11 @@ export default function CreateProjectModal({
             </div>
           </div>
 
-          {!dateCheck.ok && (
+          <CollapseSection open={!dateCheck.ok}>
             <p className="text-xs text-[#B91C1C] dark:text-red-400">
-              {dateCheck.error}
+              {!dateCheck.ok ? dateCheck.error : ""}
             </p>
-          )}
+          </CollapseSection>
 
           <div>
             <span className="label-tech">Asignar usuarios y rol por proyecto</span>
@@ -380,24 +384,41 @@ export default function CreateProjectModal({
                         {u.full_name || u.email}
                       </span>
                     </label>
-                    {checked && (
-                      <select
-                        value={selectedMembers[u.id]}
-                        onChange={(e) =>
-                          setSelectedMembers((prev) => ({
-                            ...prev,
-                            [u.id]: e.target.value,
-                          }))
-                        }
-                        className="input-field py-1 text-xs w-44"
-                      >
-                        {roles.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {checked && (
+                        <m.div
+                          key="role-select"
+                          initial={reduced ? { opacity: 0 } : { opacity: 0, x: 8 }}
+                          animate={
+                            reduced
+                              ? { opacity: 1, transition: REDUCED_FADE }
+                              : { opacity: 1, x: 0, transition: { duration: 0.16, ease: EASE_OUT } }
+                          }
+                          exit={
+                            reduced
+                              ? { opacity: 0, transition: REDUCED_FADE }
+                              : { opacity: 0, x: 8, transition: { duration: 0.12, ease: "easeIn" } }
+                          }
+                        >
+                          <select
+                            value={selectedMembers[u.id]}
+                            onChange={(e) =>
+                              setSelectedMembers((prev) => ({
+                                ...prev,
+                                [u.id]: e.target.value,
+                              }))
+                            }
+                            className="input-field py-1 text-xs w-44"
+                          >
+                            {roles.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.name}
+                              </option>
+                            ))}
+                          </select>
+                        </m.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 );
               })}

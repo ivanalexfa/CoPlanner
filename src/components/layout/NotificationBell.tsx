@@ -2,14 +2,18 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { apiFetch, subscribeRealtime } from "@/lib/api-client";
 import { useWorkspace } from "./WorkspaceContext";
 import { formatDateTime, getTodayISO } from "@/lib/utils";
 import type { NotificationRecord } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { TactilePop } from "@/lib/motion/primitives";
+import { DURATION, REDUCED_FADE, SPRING_PANEL } from "@/lib/motion/transitions";
 
 export default function NotificationBell() {
   const { profile } = useWorkspace();
+  const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationRecord[]>([]);
   const [pendingToday, setPendingToday] = useState(0);
@@ -73,7 +77,7 @@ export default function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`relative p-2 rounded-sm transition ${
+        className={`relative min-h-[40px] min-w-[40px] max-md:min-h-[44px] max-md:min-w-[44px] inline-flex items-center justify-center p-2 rounded-sm transition-[background-color,color] duration-150 ${
           open
             ? "bg-neutral-100 dark:bg-[#1C2E29] text-neutral-950 dark:text-white"
             : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-[#1C2E29]"
@@ -83,14 +87,32 @@ export default function NotificationBell() {
       >
         <AppIcon name="notifications" size={20} />
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 bg-[#0F5C4D] dark:bg-emerald-500 text-white dark:text-neutral-950 text-[10px] font-semibold leading-4 text-center font-mono-tech">
-            {unreadCount > 9 ? "9+" : unreadCount}
-          </span>
+          <TactilePop active={unreadCount > 0} className="absolute top-1.5 right-1.5">
+            <span className="min-w-[16px] h-4 px-1 bg-[#0F5C4D] dark:bg-emerald-500 text-white dark:text-neutral-950 text-[10px] font-semibold leading-4 text-center font-mono-tech tabular-nums">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          </TactilePop>
         )}
       </button>
 
-      {open && (
-        <div className="fixed sm:absolute right-4 sm:right-0 top-14 sm:top-full sm:mt-2 w-[calc(100vw-2rem)] sm:w-96 card-flat shadow-lg z-50 overflow-hidden">
+      <AnimatePresence>
+        {open && (
+          <m.div
+            key="notifications-panel"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -6 }}
+            animate={
+              reduced
+                ? { opacity: 1, transition: REDUCED_FADE }
+                : { opacity: 1, scale: 1, y: 0, transition: SPRING_PANEL }
+            }
+            exit={
+              reduced
+                ? { opacity: 0, transition: REDUCED_FADE }
+                : { opacity: 0, scale: 0.97, y: -4, transition: { duration: DURATION.exit, ease: "easeIn" } }
+            }
+            style={{ transformOrigin: "top right" }}
+            className="fixed sm:absolute right-4 sm:right-0 top-14 sm:top-full sm:mt-2 w-[calc(100vw-2rem)] sm:w-96 card-flat shadow-lg z-50 overflow-hidden"
+          >
           <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-200 dark:border-[#263D37]">
             <span className="text-[11px] font-mono-tech font-semibold uppercase tracking-widest text-neutral-700 dark:text-neutral-200">
               Notificaciones
@@ -160,8 +182,9 @@ export default function NotificationBell() {
               ))
             )}
           </div>
-        </div>
-      )}
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

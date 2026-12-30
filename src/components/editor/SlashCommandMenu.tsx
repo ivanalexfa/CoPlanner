@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { SLASH_COMMANDS } from "./types";
 import type { BlockType } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { REDUCED_FADE, SPRING_PANEL } from "@/lib/motion/transitions";
 
 interface SlashCommandMenuProps {
   open: boolean;
@@ -18,6 +20,7 @@ export default function SlashCommandMenu({
   onSelect,
   onClose,
 }: SlashCommandMenuProps) {
+  const reduced = useReducedMotion();
   const [filter, setFilter] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -45,8 +48,6 @@ export default function SlashCommandMenu({
     setActiveIndex(0);
   }, [filter]);
 
-  if (!open) return null;
-
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -64,18 +65,37 @@ export default function SlashCommandMenu({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[75]"
-      onClick={onClose}
-    >
-      <div
-        className="fixed w-72 max-h-80 flex flex-col card-flat shadow-xl overflow-hidden"
-        style={{
-          top: Math.min(position.top + 8, typeof window !== "undefined" ? window.innerHeight - 340 : 400),
-          left: Math.min(Math.max(16, position.left), typeof window !== "undefined" ? window.innerWidth - 304 : 200),
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {open && (
+        <m.div
+          key="slash-overlay"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.1 } }}
+          exit={{ opacity: 0, transition: { duration: 0.1 } }}
+          className="fixed inset-0 z-[75]"
+          onClick={onClose}
+        >
+          <m.div
+            key="slash-menu"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -6 }}
+            animate={
+              reduced
+                ? { opacity: 1, transition: REDUCED_FADE }
+                : { opacity: 1, scale: 1, y: 0, transition: SPRING_PANEL }
+            }
+            exit={
+              reduced
+                ? { opacity: 0, transition: REDUCED_FADE }
+                : { opacity: 0, scale: 0.97, y: -4, transition: { duration: 0.12, ease: "easeIn" } }
+            }
+            className="fixed w-72 max-h-80 flex flex-col card-flat shadow-xl overflow-hidden"
+            style={{
+              top: Math.min(position.top + 8, typeof window !== "undefined" ? window.innerHeight - 340 : 400),
+              left: Math.min(Math.max(16, position.left), typeof window !== "undefined" ? window.innerWidth - 304 : 200),
+              transformOrigin: "top left",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
         <div className="px-3 py-2 border-b border-neutral-200 dark:border-[#263D37]">
           <input
             ref={inputRef}
@@ -119,7 +139,9 @@ export default function SlashCommandMenu({
             ))
           )}
         </div>
-      </div>
-    </div>
+          </m.div>
+        </m.div>
+      )}
+    </AnimatePresence>
   );
 }

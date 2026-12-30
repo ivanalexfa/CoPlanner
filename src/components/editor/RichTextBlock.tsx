@@ -1,6 +1,7 @@
 "use client";
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -9,6 +10,7 @@ import Underline from "@tiptap/extension-underline";
 import Highlight from "@tiptap/extension-highlight";
 import { safeUrl } from "@/lib/utils";
 import AppIcon from "@/components/ui/AppIcon";
+import { EASE_OUT, REDUCED_FADE } from "@/lib/motion/transitions";
 
 interface RichTextBlockProps {
   content: string;
@@ -40,6 +42,7 @@ function RichTextBlockInner({
   const linkEditingRef = useRef(false);
   const savedSelectionRef = useRef<{ from: number; to: number } | null>(null);
   const [toolbarPos, setToolbarPos] = useState<{ top: number; left: number } | null>(null);
+  const reduced = useReducedMotion();
   const [linkEditing, setLinkEditing] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
 
@@ -277,13 +280,26 @@ function RichTextBlockInner({
 
   return (
     <div ref={containerRef} className="relative flex-1 min-w-0">
+      <AnimatePresence>
       {!readOnly && toolbarPos && (
-        <div
+        <m.div
+          key="richtext-toolbar"
           ref={toolbarRef}
+          initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 4 }}
+          animate={
+            reduced
+              ? { opacity: 1, transition: REDUCED_FADE }
+              : { opacity: 1, scale: 1, y: 0, transition: { duration: 0.14, ease: EASE_OUT } }
+          }
+          exit={
+            reduced
+              ? { opacity: 0, transition: REDUCED_FADE }
+              : { opacity: 0, scale: 0.96, y: 2, transition: { duration: 0.1, ease: "easeIn" } }
+          }
           onMouseDown={(e) => {
             if (!linkEditing) e.preventDefault();
           }}
-          style={{ top: toolbarPos.top, left: toolbarPos.left }}
+          style={{ top: toolbarPos.top, left: toolbarPos.left, transformOrigin: "bottom center" }}
           className="absolute z-50 flex items-center gap-0.5 bg-[#14211E] text-white p-1 shadow-lg border border-[#263D37]"
         >
           {linkEditing ? (
@@ -372,8 +388,9 @@ function RichTextBlockInner({
               </button>
             </>
           )}
-        </div>
+        </m.div>
       )}
+      </AnimatePresence>
       <EditorContent editor={editor} />
     </div>
   );

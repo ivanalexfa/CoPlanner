@@ -9,6 +9,7 @@ import { getMinDueDate, IMPORTANCE_META, validateScheduleDates } from "@/lib/dom
 import { getTodayISO } from "@/lib/utils";
 import type { ImportanceLevel, Profile, Task } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { CollapseSection } from "@/lib/motion/primitives";
 
 interface CreateCalendarTaskModalProps {
   open: boolean;
@@ -262,11 +263,11 @@ export default function CreateCalendarTaskModal({
               </div>
             </div>
 
-            {!dateCheck.ok && (
+            <CollapseSection open={!dateCheck.ok}>
               <p className="text-xs text-[#B91C1C] dark:text-red-400">
-                {dateCheck.error}
+                {!dateCheck.ok ? dateCheck.error : ""}
               </p>
-            )}
+            </CollapseSection>
 
             <div>
               <span className="label-tech">Asignar colaboradores</span>

@@ -24,6 +24,11 @@ import type {
   PropertyType,
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import {
+  ActiveIndicator,
+  CollapseSection,
+  TabPanelSlide,
+} from "@/lib/motion/primitives";
 
 const VIEW_META: { type: DatabaseViewType; label: string; icon: string }[] = [
   { type: "table", label: "Tabla", icon: "table_chart" },
@@ -83,6 +88,7 @@ export default function DatabaseBlock({
   const [views, setViews] = useState<DatabaseView[]>([]);
   const [rows, setRows] = useState<DatabaseRow[]>([]);
   const [activeViewId, setActiveViewId] = useState<string>("");
+  const [viewDirection, setViewDirection] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const [showFilters, setShowFilters] = useState(false);
@@ -373,29 +379,36 @@ export default function DatabaseBlock({
 
       {/* Pestañas de las 5 vistas */}
       <div className="px-4 flex items-center gap-4 overflow-x-auto border-t border-neutral-100 dark:border-[#263D37] bg-neutral-50/60 dark:bg-[#0E1715]/40">
-        {views.map((view) => {
+        {views.map((view, idx) => {
           const meta = VIEW_META.find((m) => m.type === view.type);
           const isActive = view.id === activeView?.id;
           return (
             <button
               key={view.id}
               type="button"
-              onClick={() => setActiveViewId(view.id)}
-              className={`py-2 inline-flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider border-b-2 transition shrink-0 ${
+              onClick={() => {
+                const prevIdx = views.findIndex((v) => v.id === activeView?.id);
+                setViewDirection(idx >= prevIdx ? 1 : -1);
+                setActiveViewId(view.id);
+              }}
+              className={`relative py-2 inline-flex items-center gap-1.5 text-[11px] font-mono-tech uppercase tracking-wider transition-[color] duration-150 shrink-0 ${
                 isActive
-                  ? "border-[#0F5C4D] text-[#0F5C4D] dark:text-emerald-300 font-semibold"
-                  : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                  ? "text-[#0F5C4D] dark:text-emerald-300 font-semibold"
+                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
               <AppIcon name={meta?.icon || "table_chart"} size={16} />
               {view.name}
+              {isActive && (
+                <ActiveIndicator id={`db-view-${db.id}`} variant="underline" />
+              )}
             </button>
           );
         })}
       </div>
 
       {/* Panel Filtros */}
-      {showFilters && (
+      <CollapseSection open={showFilters}>
         <div className="px-4 py-3 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715]/60 space-y-2">
           {filters.map((rule) => (
             <div key={rule.id} className="flex flex-wrap items-center gap-2">
@@ -479,10 +492,10 @@ export default function DatabaseBlock({
             + Añadir filtro
           </button>
         </div>
-      )}
+      </CollapseSection>
 
       {/* Panel Ordenamiento */}
-      {showSorts && (
+      <CollapseSection open={showSorts}>
         <div className="px-4 py-3 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715]/60 space-y-2">
           {sorts.map((sort, idx) => (
             <div key={`${sort.propertyId}-${idx}`} className="flex flex-wrap items-center gap-2">
@@ -540,10 +553,10 @@ export default function DatabaseBlock({
             + Añadir orden
           </button>
         </div>
-      )}
+      </CollapseSection>
 
       {/* Panel Propiedades */}
-      {showProps && (
+      <CollapseSection open={showProps}>
         <div className="px-4 py-3 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715]/60 space-y-3">
           <div className="space-y-2">
             {properties.map((p) => (
@@ -625,20 +638,25 @@ export default function DatabaseBlock({
             </button>
           </form>
         </div>
-      )}
+      </CollapseSection>
 
       {/* Renderizado de la vista activa */}
-      {activeView?.type === "kanban" ? (
-        <KanbanView {...viewProps} />
-      ) : activeView?.type === "list" ? (
-        <ListView {...viewProps} />
-      ) : activeView?.type === "calendar" ? (
-        <CalendarView {...viewProps} />
-      ) : activeView?.type === "gallery" ? (
-        <GalleryView {...viewProps} />
-      ) : (
-        <TableView {...viewProps} />
-      )}
+      <TabPanelSlide
+        panelKey={activeView?.id || "default"}
+        direction={viewDirection}
+      >
+        {activeView?.type === "kanban" ? (
+          <KanbanView {...viewProps} />
+        ) : activeView?.type === "list" ? (
+          <ListView {...viewProps} />
+        ) : activeView?.type === "calendar" ? (
+          <CalendarView {...viewProps} />
+        ) : activeView?.type === "gallery" ? (
+          <GalleryView {...viewProps} />
+        ) : (
+          <TableView {...viewProps} />
+        )}
+      </TabPanelSlide>
     </div>
   );
 }

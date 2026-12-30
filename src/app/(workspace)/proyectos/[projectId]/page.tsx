@@ -42,8 +42,23 @@ import type {
   TaskStatus,
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import {
+  ActiveIndicator,
+  CollapseSection,
+  GpuProgressBar,
+  RollingNumber,
+  TabPanelSlide,
+  TactilePop,
+} from "@/lib/motion/primitives";
 
 type TabKey = "documento" | "tareas" | "kanban" | "bitacoras" | "equipo";
+const TAB_ORDER: readonly TabKey[] = [
+  "documento",
+  "tareas",
+  "kanban",
+  "bitacoras",
+  "equipo",
+];
 
 export default function ProjectDetailPage() {
   const params = useParams<{ projectId: string }>();
@@ -65,9 +80,11 @@ export default function ProjectDetailPage() {
 
   const initialTab = (searchParams.get("tab") as TabKey) || "documento";
   const [tab, setTab] = useState<TabKey>(initialTab);
+  const [tabDirection, setTabDirection] = useState(0);
 
   const changeTab = useCallback(
     (nextTab: TabKey) => {
+      setTabDirection(TAB_ORDER.indexOf(nextTab) >= TAB_ORDER.indexOf(tab) ? 1 : -1);
       setTab(nextTab);
       const nextUrl =
         nextTab === "documento"
@@ -75,7 +92,7 @@ export default function ProjectDetailPage() {
           : `/proyectos/${projectId}?tab=${nextTab}`;
       replaceCurrentRoute(nextUrl);
     },
-    [projectId, replaceCurrentRoute]
+    [projectId, replaceCurrentRoute, tab]
   );
 
   const [project, setProject] = useState<Project | null>(null);
@@ -459,10 +476,10 @@ export default function ProjectDetailPage() {
   }
 
   const tabClass = (key: TabKey) =>
-    `inline-flex items-center gap-2 px-4 py-2.5 -mb-px border-b-2 text-xs font-semibold tracking-wide whitespace-nowrap transition ${
+    `relative inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap transition-[color] duration-150 ${
       tab === key
-        ? "border-[#0F5C4D] text-neutral-950 dark:text-white"
-        : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+        ? "text-neutral-950 dark:text-white"
+        : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
     }`;
 
   return (
@@ -477,11 +494,14 @@ export default function ProjectDetailPage() {
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono-tech text-neutral-500 dark:text-neutral-400">
               Progreso:{" "}
-              <strong className="text-neutral-950 dark:text-white">{progress}%</strong>
+              <strong className="text-neutral-950 dark:text-white">
+                <RollingNumber value={progress} from={0} />%
+              </strong>
             </span>
-            <div className="w-24 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden">
-              <div className="h-full bg-[#0F5C4D] dark:bg-emerald-500" style={{ width: `${progress}%` }} />
-            </div>
+            <GpuProgressBar
+              progress={progress}
+              className="w-24 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden"
+            />
           </div>
         </div>
 
@@ -545,13 +565,13 @@ export default function ProjectDetailPage() {
           )}
         </div>
 
-        {project.status_note && !editingProps && (
+        <CollapseSection open={Boolean(project.status_note && !editingProps)}>
           <p className="text-xs text-neutral-600 dark:text-neutral-300 border-l-2 border-[#0F5C4D] dark:border-emerald-400 pl-3 py-0.5">
             {project.status_note}
           </p>
-        )}
+        </CollapseSection>
 
-        {isAdmin && editingProps && (
+        <CollapseSection open={Boolean(isAdmin && editingProps)}>
           <div className="bg-neutral-50/70 dark:bg-[#0E1715]/40 border border-neutral-200 dark:border-[#263D37] p-4 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
@@ -674,7 +694,7 @@ export default function ProjectDetailPage() {
               />
             </div>
           </div>
-        )}
+        </CollapseSection>
       </header>
 
       {/* Pestañas */}
@@ -682,25 +702,31 @@ export default function ProjectDetailPage() {
         <button type="button" role="tab" aria-selected={tab === "documento"} onClick={() => changeTab("documento")} className={tabClass("documento")}>
           <AppIcon name="description" size={16} className={`${tab === "documento" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Documento
+          {tab === "documento" && <ActiveIndicator id="project-detail-tab" variant="underline" />}
         </button>
         <button type="button" role="tab" aria-selected={tab === "tareas"} onClick={() => changeTab("tareas")} className={tabClass("tareas")}>
           <AppIcon name="task_alt" size={16} className={`${tab === "tareas" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Tareas y entregables ({tasks.length + projectExtraLogs.length})
+          {tab === "tareas" && <ActiveIndicator id="project-detail-tab" variant="underline" />}
         </button>
         <button type="button" role="tab" aria-selected={tab === "kanban"} onClick={() => changeTab("kanban")} className={tabClass("kanban")}>
           <AppIcon name="view_kanban" size={16} className={`${tab === "kanban" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Kanban ({tasks.length})
+          {tab === "kanban" && <ActiveIndicator id="project-detail-tab" variant="underline" />}
         </button>
         <button type="button" role="tab" aria-selected={tab === "bitacoras"} onClick={() => changeTab("bitacoras")} className={tabClass("bitacoras")}>
           <AppIcon name="history_edu" size={16} className={`${tab === "bitacoras" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Bitácoras ({logs.length})
+          {tab === "bitacoras" && <ActiveIndicator id="project-detail-tab" variant="underline" />}
         </button>
         <button type="button" role="tab" aria-selected={tab === "equipo"} onClick={() => changeTab("equipo")} className={tabClass("equipo")}>
           <AppIcon name="group" size={16} className={`${tab === "equipo" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Equipo y roles ({members.length})
+          {tab === "equipo" && <ActiveIndicator id="project-detail-tab" variant="underline" />}
         </button>
       </nav>
 
+      <TabPanelSlide panelKey={tab} direction={tabDirection}>
       {/* Tab 1: Documento (Notion Canvas) */}
       {tab === "documento" && (
         <div className="space-y-6">
@@ -765,7 +791,7 @@ export default function ProjectDetailPage() {
             )}
           </div>
 
-          {showNewTask && isAdmin && (
+          <CollapseSection open={Boolean(showNewTask && isAdmin)}>
             <form onSubmit={handleCreateTask} className="card-flat p-5 space-y-4">
               <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-900 dark:text-white">
                 Crear tarea principal
@@ -881,13 +907,15 @@ export default function ProjectDetailPage() {
                               : [...prev, m.user_id]
                           )
                         }
-                        className={`px-2.5 py-1 rounded-sm border text-xs transition ${
+                        className={`px-2.5 py-1 rounded-sm border text-xs transition-[background-color,border-color,color] duration-150 ${
                           active
                             ? "border-[#0F5C4D] bg-[#0F5C4D]/10 text-[#0F5C4D] dark:text-emerald-300 font-semibold"
                             : "border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
                         }`}
                       >
-                        {m.profile?.full_name || m.profile?.email}
+                        <TactilePop active={active}>
+                          <span>{m.profile?.full_name || m.profile?.email}</span>
+                        </TactilePop>
                       </button>
                     );
                   })}
@@ -899,7 +927,7 @@ export default function ProjectDetailPage() {
                 </button>
               </div>
             </form>
-          )}
+          </CollapseSection>
 
           {tasks.length === 0 && projectExtraLogs.length === 0 ? (
             <div className="card-flat p-10 text-center text-xs text-neutral-400">
@@ -1136,7 +1164,7 @@ export default function ProjectDetailPage() {
             )}
           </div>
 
-          {showNewTask && isAdmin && (
+          <CollapseSection open={Boolean(showNewTask && isAdmin)}>
             <form onSubmit={handleCreateTask} className="card-flat p-5 space-y-4">
               <h2 className="text-xs font-bold uppercase tracking-widest font-mono-tech text-neutral-900 dark:text-white">
                 Crear tarea principal
@@ -1252,13 +1280,15 @@ export default function ProjectDetailPage() {
                               : [...prev, m.user_id]
                           )
                         }
-                        className={`px-2.5 py-1 rounded-sm border text-xs transition ${
+                        className={`px-2.5 py-1 rounded-sm border text-xs transition-[background-color,border-color,color] duration-150 ${
                           active
                             ? "border-[#0F5C4D] bg-[#0F5C4D]/10 text-[#0F5C4D] dark:text-emerald-300 font-semibold"
                             : "border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
                         }`}
                       >
-                        {m.profile?.full_name || m.profile?.email}
+                        <TactilePop active={active}>
+                          <span>{m.profile?.full_name || m.profile?.email}</span>
+                        </TactilePop>
                       </button>
                     );
                   })}
@@ -1270,7 +1300,7 @@ export default function ProjectDetailPage() {
                 </button>
               </div>
             </form>
-          )}
+          </CollapseSection>
 
           <ProjectKanbanBoard
             projectId={project.id}
@@ -1346,7 +1376,9 @@ export default function ProjectDetailPage() {
                   : "border-transparent text-neutral-300 dark:text-neutral-600 cursor-default"
               }`}
             >
-              <AppIcon name="filter_alt_off" size={16} />
+              <TactilePop active={Boolean(logUserFilter || logOutcomeFilter || logDateFilter)}>
+                <AppIcon name="filter_alt_off" size={16} />
+              </TactilePop>
             </button>
             {!isAdmin && (
               <span className="ml-auto text-[11px] font-mono-tech text-neutral-500 dark:text-neutral-400">
@@ -1609,6 +1641,7 @@ export default function ProjectDetailPage() {
           </div>
         </div>
       )}
+      </TabPanelSlide>
       {profile && (
         <ExtraDailyLogModal
           open={extraModalOpen}

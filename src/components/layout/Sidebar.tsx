@@ -3,12 +3,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { apiFetch } from "@/lib/api-client";
 import CoPlannerLogo from "@/components/brand/CoPlannerLogo";
 import { useWorkspace } from "./WorkspaceContext";
 import { useToast } from "./ToastProvider";
 import type { PageRecord, PageScope } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { ActiveIndicator, CollapseSection } from "@/lib/motion/primitives";
+import { REDUCED_FADE, SPRING_PANEL } from "@/lib/motion/transitions";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -61,7 +64,11 @@ function PageTreeItem({
           }`}
           aria-label={expanded ? "Contraer subpáginas" : "Expandir subpáginas"}
         >
-          <AppIcon name={expanded ? "expand_more" : "chevron_right"} size={14} />
+          <AppIcon
+            name="chevron_right"
+            size={14}
+            className={`transition-transform duration-150 ${expanded ? "rotate-90" : ""}`}
+          />
         </button>
 
         <Link
@@ -88,7 +95,7 @@ function PageTreeItem({
         </button>
       </div>
 
-      {expanded && children.length > 0 && (
+      <CollapseSection open={expanded && children.length > 0}>
         <div>
           {children.map((child) => (
             <PageTreeItem
@@ -101,7 +108,7 @@ function PageTreeItem({
             />
           ))}
         </div>
-      )}
+      </CollapseSection>
     </div>
   );
 }
@@ -115,6 +122,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const reduced = useReducedMotion();
   const toast = useToast();
   const { profile, isAdmin, projects, pages, upsertPageLocal } = useWorkspace();
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
@@ -174,11 +182,14 @@ export default function Sidebar({
     pathname === href || pathname.startsWith(`${href}/`);
 
   const navLinkCls = (href: string) =>
-    `flex items-center ${collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"} py-2 text-xs font-medium transition ${
+    `relative isolate flex items-center ${collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"} py-2 text-xs font-medium transition-[background-color,color] duration-150 ${
       isActiveRoute(href)
         ? "bg-neutral-900/[0.09] dark:bg-white/[0.11] text-neutral-950 dark:text-white font-semibold"
         : "text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/[0.045] dark:hover:bg-white/[0.06] hover:text-neutral-950 dark:hover:text-white"
     }`;
+
+  const renderNavRail = (href: string) =>
+    isActiveRoute(href) ? <ActiveIndicator id="sidebar-active-rail" variant="rail" /> : null;
 
   const navIconCls = (href: string) =>
     isActiveRoute(href) ? "text-[#0F5C4D] dark:text-[#34D399]" : "";
@@ -199,6 +210,7 @@ export default function Sidebar({
           }}
           onMouseLeave={() => setLogoHovered(false)}
           data-nav-logo
+          data-no-press
           className="group flex items-center min-w-0"
         >
           <CoPlannerLogo
@@ -272,6 +284,7 @@ export default function Sidebar({
               className={navLinkCls("/admin/dashboard")}
               title={collapsed ? "Dashboard" : undefined}
             >
+              {renderNavRail("/admin/dashboard")}
               <AppIcon name="dashboard" size={18} className={navIconCls("/admin/dashboard")} />
               {!collapsed && <span className="truncate">Dashboard</span>}
             </Link>
@@ -281,6 +294,7 @@ export default function Sidebar({
               className={navLinkCls("/admin/calendario")}
               title={collapsed ? "Calendario" : undefined}
             >
+              {renderNavRail("/admin/calendario")}
               <AppIcon name="calendar_month" size={18} className={navIconCls("/admin/calendario")} />
               {!collapsed && <span className="truncate">Calendario</span>}
             </Link>
@@ -290,6 +304,7 @@ export default function Sidebar({
               className={navLinkCls("/mi-dia")}
               title={collapsed ? "Mi Día · Bitácora" : undefined}
             >
+              {renderNavRail("/mi-dia")}
               <AppIcon name="today" size={18} className={navIconCls("/mi-dia")} />
               {!collapsed && <span className="truncate">Mi Día · Bitácora</span>}
             </Link>
@@ -299,6 +314,7 @@ export default function Sidebar({
               className={navLinkCls("/admin/usuarios")}
               title={collapsed ? "Usuarios y Roles" : undefined}
             >
+              {renderNavRail("/admin/usuarios")}
               <AppIcon name="group" size={18} className={navIconCls("/admin/usuarios")} />
               {!collapsed && <span className="truncate">Usuarios y Roles</span>}
             </Link>
@@ -311,6 +327,7 @@ export default function Sidebar({
               className={navLinkCls("/mi-dia")}
               title={collapsed ? "Mi Día · Bitácora" : undefined}
             >
+              {renderNavRail("/mi-dia")}
               <AppIcon name="today" size={18} className={navIconCls("/mi-dia")} />
               {!collapsed && <span className="truncate">Mi Día · Bitácora</span>}
             </Link>
@@ -320,6 +337,7 @@ export default function Sidebar({
               className={navLinkCls("/proyectos")}
               title={collapsed ? "Mis Proyectos" : undefined}
             >
+              {renderNavRail("/proyectos")}
               <AppIcon name="folder" size={18} className={navIconCls("/proyectos")} />
               {!collapsed && <span className="truncate">Mis Proyectos</span>}
             </Link>
@@ -379,7 +397,11 @@ export default function Sidebar({
                           className="w-4 h-4 flex items-center justify-center text-neutral-400 hover:text-neutral-800 dark:hover:text-white"
                           aria-label="Expandir páginas del proyecto"
                         >
-                          <AppIcon name={isExp ? "expand_more" : "chevron_right"} size={14} />
+                          <AppIcon
+                            name="chevron_right"
+                            size={14}
+                            className={`transition-transform duration-150 ${isExp ? "rotate-90" : ""}`}
+                          />
                         </button>
                         <Link
                           href={`/proyectos/${proj.id}`}
@@ -405,7 +427,7 @@ export default function Sidebar({
                           <AppIcon name="add" size={14} />
                         </button>
                       </div>
-                      {isExp && (
+                      <CollapseSection open={isExp}>
                         <div>
                           {childDocs.length === 0 ? (
                             <p className="pl-7 py-0.5 text-[11px] text-neutral-400">
@@ -430,7 +452,7 @@ export default function Sidebar({
                             ))
                           )}
                         </div>
-                      )}
+                      </CollapseSection>
                     </div>
                   );
                 })}
@@ -536,16 +558,38 @@ export default function Sidebar({
         {content}
       </aside>
 
-      {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-[70] flex">
-          <div className="w-72 max-w-[85vw] h-full">{content}</div>
-          <div
-            className="flex-1 bg-neutral-950/40"
-            onClick={onCloseMobile}
-            aria-hidden="true"
-          />
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <div className="md:hidden fixed inset-0 z-[70] flex">
+            <m.div
+              key="mobile-drawer"
+              initial={reduced ? { opacity: 0 } : { x: "-100%" }}
+              animate={
+                reduced
+                  ? { opacity: 1, transition: REDUCED_FADE }
+                  : { x: 0, transition: SPRING_PANEL }
+              }
+              exit={
+                reduced
+                  ? { opacity: 0, transition: REDUCED_FADE }
+                  : { x: "-100%", transition: { duration: 0.16, ease: "easeIn" } }
+              }
+              className="relative z-10 w-72 max-w-[85vw] h-full shadow-xl"
+            >
+              {content}
+            </m.div>
+            <m.div
+              key="mobile-drawer-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: reduced ? 0.15 : 0.18 } }}
+              exit={{ opacity: 0, transition: { duration: 0.14 } }}
+              className="fixed inset-0 bg-neutral-950/40"
+              onClick={onCloseMobile}
+              aria-hidden="true"
+            />
+          </div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

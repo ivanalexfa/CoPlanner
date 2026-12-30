@@ -233,6 +233,8 @@ function SortableTaskCard({
     <div
       ref={setNodeRef}
       style={style}
+      data-no-press
+      data-dnd-sortable
       {...attributes}
       {...listeners}
       onClick={handleCardClick}

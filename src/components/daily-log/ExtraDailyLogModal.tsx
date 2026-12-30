@@ -15,6 +15,7 @@ import type {
   Project,
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { CollapseSection, TactilePop } from "@/lib/motion/primitives";
 
 interface ExtraDailyLogModalProps {
   open: boolean;
@@ -343,13 +344,15 @@ export default function ExtraDailyLogModal({
                     type="button"
                     disabled={disabledOpt}
                     onClick={() => setOutcome(opt)}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 border text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 border text-xs font-semibold transition-[background-color,border-color,color] duration-150 disabled:opacity-40 disabled:cursor-not-allowed ${
                       active
                         ? `${meta.badgeClass} ring-1 ring-current`
                         : "bg-white dark:bg-[#14211E] border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
                     }`}
                   >
-                    <AppIcon name={meta.icon} size={16} />
+                    <TactilePop active={active}>
+                      <AppIcon name={meta.icon} size={16} />
+                    </TactilePop>
                     {meta.label}
                   </button>
                 );
@@ -357,8 +360,8 @@ export default function ExtraDailyLogModal({
             </div>
           </div>
 
-          {needsReason && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <CollapseSection open={needsReason}>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-0.5">
               <div className="sm:col-span-2">
                 <label htmlFor="extra-reason" className="label-tech text-[#B91C1C] dark:text-red-400">
                   Causa / ¿Por qué? (Obligatorio)
@@ -366,7 +369,7 @@ export default function ExtraDailyLogModal({
                 <textarea
                   id="extra-reason"
                   rows={2}
-                  required
+                  required={needsReason}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Explica qué quedó pendiente o cuál fue el impedimento…"
@@ -391,7 +394,7 @@ export default function ExtraDailyLogModal({
                 </select>
               </div>
             </div>
-          )}
+          </CollapseSection>
 
           <div>
             <label htmlFor="extra-notes" className="label-tech">
@@ -503,11 +506,11 @@ export default function ExtraDailyLogModal({
             )}
           </div>
 
-          {errorMsg && (
+          <CollapseSection open={Boolean(errorMsg)}>
             <p className="text-xs text-[#B91C1C] dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 px-3 py-2">
               {errorMsg}
             </p>
-          )}
+          </CollapseSection>
 
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="btn-secondary">

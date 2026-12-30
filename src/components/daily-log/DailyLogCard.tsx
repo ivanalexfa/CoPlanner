@@ -17,6 +17,7 @@ import type {
   Project,
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { CollapseSection, TactilePop } from "@/lib/motion/primitives";
 
 export interface DailyWorkItem {
   kind: "task" | "deliverable" | "extra";
@@ -444,21 +445,21 @@ export default function DailyLogCard({
       </div>
 
       {/* Detalle estructurado de bitácora (visible en pestaña Bitácoras cuando no se está editando) */}
-      {mode === "log" && existingLog && !expanded && (
+      <CollapseSection open={Boolean(mode === "log" && existingLog && !expanded)}>
         <div className="px-4 py-3 border-t border-neutral-100 dark:border-[#263D37] space-y-2.5 text-xs">
-          {(existingLog.reason || (existingLog.blocker_category && existingLog.blocker_category !== "ninguno")) && (
+          {(existingLog?.reason || (existingLog?.blocker_category && existingLog.blocker_category !== "ninguno")) && (
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10px] font-mono-tech uppercase tracking-widest text-[#B91C1C] dark:text-red-400 font-semibold">
                   Motivo / bloqueo
                 </span>
-                {existingLog.blocker_category && existingLog.blocker_category !== "ninguno" && (
+                {existingLog?.blocker_category && existingLog.blocker_category !== "ninguno" && (
                   <span className="px-1.5 py-0.5 border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-[#B91C1C] dark:text-red-300 text-[10px] font-mono-tech uppercase">
                     {BLOCKER_CATEGORY_LABEL[existingLog.blocker_category] || existingLog.blocker_category}
                   </span>
                 )}
               </div>
-              {existingLog.reason && (
+              {existingLog?.reason && (
                 <p className="text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap">
                   {existingLog.reason}
                 </p>
@@ -466,7 +467,7 @@ export default function DailyLogCard({
             </div>
           )}
 
-          {existingLog.notes && (
+          {existingLog?.notes && (
             <div className="space-y-0.5">
               <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Notas / avances
@@ -477,13 +478,13 @@ export default function DailyLogCard({
             </div>
           )}
 
-          {((existingLog.evidence_files?.length || 0) > 0 || (existingLog.evidence_links?.length || 0) > 0) && (
+          {((existingLog?.evidence_files?.length || 0) > 0 || (existingLog?.evidence_links?.length || 0) > 0) && (
             <div className="space-y-1">
               <span className="block text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Evidencias
               </span>
               <div className="flex flex-wrap gap-2">
-                {(existingLog.evidence_files || []).map((f) => (
+                {(existingLog?.evidence_files || []).map((f) => (
                   <a
                     key={f.path}
                     href={fileUrl(f.path)}
@@ -495,7 +496,7 @@ export default function DailyLogCard({
                     <span className="max-w-[180px] truncate">{f.name}</span>
                   </a>
                 ))}
-                {(existingLog.evidence_links || []).map((l, idx) => (
+                {(existingLog?.evidence_links || []).map((l, idx) => (
                   <a
                     key={`${l.url}-${idx}`}
                     href={safeUrl(l.url) || "#"}
@@ -512,16 +513,16 @@ export default function DailyLogCard({
             </div>
           )}
 
-          {!existingLog.reason &&
-            !existingLog.notes &&
-            (!existingLog.evidence_files || existingLog.evidence_files.length === 0) &&
-            (!existingLog.evidence_links || existingLog.evidence_links.length === 0) && (
+          {!existingLog?.reason &&
+            !existingLog?.notes &&
+            (!existingLog?.evidence_files || existingLog.evidence_files.length === 0) &&
+            (!existingLog?.evidence_links || existingLog.evidence_links.length === 0) && (
               <p className="text-[11px] text-neutral-400 italic">
                 Reporte registrado sin notas adicionales.
               </p>
             )}
         </div>
-      )}
+      </CollapseSection>
 
       {/* Comentarios del Admin visibles siempre */}
       {existingLog?.comments && existingLog.comments.length > 0 && (
@@ -540,7 +541,7 @@ export default function DailyLogCard({
         </div>
       )}
 
-      {expanded && (
+      <CollapseSection open={expanded}>
         <form
           onSubmit={handleSubmit}
           className="px-4 pb-4 pt-3 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/70 dark:bg-[#0E1715]/40 space-y-4"
@@ -611,13 +612,15 @@ export default function DailyLogCard({
                     type="button"
                     disabled={disabledOpt}
                     onClick={() => setOutcome(opt)}
-                    className={`flex items-center justify-center gap-1.5 py-2 px-2 border text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 border text-xs font-semibold transition-[background-color,border-color,color] duration-150 disabled:opacity-40 disabled:cursor-not-allowed ${
                       active
                         ? `${meta.badgeClass} ring-1 ring-current`
                         : "bg-white dark:bg-[#14211E] border-neutral-200 dark:border-[#263D37] text-neutral-600 dark:text-neutral-300"
                     }`}
                   >
-                    <AppIcon name={meta.icon} size={16} />
+                    <TactilePop active={active}>
+                      <AppIcon name={meta.icon} size={16} />
+                    </TactilePop>
                     {meta.label}
                   </button>
                 );
@@ -625,15 +628,15 @@ export default function DailyLogCard({
             </div>
           </div>
 
-          {needsReason && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <CollapseSection open={needsReason}>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-0.5">
               <div className="md:col-span-2">
                 <label className="label-tech text-[#B91C1C] dark:text-red-400">
                   ¿Por qué no se cumplió / qué falta? (Obligatorio)
                 </label>
                 <textarea
                   rows={2}
-                  required
+                  required={needsReason}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Explica brevemente el bloqueo o la razón del retraso…"
@@ -655,7 +658,7 @@ export default function DailyLogCard({
                 </select>
               </div>
             </div>
-          )}
+          </CollapseSection>
 
           <div>
             <label className="label-tech">Notas / avances del día (opcional)</label>
@@ -764,11 +767,11 @@ export default function DailyLogCard({
             )}
           </div>
 
-          {errorMsg && (
+          <CollapseSection open={Boolean(errorMsg)}>
             <p className="text-xs text-[#B91C1C] bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 px-3 py-2">
               {errorMsg}
             </p>
-          )}
+          </CollapseSection>
 
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
@@ -783,7 +786,7 @@ export default function DailyLogCard({
             </button>
           </div>
         </form>
-      )}
+      </CollapseSection>
     </div>
   );
 }

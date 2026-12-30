@@ -47,6 +47,9 @@ import type {
   TaskStatus,
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { ActiveIndicator, TabPanelSlide, TactilePop } from "@/lib/motion/primitives";
+import { EASE_OUT, REDUCED_FADE } from "@/lib/motion/transitions";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -128,6 +131,7 @@ function eventActiveOnDay(ev: CalendarEvent, iso: string): boolean {
 
 export default function AdminCalendarioPage() {
   const { profiles, projects: workspaceProjects, replaceCurrentRoute } = useWorkspace();
+  const reduced = useReducedMotion();
   const toast = useToast();
   const confirm = useConfirm();
   const todayISO = useMemo(() => getTodayISO(), []);
@@ -696,24 +700,30 @@ export default function AdminCalendarioPage() {
             <button
               type="button"
               onClick={() => changeMode("monthly")}
-              className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
+              className={`relative isolate px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-[color] duration-150 ${
                 mode === "monthly"
-                  ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                  : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+                  ? "text-neutral-950 dark:text-white font-semibold"
+                  : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
+              {mode === "monthly" && (
+                <ActiveIndicator id="calendar-mode-tab" variant="fill" />
+              )}
               <AppIcon name="calendar_month" size={16} />
               Mensual
             </button>
             <button
               type="button"
               onClick={() => changeMode("weekly")}
-              className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
+              className={`relative isolate px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-[color] duration-150 ${
                 mode === "weekly"
-                  ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                  : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+                  ? "text-neutral-950 dark:text-white font-semibold"
+                  : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
+              {mode === "weekly" && (
+                <ActiveIndicator id="calendar-mode-tab" variant="fill" />
+              )}
               <AppIcon name="view_week" size={16} />
               Colaboradores
             </button>
@@ -958,7 +968,9 @@ export default function AdminCalendarioPage() {
                 : "border-transparent text-neutral-300 dark:text-neutral-600 cursor-default"
             }`}
           >
-            <AppIcon name="filter_alt_off" size={16} />
+            <TactilePop active={Boolean(hasActiveFilters)}>
+              <AppIcon name="filter_alt_off" size={16} />
+            </TactilePop>
           </button>
         </div>
       </section>
@@ -967,7 +979,12 @@ export default function AdminCalendarioPage() {
         <div className="card-flat p-12 text-center text-xs font-mono-tech uppercase tracking-widest text-neutral-400">
           Cargando calendario…
         </div>
-      ) : mode === "monthly" ? (
+      ) : (
+        <TabPanelSlide
+          panelKey={mode}
+          direction={mode === "monthly" ? -1 : 1}
+        >
+          {mode === "monthly" ? (
         /* =================== VISTA 1: TAREAS Y ENTREGAS (MENSUAL) =================== */
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div className="xl:col-span-9 card-flat overflow-hidden">
@@ -1018,7 +1035,12 @@ export default function AdminCalendarioPage() {
               ))}
             </div>
 
-            <div className="grid grid-cols-7 divide-x divide-y divide-neutral-200/70 dark:divide-[#263D37]">
+            <m.div
+              key={format(cursor, "yyyy-MM")}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: reduced ? REDUCED_FADE : { duration: 0.18, ease: EASE_OUT } }}
+              className="grid grid-cols-7 divide-x divide-y divide-neutral-200/70 dark:divide-[#263D37]"
+            >
               {monthDays.map((day) => {
                 const iso = format(day, "yyyy-MM-dd");
                 const dayEntries = entriesByDate.get(iso) || [];
@@ -1089,7 +1111,7 @@ export default function AdminCalendarioPage() {
                   </div>
                 );
               })}
-            </div>
+            </m.div>
 
             <div className="px-4 py-2 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/60 dark:bg-[#0E1715]/30 flex flex-wrap items-center gap-4 text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
               <span className="inline-flex items-center gap-1.5">
@@ -1117,29 +1139,53 @@ export default function AdminCalendarioPage() {
               <button
                 type="button"
                 onClick={() => setInspectorTab("day")}
-                className={`px-3 py-2.5 text-[11px] font-semibold border-b-2 transition truncate ${
+                className={`relative px-3 py-2.5 text-[11px] font-semibold transition-[background-color,color] duration-150 truncate ${
                   inspectorTab === "day"
-                    ? "border-[#0F5C4D] dark:border-emerald-400 text-neutral-950 dark:text-white bg-white dark:bg-[#14211E]"
-                    : "border-transparent text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                    ? "text-neutral-950 dark:text-white bg-white dark:bg-[#14211E]"
+                    : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
                 }`}
               >
                 Día ({selectedDayEntries.length})
+                {inspectorTab === "day" && (
+                  <ActiveIndicator id="calendar-inspector-tab" variant="underline" />
+                )}
               </button>
               <button
                 type="button"
                 onClick={() => setInspectorTab("priority")}
-                className={`px-3 py-2.5 text-[11px] font-semibold border-b-2 transition truncate ${
+                className={`relative px-3 py-2.5 text-[11px] font-semibold transition-[background-color,color] duration-150 truncate ${
                   inspectorTab === "priority"
-                    ? "border-[#0F5C4D] dark:border-emerald-400 text-neutral-950 dark:text-white bg-white dark:bg-[#14211E]"
-                    : "border-transparent text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                    ? "text-neutral-950 dark:text-white bg-white dark:bg-[#14211E]"
+                    : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
                 }`}
               >
                 Prioritarias ({upcomingPriority.length})
+                {inspectorTab === "priority" && (
+                  <ActiveIndicator id="calendar-inspector-tab" variant="underline" />
+                )}
               </button>
             </div>
 
+            <TabPanelSlide
+              panelKey={inspectorTab}
+              direction={inspectorTab === "day" ? -1 : 1}
+            >
             {inspectorTab === "day" ? (
-              <div>
+              <AnimatePresence mode="wait" initial={false}>
+              <m.div
+                key={selectedDate}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 5 }}
+                animate={
+                  reduced
+                    ? { opacity: 1, transition: REDUCED_FADE }
+                    : { opacity: 1, y: 0, transition: { duration: 0.16, ease: EASE_OUT } }
+                }
+                exit={
+                  reduced
+                    ? { opacity: 0, transition: REDUCED_FADE }
+                    : { opacity: 0, y: -3, transition: { duration: 0.1, ease: "easeIn" } }
+                }
+              >
                 <div className="px-4 py-3 border-b border-neutral-100 dark:border-[#263D37] flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <h2 className="text-sm font-bold text-neutral-950 dark:text-white truncate">
@@ -1246,7 +1292,8 @@ export default function AdminCalendarioPage() {
                     })}
                   </div>
                 )}
-              </div>
+              </m.div>
+              </AnimatePresence>
             ) : (
               <div>
                 <div className="px-4 py-2.5 border-b border-neutral-100 dark:border-[#263D37]">
@@ -1305,6 +1352,7 @@ export default function AdminCalendarioPage() {
                 )}
               </div>
             )}
+            </TabPanelSlide>
           </aside>
         </div>
       ) : (
@@ -1345,7 +1393,12 @@ export default function AdminCalendarioPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <m.div
+            key={weekStartISO}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: reduced ? REDUCED_FADE : { duration: 0.18, ease: EASE_OUT } }}
+            className="overflow-x-auto"
+          >
             <table className="w-full min-w-[980px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-neutral-200 dark:border-[#263D37] bg-neutral-50/80 dark:bg-[#0E1715]/60">
@@ -1729,7 +1782,7 @@ export default function AdminCalendarioPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </m.div>
 
           <div className="px-4 py-2 border-t border-neutral-200 dark:border-[#263D37] bg-neutral-50/60 dark:bg-[#0E1715]/30 flex flex-wrap items-center gap-4 text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400">
             <span className="inline-flex items-center gap-1.5">
@@ -1762,6 +1815,8 @@ export default function AdminCalendarioPage() {
             </span>
           </div>
         </section>
+          )}
+        </TabPanelSlide>
       )}
 
       <CalendarEventModal

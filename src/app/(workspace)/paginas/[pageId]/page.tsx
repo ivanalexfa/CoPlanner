@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { apiFetch } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
@@ -11,6 +12,8 @@ import BlockEditor from "@/components/editor/BlockEditor";
 import { safeUrl } from "@/lib/utils";
 import type { PageRecord } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { CollapseSection, TactilePop } from "@/lib/motion/primitives";
+import { DURATION, REDUCED_FADE, SPRING_PANEL } from "@/lib/motion/transitions";
 
 const PAGE_ICONS = ["description", "article", "menu_book", "lightbulb", "rocket_launch", "checklist", "folder", "flag", "hub", "code"];
 const COVER_GRADIENTS = [
@@ -24,6 +27,7 @@ export default function DynamicPageView() {
   const params = useParams<{ pageId: string }>();
   const pageId = params.pageId;
   const router = useRouter();
+  const reduced = useReducedMotion();
   const toast = useToast();
   const confirm = useConfirm();
   const { profile, isAdmin, pages, upsertPageLocal, removePageLocal, getPreviousRoute } =
@@ -215,7 +219,7 @@ export default function DynamicPageView() {
   return (
     <div className="min-h-[calc(100vh-4rem)] pb-24">
       {/* Portada */}
-      {(coverHref || isGradient) && (
+      <CollapseSection open={Boolean(coverHref || isGradient)}>
         <div
           className="h-44 sm:h-52 w-full bg-neutral-200 dark:bg-[#1C2E29] relative overflow-hidden"
           style={isGradient ? { background: page.cover_url || undefined } : undefined}
@@ -227,12 +231,12 @@ export default function DynamicPageView() {
           <button
             type="button"
             onClick={() => updateMeta({ cover_url: null })}
-            className="absolute bottom-3 right-4 px-2.5 py-1 rounded-sm bg-white/90 hover:bg-white text-[11px] font-medium text-neutral-800 border border-neutral-200"
+            className="absolute bottom-3 right-4 px-2.5 py-1 rounded-sm bg-white/90 hover:bg-white text-[11px] font-medium text-neutral-800 border border-neutral-200 transition-[background-color] duration-150"
           >
             Quitar portada
           </button>
         </div>
-      )}
+      </CollapseSection>
 
       <div className="max-w-4xl mx-auto px-4 sm:px-8 pt-6 space-y-6">
         {/* Breadcrumbs */}
@@ -289,45 +293,62 @@ export default function DynamicPageView() {
               Portada
             </button>
 
-            {showCoverMenu && (
-              <div className="absolute left-0 top-full mt-1 z-30 w-56 card-flat p-3 shadow-lg space-y-3">
-                <label className="btn-secondary w-full py-1.5 text-[11px] cursor-pointer">
-                  <AppIcon name="upload" size={16} />
-                  Subir imagen
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    onChange={(e) => {
-                      handleCoverUpload(e);
-                      setShowCoverMenu(false);
-                    }}
-                  />
-                </label>
+            <AnimatePresence>
+              {showCoverMenu && (
+                <m.div
+                  key="cover-menu"
+                  initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -6 }}
+                  animate={
+                    reduced
+                      ? { opacity: 1, transition: REDUCED_FADE }
+                      : { opacity: 1, scale: 1, y: 0, transition: SPRING_PANEL }
+                  }
+                  exit={
+                    reduced
+                      ? { opacity: 0, transition: REDUCED_FADE }
+                      : { opacity: 0, scale: 0.97, y: -4, transition: { duration: DURATION.exit, ease: "easeIn" } }
+                  }
+                  style={{ transformOrigin: "top left" }}
+                  className="absolute left-0 top-full mt-1 z-30 w-56 card-flat p-3 shadow-lg space-y-3"
+                >
+                  <label className="btn-secondary w-full py-1.5 text-[11px] cursor-pointer">
+                    <AppIcon name="upload" size={16} />
+                    Subir imagen
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => {
+                        handleCoverUpload(e);
+                        setShowCoverMenu(false);
+                      }}
+                    />
+                  </label>
 
-                <div className="space-y-1.5">
-                  <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                    Degradados corporativos
-                  </span>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {COVER_GRADIENTS.map((grad, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => {
-                          updateMeta({ cover_url: grad });
-                          setShowCoverMenu(false);
-                        }}
-                        style={{ background: grad }}
-                        className="h-6 border border-neutral-200 dark:border-[#263D37] hover:ring-1 hover:ring-[#0F5C4D] dark:hover:ring-emerald-400"
-                        title={`Degradado ${idx + 1}`}
-                        aria-label={`Aplicar degradado corporativo ${idx + 1}`}
-                      />
-                    ))}
+                  <div className="space-y-1.5">
+                    <span className="block text-[10px] font-mono-tech uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                      Degradados corporativos
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {COVER_GRADIENTS.map((grad, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            updateMeta({ cover_url: grad });
+                            setShowCoverMenu(false);
+                          }}
+                          style={{ background: grad }}
+                          className="h-6 border border-neutral-200 dark:border-[#263D37] hover:ring-1 hover:ring-[#0F5C4D] dark:hover:ring-emerald-400 transition-[box-shadow] duration-150"
+                          title={`Degradado ${idx + 1}`}
+                          aria-label={`Aplicar degradado corporativo ${idx + 1}`}
+                        />
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </div>
-            )}
+                </m.div>
+              )}
+            </AnimatePresence>
           </div>
 
           <button
@@ -350,25 +371,30 @@ export default function DynamicPageView() {
           )}
         </div>
 
-        {showIcons && (
+        <CollapseSection open={showIcons}>
           <div className="card-flat p-2 inline-flex flex-wrap gap-1">
-            {PAGE_ICONS.map((icon) => (
-              <button
-                key={icon}
-                type="button"
-                onClick={() => {
-                  updateMeta({ icon });
-                  setShowIcons(false);
-                }}
-                className={`w-8 h-8 rounded-sm flex items-center justify-center hover:bg-neutral-100 dark:hover:bg-[#1C2E29] ${
-                  page.icon === icon ? "bg-[#0F5C4D]/10 text-[#0F5C4D] dark:bg-emerald-950/50 dark:text-emerald-300" : "text-neutral-600 dark:text-neutral-300"
-                }`}
-              >
-                <AppIcon name={icon} size={18} />
-              </button>
-            ))}
+            {PAGE_ICONS.map((icon) => {
+              const active = page.icon === icon;
+              return (
+                <button
+                  key={icon}
+                  type="button"
+                  onClick={() => {
+                    updateMeta({ icon });
+                    setShowIcons(false);
+                  }}
+                  className={`w-8 h-8 rounded-sm flex items-center justify-center transition-[background-color,color] duration-150 hover:bg-neutral-100 dark:hover:bg-[#1C2E29] ${
+                    active ? "bg-[#0F5C4D]/10 text-[#0F5C4D] dark:bg-emerald-950/50 dark:text-emerald-300" : "text-neutral-600 dark:text-neutral-300"
+                  }`}
+                >
+                  <TactilePop active={active}>
+                    <AppIcon name={icon} size={18} />
+                  </TactilePop>
+                </button>
+              );
+            })}
           </div>
-        )}
+        </CollapseSection>
 
         {/* Título editable */}
         <div className="flex items-start gap-3 pb-4 border-b border-neutral-200/80 dark:border-[#263D37]">

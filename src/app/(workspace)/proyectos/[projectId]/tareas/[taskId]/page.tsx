@@ -3,11 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { apiFetch } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import BlockEditor from "@/components/editor/BlockEditor";
+import { REDUCED_FADE, SPRING_PANEL } from "@/lib/motion/transitions";
 import {
   canDeleteDeliverable,
   canEditDeliverableDeadline,
@@ -34,6 +36,7 @@ export default function TaskDetailPage() {
   const params = useParams<{ projectId: string; taskId: string }>();
   const { projectId, taskId } = params;
   const router = useRouter();
+  const reduced = useReducedMotion();
   const toast = useToast();
   const confirm = useConfirm();
   const { profile, isAdmin, profiles, getPreviousRoute } = useWorkspace();
@@ -406,13 +409,14 @@ export default function TaskDetailPage() {
           </Link>
         </div>
 
-        <div className="card-flat divide-y divide-neutral-100 dark:divide-[#263D37]">
+        <div className="card-flat divide-y divide-neutral-100 dark:divide-[#263D37] overflow-hidden">
           {deliverables.length === 0 ? (
             <p className="p-4 text-xs text-neutral-400">
               No hay entregables diarios desglosados aún.
             </p>
           ) : (
-            deliverables.map((d) => {
+            <AnimatePresence initial={false}>
+            {deliverables.map((d) => {
               const st = OUTCOME_META[d.status];
               const editableDate = profile
                 ? canEditDeliverableDeadline(profile.system_role, profile.id, d)
@@ -423,7 +427,22 @@ export default function TaskDetailPage() {
               const owner = d.assignee_id ? profMap.get(d.assignee_id) : null;
 
               return (
-                <div key={d.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <m.div
+                  key={d.id}
+                  layout
+                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                  animate={
+                    reduced
+                      ? { opacity: 1, transition: REDUCED_FADE }
+                      : { opacity: 1, y: 0, transition: SPRING_PANEL }
+                  }
+                  exit={
+                    reduced
+                      ? { opacity: 0, transition: REDUCED_FADE }
+                      : { opacity: 0, y: -4, transition: { duration: 0.14, ease: "easeIn" } }
+                  }
+                  className="p-3.5 flex flex-wrap items-center justify-between gap-3"
+                >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className={`px-1.5 py-0.5 rounded-none border text-[10px] font-mono-tech uppercase ${st.badgeClass}`}>
@@ -457,16 +476,17 @@ export default function TaskDetailPage() {
                       <button
                         type="button"
                         onClick={() => handleDeleteDeliverable(d)}
-                        className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400 p-1"
+                        className="text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400 p-1 transition-[color] duration-150"
                         title="Eliminar entregable"
                       >
                         <AppIcon name="delete" size={16} />
                       </button>
                     )}
                   </div>
-                </div>
+                </m.div>
               );
-            })
+            })}
+            </AnimatePresence>
           )}
         </div>
 

@@ -29,6 +29,16 @@ import type {
   Task,
 } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import { recordOrigin } from "@/lib/motion/origin";
+import {
+  ActiveIndicator,
+  GpuProgressBar,
+  RollingNumber,
+  StaggerItem,
+  StaggerList,
+  TabPanelSlide,
+  TactilePop,
+} from "@/lib/motion/primitives";
 
 interface EnrichedProject extends Project {
   members: ProjectMember[];
@@ -268,7 +278,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
           ].map((k, idx) => (
             <div key={k.label} className={`px-4 sm:px-6 ${idx >= 2 ? "pt-3 lg:pt-0" : ""}`}>
               <span className={`block text-2xl sm:text-3xl font-light tracking-tight font-mono-tech tabular-nums ${k.accent}`}>
-                {k.value}
+                <RollingNumber value={k.value} from={0} />
               </span>
               <p className="text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400 font-medium mt-0.5 font-mono-tech">
                 {k.label}
@@ -389,37 +399,45 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             disabled={!hasActiveFilters}
             title={hasActiveFilters ? "Limpiar filtros" : "Sin filtros activos"}
             aria-label="Limpiar filtros"
-            className={`w-[34px] h-[34px] inline-flex items-center justify-center shrink-0 border transition ${
+            className={`w-[38px] h-[38px] max-md:w-[44px] max-md:h-[44px] inline-flex items-center justify-center shrink-0 border transition-[background-color,border-color,color] duration-150 ${
               hasActiveFilters
                 ? "border-[#0F5C4D]/35 dark:border-emerald-400/40 bg-[#0F5C4D]/[0.06] dark:bg-emerald-500/10 text-[#0F5C4D] dark:text-emerald-400 hover:bg-[#0F5C4D]/15 dark:hover:bg-emerald-500/20 cursor-pointer"
                 : "border-transparent text-neutral-300 dark:text-neutral-600 cursor-default"
             }`}
           >
-            <AppIcon name="filter_alt_off" size={16} />
+            <TactilePop active={hasActiveFilters}>
+              <AppIcon name="filter_alt_off" size={16} />
+            </TactilePop>
           </button>
 
           <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => changeViewMode("cards")}
-              className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
+              className={`relative isolate px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-[color] duration-150 ${
                 viewMode === "cards"
-                  ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                  : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+                  ? "text-neutral-950 dark:text-white font-semibold"
+                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
+              {viewMode === "cards" && (
+                <ActiveIndicator id="dashboard-view-mode" variant="fill" />
+              )}
               <AppIcon name="grid_view" size={16} />
               Tarjetas
             </button>
             <button
               type="button"
               onClick={() => changeViewMode("table")}
-              className={`px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition ${
+              className={`relative isolate px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-[color] duration-150 ${
                 viewMode === "table"
-                  ? "bg-neutral-900/[0.09] dark:bg-white/[0.12] text-neutral-950 dark:text-white font-semibold"
-                  : "text-neutral-500 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-900 dark:hover:text-white"
+                  ? "text-neutral-950 dark:text-white font-semibold"
+                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
+              {viewMode === "table" && (
+                <ActiveIndicator id="dashboard-view-mode" variant="fill" />
+              )}
               <AppIcon name="table_rows" size={16} />
               Tabla
             </button>
@@ -465,17 +483,23 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             )}
           </div>
         )
-      ) : viewMode === "cards" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((p) => {
+      ) : (
+        <TabPanelSlide
+          panelKey={viewMode}
+          direction={viewMode === "cards" ? -1 : 1}
+        >
+          {viewMode === "cards" ? (
+        <StaggerList className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filtered.map((p, idx) => {
             const st = PROJECT_STATUS_META[p.status];
             const imp = IMPORTANCE_META[p.importance as ImportanceLevel];
             const phaseMeta = PROJECT_PHASE_META[(p.phase || "diseno") as ProjectPhase];
             const platMeta = PROJECT_PLATFORM_META[(p.platform || "revit") as ProjectPlatform];
             return (
+              <StaggerItem key={p.id} index={idx} className="flex">
               <article
-                key={p.id}
-                className="relative cursor-pointer card-flat p-5 flex flex-col justify-between gap-4 hover:border-neutral-900 dark:hover:border-emerald-400 focus-within:border-[#0F5C4D] dark:focus-within:border-emerald-400 transition group"
+                data-press="card"
+                className="cp-card-lift relative w-full cursor-pointer card-flat p-5 flex flex-col justify-between gap-4 pointer-fine:hover:border-neutral-900 dark:pointer-fine:hover:border-emerald-400 focus-within:border-[#0F5C4D] dark:focus-within:border-emerald-400 transition-[border-color] duration-150 group"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -492,7 +516,14 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                   <div className="space-y-1">
                     <Link
                       href={`/proyectos/${p.id}`}
-                      className="block text-base font-bold text-neutral-950 dark:text-white group-hover:text-[#0F5C4D] dark:group-hover:text-emerald-400 transition line-clamp-2 focus:outline-none after:content-[''] after:absolute after:inset-0 after:z-0"
+                      data-no-press
+                      onClick={(e) =>
+                        recordOrigin(
+                          e.currentTarget.closest("article"),
+                          `/proyectos/${p.id}`
+                        )
+                      }
+                      className="block text-base font-bold text-neutral-950 dark:text-white pointer-fine:group-hover:text-[#0F5C4D] dark:pointer-fine:group-hover:text-emerald-400 transition-[color] duration-150 line-clamp-2 focus:outline-none after:content-[''] after:absolute after:inset-0 after:z-0"
                     >
                       {p.title}
                     </Link>
@@ -514,15 +545,10 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                     <div className="flex items-center justify-between text-[11px] font-mono-tech">
                       <span className="text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Progreso</span>
                       <span className="font-semibold text-neutral-900 dark:text-white tabular-nums">
-                        {p.progress}%
+                        <RollingNumber value={p.progress} from={0} />%
                       </span>
                     </div>
-                    <div className="h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden">
-                      <div
-                        className="h-full bg-[#0F5C4D] dark:bg-emerald-500 transition-all duration-300"
-                        style={{ width: `${p.progress}%` }}
-                      />
-                    </div>
+                    <GpuProgressBar progress={p.progress} />
                   </div>
 
                   {/* Equipo y roles */}
@@ -583,9 +609,10 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                   </div>
                 </div>
               </article>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerList>
       ) : (
         <div className="card-flat overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -677,14 +704,12 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
                     </td>
                     <td className="px-4 py-3 w-36">
                       <div className="flex items-center gap-2">
-                        <div className="flex-1 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden">
-                          <div
-                            className="h-full bg-[#0F5C4D] dark:bg-emerald-500"
-                            style={{ width: `${p.progress}%` }}
-                          />
-                        </div>
+                        <GpuProgressBar
+                          progress={p.progress}
+                          className="flex-1 h-1.5 bg-neutral-100 dark:bg-[#1C2E29] rounded-none overflow-hidden"
+                        />
                         <span className="font-mono-tech font-semibold tabular-nums text-[11px] w-8 text-right">
-                          {p.progress}%
+                          <RollingNumber value={p.progress} from={0} />%
                         </span>
                       </div>
                     </td>
@@ -730,6 +755,8 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             </tbody>
           </table>
         </div>
+          )}
+        </TabPanelSlide>
       )}
 
       <CreateProjectModal

@@ -38,10 +38,12 @@ function KanbanCard({
     <div
       ref={setNodeRef}
       style={style}
+      data-no-press
+      data-dnd-sortable
       {...listeners}
       {...attributes}
       onClick={() => onOpenRow(row)}
-      className={`card-flat p-3 cursor-grab active:cursor-grabbing hover:border-neutral-900 dark:hover:border-emerald-400 transition space-y-2 ${
+      className={`card-flat p-3 cursor-grab active:cursor-grabbing pointer-fine:hover:border-neutral-900 dark:pointer-fine:hover:border-emerald-400 transition-[border-color,opacity] duration-150 space-y-2 ${
         isDragging ? "shadow-lg opacity-85" : ""
       }`}
     >

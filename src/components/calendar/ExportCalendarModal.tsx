@@ -13,6 +13,7 @@ import {
 import { useToast } from "@/components/layout/ToastProvider";
 import Modal from "@/components/ui/Modal";
 import AppIcon from "@/components/ui/AppIcon";
+import { CollapseSection } from "@/lib/motion/primitives";
 
 export type CalendarExportScope = "full" | "schedule" | "performance";
 
@@ -411,19 +412,19 @@ export default function ExportCalendarModal({
                 </span>
               ))}
             </div>
-            {dailyGridOmitted && (
+            <CollapseSection open={dailyGridOmitted}>
               <p className="text-[11px] text-amber-700 dark:text-amber-300">
                 La matriz <strong>Agenda Diaria</strong> se omite automáticamente cuando el rango
                 supera los 31 días para mantener legible el archivo al imprimir.
               </p>
-            )}
+            </CollapseSection>
           </div>
 
-          {errorMsg && (
+          <CollapseSection open={Boolean(errorMsg)}>
             <div className="p-2.5 border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-xs text-[#B91C1C] dark:text-red-300">
               {errorMsg}
             </div>
-          )}
+          </CollapseSection>
 
           {/* Acciones */}
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-200 dark:border-[#263D37]">

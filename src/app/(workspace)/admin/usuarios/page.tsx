@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { apiFetch } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
 import { useToast } from "@/components/layout/ToastProvider";
@@ -9,6 +10,20 @@ import { DEPARTMENT_PRESETS } from "@/lib/domain";
 import { formatShortDate, getInitials } from "@/lib/utils";
 import type { Profile, ProjectRole, SystemRole } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
+import {
+  ActiveIndicator,
+  CollapseSection,
+  StaggerItem,
+  StaggerList,
+  TabPanelSlide,
+  TactilePop,
+} from "@/lib/motion/primitives";
+import {
+  EASE_OUT,
+  REDUCED_FADE,
+  SPRING_LAYOUT,
+  SPRING_PANEL,
+} from "@/lib/motion/transitions";
 
 const ROLE_COLORS = [
   "#0F5C4D",
@@ -22,6 +37,7 @@ const ROLE_COLORS = [
 
 export default function AdminUsersPage() {
   const { profile: currentProfile, refreshWorkspace } = useWorkspace();
+  const reduced = useReducedMotion();
   const toast = useToast();
   const confirm = useConfirm();
   const [tab, setTab] = useState<"usuarios" | "roles">("usuarios");
@@ -41,8 +57,13 @@ export default function AdminUsersPage() {
 
   // Restablecer contraseña
   const [resetTarget, setResetTarget] = useState<Profile | null>(null);
+  const [lastResetEmail, setLastResetEmail] = useState("");
   const [resetPassword, setResetPassword] = useState("");
   const [resetting, setResetting] = useState(false);
+
+  useEffect(() => {
+    if (resetTarget?.email) setLastResetEmail(resetTarget.email);
+  }, [resetTarget]);
 
   // Roles por proyecto
   const [newRoleName, setNewRoleName] = useState("");
@@ -225,10 +246,10 @@ export default function AdminUsersPage() {
   };
 
   const tabClass = (key: "usuarios" | "roles") =>
-    `inline-flex items-center gap-2 px-4 py-2.5 -mb-px border-b-2 text-xs font-semibold tracking-wide whitespace-nowrap transition ${
+    `relative inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap transition-[color] duration-150 ${
       tab === key
-        ? "border-[#0F5C4D] text-neutral-950 dark:text-white"
-        : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+        ? "text-neutral-950 dark:text-white"
+        : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
     }`;
 
   return (
@@ -247,32 +268,57 @@ export default function AdminUsersPage() {
           </p>
         </div>
 
-        {tab === "usuarios" && (
-          <button
-            type="button"
-            onClick={() => setShowCreateUser((v) => !v)}
-            className="btn-primary shrink-0"
-          >
-            <AppIcon name={showCreateUser ? "close" : "person_add"} size={16} />
-            {showCreateUser ? "Cancelar" : "Nuevo usuario"}
-          </button>
-        )}
+        <AnimatePresence initial={false}>
+          {tab === "usuarios" && (
+            <m.div
+              key="new-user-cta"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+              animate={
+                reduced
+                  ? { opacity: 1, transition: REDUCED_FADE }
+                  : { opacity: 1, scale: 1, transition: { duration: 0.16, ease: EASE_OUT } }
+              }
+              exit={
+                reduced
+                  ? { opacity: 0, transition: REDUCED_FADE }
+                  : { opacity: 0, scale: 0.96, transition: { duration: 0.12, ease: "easeIn" } }
+              }
+              className="shrink-0"
+            >
+              <button
+                type="button"
+                onClick={() => setShowCreateUser((v) => !v)}
+                className="btn-primary shrink-0"
+              >
+                <AppIcon name={showCreateUser ? "close" : "person_add"} size={16} />
+                {showCreateUser ? "Cancelar" : "Nuevo usuario"}
+              </button>
+            </m.div>
+          )}
+        </AnimatePresence>
       </header>
 
       <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-neutral-200 dark:border-[#263D37]" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "usuarios"} onClick={() => setTab("usuarios")} className={tabClass("usuarios")}>
           <AppIcon name="group" size={16} className={`${tab === "usuarios" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Cuentas ({users.length})
+          {tab === "usuarios" && (
+            <ActiveIndicator id="admin-users-tab" variant="underline" />
+          )}
         </button>
         <button type="button" role="tab" aria-selected={tab === "roles"} onClick={() => setTab("roles")} className={tabClass("roles")}>
           <AppIcon name="badge" size={16} className={`${tab === "roles" ? "text-[#0F5C4D] dark:text-emerald-400" : ""}`} />
           Roles por proyecto ({roles.length})
+          {tab === "roles" && (
+            <ActiveIndicator id="admin-users-tab" variant="underline" />
+          )}
         </button>
       </div>
 
-      {tab === "usuarios" && (
+      <TabPanelSlide panelKey={tab} direction={tab === "usuarios" ? -1 : 1}>
+      {tab === "usuarios" ? (
         <div className="space-y-6">
-          {showCreateUser && (
+          <CollapseSection open={showCreateUser}>
             <form onSubmit={handleCreateUser} className="card-flat p-5 sm:p-6 space-y-5">
               <div className="flex items-center gap-2">
                 <AppIcon name="person_add" size={20} className="text-[#0F5C4D] dark:text-emerald-400" />
@@ -378,14 +424,16 @@ export default function AdminUsersPage() {
                         key={item.value}
                         type="button"
                         onClick={() => setFormRole(item.value)}
-                        className={`text-left p-3.5 rounded-sm border transition ${
+                        className={`text-left p-3.5 rounded-sm border transition-[background-color,border-color,box-shadow] duration-150 ${
                           active
                             ? "border-[#0F5C4D] bg-[#0F5C4D]/5 ring-1 ring-[#0F5C4D]"
                             : "border-neutral-200 dark:border-[#263D37] hover:border-neutral-400"
                         }`}
                       >
                         <span className="flex items-center gap-2 text-xs font-semibold text-neutral-900 dark:text-white">
-                          <AppIcon name={item.icon} size={18} className={`${ active ? "text-[#0F5C4D] dark:text-emerald-400" : "text-neutral-400" }`} />
+                          <TactilePop active={active}>
+                            <AppIcon name={item.icon} size={18} className={`${ active ? "text-[#0F5C4D] dark:text-emerald-400" : "text-neutral-400" }`} />
+                          </TactilePop>
                           {item.label}
                         </span>
                         <span className="block mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
@@ -410,13 +458,13 @@ export default function AdminUsersPage() {
                 </button>
               </div>
             </form>
-          )}
+          </CollapseSection>
 
-          {resetTarget && (
+          <CollapseSection open={Boolean(resetTarget)}>
             <form onSubmit={handleResetPassword} className="card-flat border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-amber-950/20 p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold uppercase tracking-wider font-mono-tech text-neutral-900 dark:text-white">
-                  Restablecer contraseña · {resetTarget.email}
+                  Restablecer contraseña · {resetTarget?.email || lastResetEmail}
                 </h3>
                 <button
                   type="button"
@@ -444,7 +492,7 @@ export default function AdminUsersPage() {
                 </button>
               </div>
             </form>
-          )}
+          </CollapseSection>
 
           <div className="card-flat overflow-x-auto">
             {loading ? (
@@ -577,9 +625,7 @@ export default function AdminUsersPage() {
             )}
           </div>
         </div>
-      )}
-
-      {tab === "roles" && (
+      ) : (
         <div className="space-y-6">
           <form onSubmit={handleAddRole} className="card-flat p-5 space-y-4">
             <h2 className="text-sm font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
@@ -614,18 +660,29 @@ export default function AdminUsersPage() {
               <div>
                 <span className="label-tech">Color identificador</span>
                 <div className="flex items-center gap-2 pt-1.5">
-                  {ROLE_COLORS.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() => setNewRoleColor(hex)}
-                      style={{ backgroundColor: hex }}
-                      className={`w-6 h-6 rounded-sm transition ${
-                        newRoleColor === hex ? "ring-2 ring-offset-2 ring-neutral-900 dark:ring-white" : ""
-                      }`}
-                      aria-label={`Color ${hex}`}
-                    />
-                  ))}
+                  {ROLE_COLORS.map((hex) => {
+                    const active = newRoleColor === hex;
+                    return (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => setNewRoleColor(hex)}
+                        style={{ backgroundColor: hex }}
+                        className="relative w-6 h-6 rounded-sm"
+                        aria-label={`Color ${hex}`}
+                        aria-pressed={active}
+                      >
+                        {active && (
+                          <m.span
+                            layoutId="new-role-color-ring"
+                            aria-hidden="true"
+                            transition={reduced ? REDUCED_FADE : SPRING_LAYOUT}
+                            className="pointer-events-none absolute -inset-[3px] border-2 border-neutral-900 dark:border-white"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -636,13 +693,34 @@ export default function AdminUsersPage() {
             </div>
           </form>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {roles.map((r) => {
+          <StaggerList className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {roles.map((r, idx) => {
               const isEditing = editingRoleId === r.id;
               return (
-                <div key={r.id} className="card-flat p-4 flex flex-col justify-between gap-3">
+                <StaggerItem key={r.id} index={idx} className="flex">
+                <m.div
+                  layout
+                  transition={reduced ? REDUCED_FADE : SPRING_PANEL}
+                  className="card-flat w-full p-4 flex flex-col justify-between gap-3 overflow-hidden"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
                   {isEditing ? (
-                    <form onSubmit={handleUpdateRole} className="space-y-3">
+                    <m.form
+                      key="edit"
+                      onSubmit={handleUpdateRole}
+                      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={
+                        reduced
+                          ? { opacity: 1, transition: REDUCED_FADE }
+                          : { opacity: 1, y: 0, transition: { duration: 0.18, ease: EASE_OUT } }
+                      }
+                      exit={
+                        reduced
+                          ? { opacity: 0, transition: REDUCED_FADE }
+                          : { opacity: 0, y: -4, transition: { duration: 0.12, ease: "easeIn" } }
+                      }
+                      className="space-y-3"
+                    >
                       <div>
                         <label htmlFor={`edit-role-name-${r.id}`} className="label-tech">
                           Nombre del rol
@@ -670,20 +748,29 @@ export default function AdminUsersPage() {
                       <div>
                         <span className="label-tech">Color identificador</span>
                         <div className="flex items-center gap-2 pt-0.5">
-                          {ROLE_COLORS.map((hex) => (
-                            <button
-                              key={hex}
-                              type="button"
-                              onClick={() => setEditRoleColor(hex)}
-                              style={{ backgroundColor: hex }}
-                              className={`w-5 h-5 rounded-sm transition ${
-                                editRoleColor === hex
-                                  ? "ring-2 ring-offset-2 ring-neutral-900 dark:ring-white dark:ring-offset-[#14211E]"
-                                  : ""
-                              }`}
-                              aria-label={`Color ${hex}`}
-                            />
-                          ))}
+                          {ROLE_COLORS.map((hex) => {
+                            const active = editRoleColor === hex;
+                            return (
+                              <button
+                                key={hex}
+                                type="button"
+                                onClick={() => setEditRoleColor(hex)}
+                                style={{ backgroundColor: hex }}
+                                className="relative w-5 h-5 rounded-sm"
+                                aria-label={`Color ${hex}`}
+                                aria-pressed={active}
+                              >
+                                {active && (
+                                  <m.span
+                                    layoutId={`edit-role-color-ring-${r.id}`}
+                                    aria-hidden="true"
+                                    transition={reduced ? REDUCED_FADE : SPRING_LAYOUT}
+                                    className="pointer-events-none absolute -inset-[3px] border-2 border-neutral-900 dark:border-white"
+                                  />
+                                )}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                       <div className="flex items-center justify-end gap-2 pt-1">
@@ -702,9 +789,23 @@ export default function AdminUsersPage() {
                           {updatingRole ? "Guardando…" : "Guardar"}
                         </button>
                       </div>
-                    </form>
+                    </m.form>
                   ) : (
-                    <div className="space-y-1.5">
+                    <m.div
+                      key="view"
+                      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={
+                        reduced
+                          ? { opacity: 1, transition: REDUCED_FADE }
+                          : { opacity: 1, y: 0, transition: { duration: 0.18, ease: EASE_OUT } }
+                      }
+                      exit={
+                        reduced
+                          ? { opacity: 0, transition: REDUCED_FADE }
+                          : { opacity: 0, y: -4, transition: { duration: 0.12, ease: "easeIn" } }
+                      }
+                      className="space-y-1.5"
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white min-w-0">
                           <span
@@ -717,7 +818,7 @@ export default function AdminUsersPage() {
                           <button
                             type="button"
                             onClick={() => startEditRole(r)}
-                            className="p-1 text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
+                            className="p-1 text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition-[color] duration-150"
                             aria-label={`Editar rol ${r.name}`}
                             title="Editar rol"
                           >
@@ -726,7 +827,7 @@ export default function AdminUsersPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteRole(r)}
-                            className="p-1 text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400"
+                            className="p-1 text-neutral-400 hover:text-[#B91C1C] dark:hover:text-red-400 transition-[color] duration-150"
                             aria-label={`Eliminar rol ${r.name}`}
                             title="Eliminar rol"
                           >
@@ -737,14 +838,17 @@ export default function AdminUsersPage() {
                       <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-snug">
                         {r.description || "Sin descripción"}
                       </p>
-                    </div>
+                    </m.div>
                   )}
-                </div>
+                  </AnimatePresence>
+                </m.div>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerList>
         </div>
       )}
+      </TabPanelSlide>
     </div>
   );
 }
