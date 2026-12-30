@@ -134,8 +134,34 @@ function RichTextBlockInner({
         if (event.key === "/" && onSlashRef.current) {
           const text = view.state.doc.textContent;
           if (!text.trim().length) {
-            const coords = view.coordsAtPos(view.state.selection.from);
-            const rect = new DOMRect(coords.left, coords.top, 0, coords.bottom - coords.top);
+            const box = containerRef.current?.getBoundingClientRect() ?? null;
+            let coords: { left: number; top: number; bottom: number } | null = null;
+            try {
+              const raw = view.coordsAtPos(view.state.selection.from);
+              const isFiniteCoords =
+                Number.isFinite(raw.left) &&
+                Number.isFinite(raw.top) &&
+                Number.isFinite(raw.bottom);
+              const isNonDegenerate = raw.bottom > raw.top || raw.top > 0 || raw.left > 0;
+              const hasBox = Boolean(box && (box.width > 0 || box.height > 0));
+              const withinBox =
+                !hasBox ||
+                !box ||
+                (raw.top >= box.top - 40 &&
+                  raw.top <= box.bottom + 40 &&
+                  raw.left >= box.left - 40 &&
+                  raw.left <= box.right + 40);
+              if (isFiniteCoords && isNonDegenerate && withinBox) {
+                coords = raw;
+              }
+            } catch {
+              coords = null;
+            }
+            const rect = coords
+              ? new DOMRect(coords.left, coords.top, 0, Math.max(coords.bottom - coords.top, 20))
+              : box
+                ? new DOMRect(box.left, box.top, box.width, box.height)
+                : new DOMRect(0, 0, 0, 20);
             setTimeout(() => onSlashRef.current?.(rect), 0);
           }
         }

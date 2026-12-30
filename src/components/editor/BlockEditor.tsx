@@ -465,6 +465,7 @@ export default function BlockEditor({
   const [slashTarget, setSlashTarget] = useState<{
     blockId: string;
     top: number;
+    bottom: number;
     left: number;
   } | null>(null);
   const [focusBlockId, setFocusBlockId] = useState<string | null>(null);
@@ -581,7 +582,12 @@ export default function BlockEditor({
   );
 
   const handleOpenSlash = useCallback((id: string, rect: DOMRect) => {
-    setSlashTarget({ blockId: id, top: rect.bottom, left: rect.left });
+    setSlashTarget({
+      blockId: id,
+      top: rect.top,
+      bottom: rect.bottom,
+      left: rect.left,
+    });
   }, []);
 
   const handleEnterBlock = useCallback(
@@ -762,7 +768,8 @@ export default function BlockEditor({
               const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
               setSlashTarget({
                 blockId: blocks[blocks.length - 1]?.id || "",
-                top: rect.bottom,
+                top: rect.top,
+                bottom: rect.bottom,
                 left: rect.left,
               });
             }}
@@ -776,7 +783,11 @@ export default function BlockEditor({
 
       <SlashCommandMenu
         open={Boolean(slashTarget)}
-        position={{ top: slashTarget?.top ?? 200, left: slashTarget?.left ?? 200 }}
+        position={{
+          top: slashTarget?.top ?? 200,
+          bottom: slashTarget?.bottom ?? 224,
+          left: slashTarget?.left ?? 200,
+        }}
         onSelect={handleSelectSlash}
         onClose={() => setSlashTarget(null)}
       />

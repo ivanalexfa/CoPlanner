@@ -76,3 +76,59 @@ export function isBlockContentEmpty(html?: string | null): boolean {
     .trim();
   return plain.length === 0;
 }
+
+export interface SlashMenuAnchor {
+  top: number;
+  bottom?: number;
+  left: number;
+}
+
+export interface SlashMenuPosition {
+  top: number;
+  left: number;
+  placement: "bottom" | "top";
+  maxHeight: number;
+}
+
+export function computeSlashMenuPosition(
+  anchor: SlashMenuAnchor,
+  viewport: { width: number; height: number },
+  menuSize: { width?: number; height?: number; gap?: number; margin?: number } = {}
+): SlashMenuPosition {
+  const width = menuSize.width ?? 288;
+  const maxAllowedHeight = menuSize.height ?? 320;
+  const gap = menuSize.gap ?? 6;
+  const margin = menuSize.margin ?? 12;
+
+  const vw = Math.max(viewport.width, 0);
+  const vh = Math.max(viewport.height, 0);
+  const anchorTop = Number.isFinite(anchor.top) ? anchor.top : margin;
+  const anchorBottom = Number.isFinite(anchor.bottom)
+    ? Math.max(anchor.bottom as number, anchorTop)
+    : anchorTop;
+  const anchorLeft = Number.isFinite(anchor.left) ? anchor.left : margin;
+
+  const spaceBelow = vh - anchorBottom - gap - margin;
+  const spaceAbove = anchorTop - gap - margin;
+
+  const placement: "bottom" | "top" =
+    spaceBelow >= maxAllowedHeight || spaceBelow >= spaceAbove ? "bottom" : "top";
+
+  const availableHeight = placement === "bottom" ? spaceBelow : spaceAbove;
+  const viewportCap = Math.max(0, vh - margin * 2);
+  const desiredHeight = Math.min(maxAllowedHeight, viewportCap);
+  const maxHeight = Math.max(
+    Math.min(160, viewportCap),
+    Math.min(maxAllowedHeight, Math.floor(Math.max(0, availableHeight)))
+  );
+
+  const rawTop =
+    placement === "bottom" ? anchorBottom + gap : anchorTop - gap - maxHeight;
+  const maxTop = Math.max(margin, vh - Math.min(maxHeight, desiredHeight) - margin);
+  const top = Math.min(Math.max(margin, rawTop), maxTop);
+
+  const maxLeft = Math.max(margin, vw - width - margin);
+  const left = Math.min(Math.max(margin, anchorLeft), maxLeft);
+
+  return { top, left, placement, maxHeight };
+}
