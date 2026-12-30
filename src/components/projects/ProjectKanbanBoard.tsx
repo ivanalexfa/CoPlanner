@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -318,9 +319,14 @@ export default function ProjectKanbanBoard({
   onAddTaskInColumn,
 }: ProjectKanbanBoardProps) {
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const recentlyDraggedRef = useRef(false);
   const todayISO = getTodayISO();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -495,26 +501,37 @@ export default function ProjectKanbanBoard({
           })}
         </div>
 
-        <DragOverlay>
-          {activeTask ? (
-            <div className="w-[266px]">
-              <TaskCardBody
-                projectId={projectId}
-                task={activeTask}
-                delivDone={delivStatsByTask.get(activeTask.id)?.done ?? 0}
-                delivTotal={delivStatsByTask.get(activeTask.id)?.total ?? 0}
-                assignees={assigneesByTask.get(activeTask.id) ?? []}
-                isOverdue={isItemOverdue(
-                  activeTask.due_date,
-                  todayISO,
-                  activeTask.status === "completada",
-                  false
-                )}
-                isOverlay
-              />
-            </div>
-          ) : null}
-        </DragOverlay>
+        {mounted
+          ? createPortal(
+              <DragOverlay
+                zIndex={90}
+                dropAnimation={{
+                  duration: 180,
+                  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              >
+                {activeTask ? (
+                  <div className="w-full">
+                    <TaskCardBody
+                      projectId={projectId}
+                      task={activeTask}
+                      delivDone={delivStatsByTask.get(activeTask.id)?.done ?? 0}
+                      delivTotal={delivStatsByTask.get(activeTask.id)?.total ?? 0}
+                      assignees={assigneesByTask.get(activeTask.id) ?? []}
+                      isOverdue={isItemOverdue(
+                        activeTask.due_date,
+                        todayISO,
+                        activeTask.status === "completada",
+                        false
+                      )}
+                      isOverlay
+                    />
+                  </div>
+                ) : null}
+              </DragOverlay>,
+              document.body
+            )
+          : null}
       </DndContext>
     </div>
   );

@@ -1,50 +1,41 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
+  closestCorners,
   DndContext,
+  DragOverlay,
   PointerSensor,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from "@dnd-kit/core";
 import { getSelectOptionClass } from "@/lib/domain";
 import { PropertyDisplayBadge, type DatabaseViewProps } from "./PropertyCell";
 import type { DatabaseProperty, DatabaseRow, Profile } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
 
-function KanbanCard({
+function KanbanCardBody({
   row,
   displayProps,
   profiles,
-  onOpenRow,
+  isOverlay = false,
 }: {
   row: DatabaseRow;
   displayProps: DatabaseProperty[];
   profiles: Profile[];
-  onOpenRow: (row: DatabaseRow) => void;
+  isOverlay?: boolean;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: row.id,
-  });
-
-  const style: React.CSSProperties = transform
-    ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 50 }
-    : {};
-
   return (
     <div
-      ref={setNodeRef}
-      style={style}
-      data-no-press
-      data-dnd-sortable
-      {...listeners}
-      {...attributes}
-      onClick={() => onOpenRow(row)}
-      className={`card-flat p-3 cursor-grab active:cursor-grabbing pointer-fine:hover:border-neutral-900 dark:pointer-fine:hover:border-emerald-400 transition-[border-color,opacity] duration-150 space-y-2 ${
-        isDragging ? "shadow-lg opacity-85" : ""
+      className={`card-flat p-3 space-y-2 transition-[border-color,opacity] duration-150 ${
+        isOverlay
+          ? "shadow-xl border-[#0F5C4D] dark:border-emerald-400 cursor-grabbing"
+          : "cursor-grab active:cursor-grabbing pointer-fine:hover:border-neutral-900 dark:pointer-fine:hover:border-emerald-400"
       }`}
     >
       <p className="text-xs font-semibold text-neutral-900 dark:text-white leading-snug">
@@ -62,6 +53,44 @@ function KanbanCard({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function KanbanCard({
+  row,
+  displayProps,
+  profiles,
+  recentlyDraggedRef,
+  onOpenRow,
+}: {
+  row: DatabaseRow;
+  displayProps: DatabaseProperty[];
+  profiles: Profile[];
+  recentlyDraggedRef: React.MutableRefObject<boolean>;
+  onOpenRow: (row: DatabaseRow) => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: row.id,
+  });
+
+  const handleClick = () => {
+    if (recentlyDraggedRef.current) return;
+    onOpenRow(row);
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ opacity: isDragging ? 0.35 : 1 }}
+      data-no-press
+      data-dnd-sortable
+      {...listeners}
+      {...attributes}
+      onClick={handleClick}
+      className="cursor-grab active:cursor-grabbing select-none touch-none"
+    >
+      <KanbanCardBody row={row} displayProps={displayProps} profiles={profiles} />
     </div>
   );
 }
@@ -120,6 +149,14 @@ export default function KanbanView({
   onAddRow,
   onOpenRow,
 }: DatabaseViewProps) {
+  const [mounted, setMounted] = useState(false);
+  const [activeRowId, setActiveRowId] = useState<string | null>(null);
+  const recentlyDraggedRef = useRef(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   );
@@ -163,7 +200,20 @@ export default function KanbanView({
           },
         ];
 
+  const clearRecentlyDragged = () => {
+    setTimeout(() => {
+      recentlyDraggedRef.current = false;
+    }, 120);
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    recentlyDraggedRef.current = true;
+    setActiveRowId(String(event.active.id));
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
+    setActiveRowId(null);
+    clearRecentlyDragged();
     const { active, over } = event;
     if (!over) return;
     const rowId = String(active.id);
@@ -172,11 +222,23 @@ export default function KanbanView({
     onUpdateRowValue(rowId, groupProp.id, nextValue);
   };
 
+  const handleDragCancel = () => {
+    setActiveRowId(null);
+    clearRecentlyDragged();
+  };
+
   const displayProps = properties.filter((p) => p.id !== groupProp.id);
+  const activeRow = activeRowId ? rows.find((r) => r.id === activeRowId) ?? null : null;
 
   return (
     <div className="p-4 border-t border-neutral-200 dark:border-[#263D37] overflow-x-auto">
-      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={handleDragCancel}
+      >
         <div className="flex gap-3 items-start min-w-max">
           {columns.map((col) => {
             const colRows = rows.filter((r) => {
@@ -203,6 +265,7 @@ export default function KanbanView({
                     row={row}
                     displayProps={displayProps}
                     profiles={profiles}
+                    recentlyDraggedRef={recentlyDraggedRef}
                     onOpenRow={onOpenRow}
                   />
                 ))}
@@ -210,6 +273,30 @@ export default function KanbanView({
             );
           })}
         </div>
+
+        {mounted
+          ? createPortal(
+              <DragOverlay
+                zIndex={90}
+                dropAnimation={{
+                  duration: 180,
+                  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              >
+                {activeRow ? (
+                  <div className="w-full">
+                    <KanbanCardBody
+                      row={activeRow}
+                      displayProps={displayProps}
+                      profiles={profiles}
+                      isOverlay
+                    />
+                  </div>
+                ) : null}
+              </DragOverlay>,
+              document.body
+            )
+          : null}
       </DndContext>
     </div>
   );

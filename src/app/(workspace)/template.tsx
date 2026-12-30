@@ -60,13 +60,26 @@ export default function WorkspaceTemplate({
     const origin = originRef.current;
     let controls: AnimationPlaybackControls | null = null;
     let cancelPaint: (() => void) | null = null;
+    let clearRaf = 0;
+    let disposed = false;
+
+    const scheduleClear = () => {
+      if (disposed) return;
+      clearInlineStyles(el);
+      clearRaf = requestAnimationFrame(() => {
+        if (!disposed) clearInlineStyles(el);
+      });
+    };
 
     if (reduced) {
-      el.style.opacity = "0";
-      controls = animate(el, { opacity: 1 }, {
-        ...REDUCED_FADE,
-        onComplete: () => clearInlineStyles(el),
-      });
+      controls = animate(
+        el,
+        { opacity: [0, 1] },
+        {
+          ...REDUCED_FADE,
+          onComplete: scheduleClear,
+        }
+      );
     } else if (origin) {
       const targetRect = el.getBoundingClientRect();
       const initial = computeOriginInitialTransform(origin, {
@@ -83,38 +96,42 @@ export default function WorkspaceTemplate({
       el.style.boxShadow = "0 20px 50px rgba(14, 23, 21, 0.22)";
 
       cancelPaint = afterFirstPaint(() => {
+        if (disposed) return;
         controls = animate(
           el,
           {
-            transform: "translate3d(0px, 0px, 0px) scale(1)",
-            opacity: 1,
+            x: [initial.x, 0],
+            y: [initial.y, 0],
+            scale: [initial.scale, 1],
+            opacity: [0.55, 1],
           },
           {
             ...SPRING_ORIGIN,
-            onComplete: () => clearInlineStyles(el),
+            onComplete: scheduleClear,
           }
         );
       });
     } else {
       el.style.willChange = "transform, opacity";
       el.style.opacity = "0";
-      el.style.transform = "translate3d(0px, 6px, 0px)";
       controls = animate(
         el,
         {
-          transform: "translate3d(0px, 0px, 0px)",
-          opacity: 1,
+          y: [6, 0],
+          opacity: [0, 1],
         },
         {
           duration: DURATION.enter,
           ease: EASE_OUT,
-          onComplete: () => clearInlineStyles(el),
+          onComplete: scheduleClear,
         }
       );
     }
 
     return () => {
+      disposed = true;
       cancelPaint?.();
+      if (clearRaf) cancelAnimationFrame(clearRaf);
       controls?.stop();
       clearInlineStyles(el);
     };
