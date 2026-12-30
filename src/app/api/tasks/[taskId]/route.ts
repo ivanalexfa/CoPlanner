@@ -27,7 +27,8 @@ export async function GET(
   }
 
   const isAdmin = auth.user.system_role === "admin";
-  const [pRes, pgRes, aRes, dRes] = await Promise.all([
+  const canViewAllLogs = isAdmin || task.reviewer_id === auth.user.id;
+  const [pRes, pgRes, aRes, dRes, logRes, commRes, hasLogRes] = await Promise.all([
     query("SELECT * FROM public.projects WHERE id = $1", [task.project_id]),
     query("SELECT * FROM public.pages WHERE id = $1", [task.page_id]),
     query<{ user_id: string }>(
@@ -46,6 +47,43 @@ export async function GET(
            ORDER BY target_date ASC`,
           [taskId, auth.user.id]
         ),
+    canViewAllLogs
+      ? query(
+          `SELECT * FROM public.daily_logs
+           WHERE task_id = $1 AND is_extra = false
+           ORDER BY log_date DESC, updated_at DESC`,
+          [taskId]
+        )
+      : query(
+          `SELECT * FROM public.daily_logs
+           WHERE task_id = $1 AND is_extra = false AND user_id = $2
+           ORDER BY log_date DESC, updated_at DESC`,
+          [taskId, auth.user.id]
+        ),
+    canViewAllLogs
+      ? query(
+          `SELECT c.*
+           FROM public.daily_log_comments c
+           JOIN public.daily_logs l ON l.id = c.daily_log_id
+           WHERE l.task_id = $1 AND l.is_extra = false
+           ORDER BY c.created_at ASC`,
+          [taskId]
+        )
+      : query(
+          `SELECT c.*
+           FROM public.daily_log_comments c
+           JOIN public.daily_logs l ON l.id = c.daily_log_id
+           WHERE l.task_id = $1 AND l.is_extra = false AND l.user_id = $2
+           ORDER BY c.created_at ASC`,
+          [taskId, auth.user.id]
+        ),
+    query<{ has_log: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM public.daily_logs
+         WHERE task_id = $1 AND is_extra = false
+       ) AS has_log`,
+      [taskId]
+    ),
   ]);
 
   return NextResponse.json({
@@ -54,6 +92,9 @@ export async function GET(
     page: pgRes.rows[0] ?? null,
     assignees: aRes.rows.map((r) => r.user_id),
     deliverables: dRes.rows,
+    logs: logRes.rows,
+    comments: commRes.rows,
+    hasAnyLog: Boolean(hasLogRes.rows[0]?.has_log),
   });
 }
 

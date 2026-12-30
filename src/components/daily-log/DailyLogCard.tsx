@@ -225,13 +225,21 @@ export default function DailyLogCard({
       };
 
       if (existingLog) {
-        await apiFetch(`/api/daily-logs/${existingLog.id}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        });
-        toast.success("Bitácora actualizada", "Tu edición quedó registrada en el historial.");
+        const res = await apiFetch<{ taskAutoCompleted?: boolean }>(
+          `/api/daily-logs/${existingLog.id}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          }
+        );
+        toast.success(
+          "Bitácora actualizada",
+          res?.taskAutoCompleted
+            ? "Tarea marcada automáticamente como realizada."
+            : "Tu edición quedó registrada en el historial."
+        );
       } else {
-        await apiFetch("/api/daily-logs", {
+        const res = await apiFetch<{ taskAutoCompleted?: boolean }>("/api/daily-logs", {
           method: "POST",
           body: JSON.stringify({
             is_extra: isExtra,
@@ -242,7 +250,14 @@ export default function DailyLogCard({
             ...payload,
           }),
         });
-        toast.success("Reporte guardado", isExtra ? extraTitle : item.title);
+        toast.success(
+          "Reporte guardado",
+          res?.taskAutoCompleted
+            ? "Tarea marcada automáticamente como realizada."
+            : isExtra
+              ? extraTitle
+              : item.title
+        );
       }
 
       setLinks(parsed.data.evidence_links);
@@ -674,6 +689,11 @@ export default function DailyLogCard({
           {/* Evidencias */}
           <div className="space-y-2">
             <span className="label-tech">Evidencias (archivos, imágenes o enlaces)</span>
+            {!isExtra && item.taskId && (
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                Si adjuntas un archivo o enlace, la tarea se marcará automáticamente como realizada.
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <label className="btn-secondary py-1.5 px-2.5 text-[11px] cursor-pointer">
                 <AppIcon name="upload" size={16} />

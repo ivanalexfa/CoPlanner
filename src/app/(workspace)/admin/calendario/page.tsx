@@ -31,6 +31,7 @@ import {
   CALENDAR_EVENT_META,
   DEPARTMENT_PRESETS,
   IMPORTANCE_META,
+  isItemOverdue,
   PROJECT_STATUS_META,
   TASK_STATUS_META,
 } from "@/lib/domain";
@@ -49,7 +50,7 @@ import type {
 import AppIcon from "@/components/ui/AppIcon";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { ActiveIndicator, TabPanelSlide, TactilePop } from "@/lib/motion/primitives";
-import { EASE_OUT, REDUCED_FADE } from "@/lib/motion/transitions";
+import { EASE_OUT, REDUCED_FADE, SPRING_LAYOUT } from "@/lib/motion/transitions";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -99,6 +100,7 @@ interface CalendarDeliverable {
 interface MonthlyEntry {
   id: string;
   kind: "project" | "task";
+  taskId?: string;
   title: string;
   projectId: string;
   projectTitle: string;
@@ -110,6 +112,7 @@ interface MonthlyEntry {
   statusLabel: string;
   statusClass: string;
   completed: boolean;
+  hasLog?: boolean;
   href: string;
   assignees: Profile[];
   reviewer?: Profile | null;
@@ -418,6 +421,33 @@ export default function AdminCalendarioPage() {
     }
   };
 
+  const loggedTaskIds = useMemo(
+    () =>
+      new Set(
+        dailyLogs
+          .filter((l) => !l.is_extra && Boolean(l.task_id))
+          .map((l) => l.task_id as string)
+      ),
+    [dailyLogs]
+  );
+
+  const handleMarkTaskCompleted = async (taskId: string) => {
+    const previous = tasks;
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, status: "completada" } : t))
+    );
+    try {
+      await apiFetch(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "completada" }),
+      });
+      toast.success("Tarea marcada como realizada");
+    } catch (err) {
+      setTasks(previous);
+      toast.error("No se pudo actualizar la tarea", (err as Error).message);
+    }
+  };
+
   // --- Entradas exclusivas de Tareas y Entregas (vista mensual) ---
   const monthlyEntries = useMemo<MonthlyEntry[]>(() => {
     const out: MonthlyEntry[] = [];
@@ -454,6 +484,7 @@ export default function AdminCalendarioPage() {
         out.push({
           id: `task-${t.id}`,
           kind: "task",
+          taskId: t.id,
           title: t.title,
           projectId: t.project_id,
           projectTitle: t.project_title,
@@ -463,6 +494,7 @@ export default function AdminCalendarioPage() {
           statusLabel: st.label,
           statusClass: st.badgeClass,
           completed: t.status === "completada",
+          hasLog: loggedTaskIds.has(t.id),
           href: `/proyectos/${t.project_id}/tareas/${t.id}`,
           assignees: assigneesByTask.get(t.id) || [],
           reviewer: t.reviewer_id ? profMap.get(t.reviewer_id) ?? null : null,
@@ -472,7 +504,7 @@ export default function AdminCalendarioPage() {
     }
 
     return out;
-  }, [typeFilter, filteredProjects, filteredTasks, assigneesByTask, profMap]);
+  }, [typeFilter, filteredProjects, filteredTasks, assigneesByTask, profMap, loggedTaskIds]);
 
   const monthDays = useMemo(() => {
     const start = startOfWeek(startOfMonth(cursor), { weekStartsOn: 1 });
@@ -542,8 +574,13 @@ export default function AdminCalendarioPage() {
           p.status !== "completado" &&
           p.status !== "cancelado"
       ).length +
-      tasks.filter(
-        (t) => t.due_date && t.due_date < todayISO && t.status !== "completada"
+      tasks.filter((t) =>
+        isItemOverdue(
+          t.due_date,
+          todayISO,
+          t.status === "completada",
+          loggedTaskIds.has(t.id)
+        )
       ).length;
 
     return {
@@ -565,6 +602,7 @@ export default function AdminCalendarioPage() {
     events,
     dailyLogs,
     todayISO,
+    loggedTaskIds,
   ]);
 
   const selectedDayEntries = entriesByDate.get(selectedDate) || [];
@@ -573,6 +611,7 @@ export default function AdminCalendarioPage() {
     const list: {
       id: string;
       kind: "project" | "task";
+      taskId?: string;
       title: string;
       subtitle: string;
       dueDate: string;
@@ -598,11 +637,13 @@ export default function AdminCalendarioPage() {
 
     tasks.forEach((t) => {
       if (!t.due_date || t.status === "completada") return;
+      if (t.due_date < todayISO && loggedTaskIds.has(t.id)) return;
       if (t.importance !== "alta" && t.importance !== "critica") return;
       if (t.due_date <= in14DaysISO) {
         list.push({
           id: `up-t-${t.id}`,
           kind: "task",
+          taskId: t.id,
           title: t.title,
           subtitle: t.project_title,
           dueDate: t.due_date,
@@ -613,7 +654,7 @@ export default function AdminCalendarioPage() {
     });
 
     return list.sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 10);
-  }, [projects, tasks, in14DaysISO]);
+  }, [projects, tasks, in14DaysISO, todayISO, loggedTaskIds]);
 
   const hasActiveFilters =
     Boolean(projectFilter) ||
@@ -1047,15 +1088,21 @@ export default function AdminCalendarioPage() {
                       setSelectedDate(iso);
                       setInspectorTab("day");
                     }}
-                    className={`group/day min-h-[104px] p-1.5 flex flex-col gap-1 cursor-pointer transition ${
-                      isSelected
-                        ? "bg-[#0F5C4D]/[0.06] dark:bg-[#0F5C4D]/20 ring-1 ring-inset ring-[#0F5C4D] dark:ring-emerald-400"
-                        : inMonth
-                          ? "bg-white dark:bg-[#14211E] hover:bg-neutral-50 dark:hover:bg-[#1C2E29]/40"
-                          : "bg-neutral-50/60 dark:bg-[#0E1715]/40 hover:bg-neutral-100/70 dark:hover:bg-[#1C2E29]/25"
+                    className={`relative isolate group/day min-h-[104px] p-1.5 flex flex-col gap-1 cursor-pointer transition ${
+                      inMonth
+                        ? "bg-white dark:bg-[#14211E] hover:bg-neutral-50 dark:hover:bg-[#1C2E29]/40"
+                        : "bg-neutral-50/60 dark:bg-[#0E1715]/40 hover:bg-neutral-100/70 dark:hover:bg-[#1C2E29]/25"
                     }`}
                   >
-                    <div className="flex items-center justify-between w-full">
+                    {isSelected && (
+                      <m.span
+                        layoutId="calendar-selected-day"
+                        aria-hidden="true"
+                        transition={reduced ? REDUCED_FADE : SPRING_LAYOUT}
+                        className="pointer-events-none absolute inset-0 z-0 bg-[#0F5C4D]/[0.07] dark:bg-[#0F5C4D]/22 ring-1 ring-inset ring-[#0F5C4D] dark:ring-emerald-400"
+                      />
+                    )}
+                    <div className="relative z-10 flex items-center justify-between w-full">
                       <span
                         className={`text-[11px] font-mono-tech px-1.5 py-0.5 tabular-nums ${
                           isDayToday
@@ -1082,7 +1129,7 @@ export default function AdminCalendarioPage() {
                       </button>
                     </div>
 
-                    <div className="space-y-1 w-full">
+                    <div className="relative z-10 space-y-1 w-full">
                       {shown.map((entry) => (
                         <div
                           key={entry.id}
@@ -1213,7 +1260,12 @@ export default function AdminCalendarioPage() {
                   <div className="divide-y divide-neutral-100 dark:divide-[#263D37] max-h-[540px] overflow-y-auto">
                     {selectedDayEntries.map((entry) => {
                       const imp = IMPORTANCE_META[entry.importance];
-                      const isOverdue = entry.date < todayISO && !entry.completed;
+                      const isOverdue = isItemOverdue(
+                        entry.date,
+                        todayISO,
+                        entry.completed,
+                        Boolean(entry.hasLog)
+                      );
                       return (
                         <div key={entry.id} className="p-3.5 space-y-1.5">
                           <Link
@@ -1250,6 +1302,16 @@ export default function AdminCalendarioPage() {
                               >
                                 {entry.statusLabel}
                               </span>
+                            )}
+                            {entry.kind === "task" && entry.taskId && !entry.completed && (
+                              <button
+                                type="button"
+                                onClick={() => handleMarkTaskCompleted(entry.taskId!)}
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 border border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D] dark:hover:border-emerald-400 text-[9px] font-mono-tech uppercase text-[#0F5C4D] dark:text-emerald-400 transition-colors"
+                              >
+                                <AppIcon name="check_circle" size={11} />
+                                Marcar realizada
+                              </button>
                             )}
                           </div>
 
@@ -1332,9 +1394,21 @@ export default function AdminCalendarioPage() {
                                 : formatShortDate(ev.dueDate)}
                             </button>
                           </div>
-                          <p className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate">
-                            {ev.subtitle}
-                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-[10px] font-mono-tech text-neutral-500 dark:text-neutral-400 truncate">
+                              {ev.subtitle}
+                            </p>
+                            {ev.kind === "task" && ev.taskId && (
+                              <button
+                                type="button"
+                                onClick={() => handleMarkTaskCompleted(ev.taskId!)}
+                                className="inline-flex items-center gap-0.5 text-[10px] font-mono-tech uppercase text-[#0F5C4D] dark:text-emerald-400 hover:underline shrink-0"
+                              >
+                                <AppIcon name="check_circle" size={11} />
+                                Marcar realizada
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
                     })}

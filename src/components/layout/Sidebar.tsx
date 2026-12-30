@@ -49,7 +49,7 @@ function PageTreeItem({
   return (
     <div>
       <div
-        className={`group flex items-center gap-1 pr-1.5 py-1 text-xs transition ${
+        className={`group flex items-center gap-1 pr-1.5 py-1.5 text-[13px] transition ${
           active
             ? "bg-neutral-900/[0.08] dark:bg-white/[0.10] text-neutral-950 dark:text-white font-semibold"
             : "text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-950 dark:hover:text-white"
@@ -59,14 +59,14 @@ function PageTreeItem({
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className={`w-4 h-4 flex items-center justify-center rounded-sm text-neutral-400 hover:text-neutral-800 dark:hover:text-white ${
+          className={`w-5 h-5 flex items-center justify-center rounded-sm text-neutral-400 hover:text-neutral-800 dark:hover:text-white ${
             children.length === 0 ? "opacity-30 group-hover:opacity-70" : ""
           }`}
           aria-label={expanded ? "Contraer subpáginas" : "Expandir subpáginas"}
         >
           <AppIcon
             name="chevron_right"
-            size={14}
+            size={15}
             className={`transition-transform duration-150 ${expanded ? "rotate-90" : ""}`}
           />
         </button>
@@ -74,9 +74,9 @@ function PageTreeItem({
         <Link
           href={href}
           onClick={onCloseMobile}
-          className="flex-1 flex items-center gap-1.5 min-w-0 py-0.5"
+          className="flex-1 flex items-center gap-2 min-w-0 py-0.5"
         >
-          <AppIcon name={page.icon || "description"} size={16} className="text-neutral-400 shrink-0" />
+          <AppIcon name={page.icon || "description"} size={18} className="text-neutral-400 shrink-0" />
           <span className="truncate">{page.title || "Sin título"}</span>
         </Link>
 
@@ -91,7 +91,7 @@ function PageTreeItem({
           title="Crear subpágina"
           aria-label="Crear subpágina"
         >
-          <AppIcon name="add" size={14} />
+          <AppIcon name="add" size={16} />
         </button>
       </div>
 
@@ -182,7 +182,7 @@ export default function Sidebar({
     pathname === href || pathname.startsWith(`${href}/`);
 
   const navLinkCls = (href: string) =>
-    `relative isolate flex items-center ${collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"} py-2 text-xs font-medium transition-[background-color,color] duration-150 ${
+    `relative isolate flex items-center ${collapsed ? "justify-center px-0" : "gap-3 px-3"} py-2.5 text-sm font-medium transition-[background-color,color] duration-150 ${
       isActiveRoute(href)
         ? "bg-neutral-900/[0.09] dark:bg-white/[0.11] text-neutral-950 dark:text-white font-semibold"
         : "text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/[0.045] dark:hover:bg-white/[0.06] hover:text-neutral-950 dark:hover:text-white"
@@ -217,7 +217,7 @@ export default function Sidebar({
             animated={!collapsed}
             collapsed={collapsed || !logoHovered}
             speed="fast"
-            height={collapsed ? 24 : 26}
+            height={collapsed ? 26 : 28}
           />
         </Link>
         {!collapsed && (
@@ -228,7 +228,7 @@ export default function Sidebar({
             title="Contraer menú"
             aria-label="Contraer menú"
           >
-            <AppIcon name="left_panel_close" size={18} />
+            <AppIcon name="left_panel_close" size={20} />
           </button>
         )}
         <button
@@ -251,7 +251,7 @@ export default function Sidebar({
             title="Expandir menú"
             aria-label="Expandir menú"
           >
-            <AppIcon name="left_panel_open" size={18} />
+            <AppIcon name="left_panel_open" size={20} />
           </button>
         )}
 
@@ -263,16 +263,16 @@ export default function Sidebar({
           }}
           className={`w-full flex items-center ${
             collapsed ? "justify-center px-0" : "justify-between gap-2 px-2.5"
-          } py-1.5 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] hover:border-neutral-400 hover:bg-neutral-900/[0.03] dark:hover:bg-white/[0.04] text-xs text-neutral-500 transition mb-2`}
+          } py-2 border border-neutral-200 dark:border-[#263D37] bg-neutral-50 dark:bg-[#0E1715] hover:border-neutral-400 hover:bg-neutral-900/[0.03] dark:hover:bg-white/[0.04] text-[13px] text-neutral-500 transition mb-2`}
           title="Buscar (Ctrl+K)"
           aria-label="Buscar"
         >
           <span className="flex items-center gap-2 min-w-0">
-            <AppIcon name="search" size={16} />
+            <AppIcon name="search" size={18} />
             {!collapsed && <span className="truncate">Buscar…</span>}
           </span>
           {!collapsed && (
-            <kbd className="text-[10px] font-mono-tech text-neutral-400">Ctrl K</kbd>
+            <kbd className="text-[11px] font-mono-tech text-neutral-400">Ctrl K</kbd>
           )}
         </button>
 
@@ -285,7 +285,7 @@ export default function Sidebar({
               title={collapsed ? "Dashboard" : undefined}
             >
               {renderNavRail("/admin/dashboard")}
-              <AppIcon name="dashboard" size={18} className={navIconCls("/admin/dashboard")} />
+              <AppIcon name="dashboard" size={20} className={navIconCls("/admin/dashboard")} />
               {!collapsed && <span className="truncate">Dashboard</span>}
             </Link>
             <Link
@@ -295,7 +295,7 @@ export default function Sidebar({
               title={collapsed ? "Calendario" : undefined}
             >
               {renderNavRail("/admin/calendario")}
-              <AppIcon name="calendar_month" size={18} className={navIconCls("/admin/calendario")} />
+              <AppIcon name="calendar_month" size={20} className={navIconCls("/admin/calendario")} />
               {!collapsed && <span className="truncate">Calendario</span>}
             </Link>
             <Link
@@ -305,7 +305,7 @@ export default function Sidebar({
               title={collapsed ? "Mi Día · Bitácora" : undefined}
             >
               {renderNavRail("/mi-dia")}
-              <AppIcon name="today" size={18} className={navIconCls("/mi-dia")} />
+              <AppIcon name="today" size={20} className={navIconCls("/mi-dia")} />
               {!collapsed && <span className="truncate">Mi Día · Bitácora</span>}
             </Link>
             <Link
@@ -315,7 +315,7 @@ export default function Sidebar({
               title={collapsed ? "Usuarios y Roles" : undefined}
             >
               {renderNavRail("/admin/usuarios")}
-              <AppIcon name="group" size={18} className={navIconCls("/admin/usuarios")} />
+              <AppIcon name="group" size={20} className={navIconCls("/admin/usuarios")} />
               {!collapsed && <span className="truncate">Usuarios y Roles</span>}
             </Link>
           </>
@@ -328,7 +328,7 @@ export default function Sidebar({
               title={collapsed ? "Mi Día · Bitácora" : undefined}
             >
               {renderNavRail("/mi-dia")}
-              <AppIcon name="today" size={18} className={navIconCls("/mi-dia")} />
+              <AppIcon name="today" size={20} className={navIconCls("/mi-dia")} />
               {!collapsed && <span className="truncate">Mi Día · Bitácora</span>}
             </Link>
             <Link
@@ -338,7 +338,7 @@ export default function Sidebar({
               title={collapsed ? "Mis Proyectos" : undefined}
             >
               {renderNavRail("/proyectos")}
-              <AppIcon name="folder" size={18} className={navIconCls("/proyectos")} />
+              <AppIcon name="folder" size={20} className={navIconCls("/proyectos")} />
               {!collapsed && <span className="truncate">Mis Proyectos</span>}
             </Link>
           </>
@@ -350,20 +350,20 @@ export default function Sidebar({
         <div className="flex-1 overflow-y-auto px-2 pb-4 space-y-5 mt-2">
           {/* Proyectos */}
           <section>
-            <div className="flex items-center justify-between px-2 mb-1">
-              <span className="text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+            <div className="flex items-center justify-between px-2 mb-1.5">
+              <span className="text-[11px] font-medium font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Proyectos
               </span>
               <Link
                 href={isAdmin ? "/admin/dashboard" : "/proyectos"}
                 onClick={onCloseMobile}
-                className="text-[10px] font-mono-tech uppercase tracking-wider text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition"
+                className="text-[11px] font-medium font-mono-tech uppercase tracking-wider text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition"
               >
                 Ver todos
               </Link>
             </div>
             {projects.length === 0 ? (
-              <p className="px-2 py-1 text-[11px] text-neutral-400">
+              <p className="px-2 py-1 text-xs text-neutral-400">
                 Sin proyectos asignados.
               </p>
             ) : (
@@ -380,7 +380,7 @@ export default function Sidebar({
                   return (
                     <div key={proj.id}>
                       <div
-                        className={`group flex items-center gap-1 px-1.5 py-1 text-xs transition ${
+                        className={`group flex items-center gap-1 px-1.5 py-1.5 text-[13px] transition ${
                           active
                             ? "bg-neutral-900/[0.08] dark:bg-white/[0.10] text-neutral-950 dark:text-white font-semibold"
                             : "text-neutral-700 dark:text-neutral-200 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] hover:text-neutral-950 dark:hover:text-white"
@@ -394,21 +394,21 @@ export default function Sidebar({
                               [proj.id]: !prev[proj.id],
                             }))
                           }
-                          className="w-4 h-4 flex items-center justify-center text-neutral-400 hover:text-neutral-800 dark:hover:text-white"
+                          className="w-5 h-5 flex items-center justify-center text-neutral-400 hover:text-neutral-800 dark:hover:text-white"
                           aria-label="Expandir páginas del proyecto"
                         >
                           <AppIcon
                             name="chevron_right"
-                            size={14}
+                            size={15}
                             className={`transition-transform duration-150 ${isExp ? "rotate-90" : ""}`}
                           />
                         </button>
                         <Link
                           href={`/proyectos/${proj.id}`}
                           onClick={onCloseMobile}
-                          className="flex-1 flex items-center gap-1.5 min-w-0 py-0.5"
+                          className="flex-1 flex items-center gap-2 min-w-0 py-0.5"
                         >
-                          <AppIcon name="folder" size={16} className="text-[#0F5C4D] dark:text-emerald-400 shrink-0" />
+                          <AppIcon name="folder" size={18} className="text-[#0F5C4D] dark:text-emerald-400 shrink-0" />
                           <span className="truncate">{proj.title}</span>
                         </Link>
                         <button
@@ -424,13 +424,13 @@ export default function Sidebar({
                           className="opacity-0 group-hover:opacity-100 w-5 h-5 flex items-center justify-center rounded-sm hover:bg-neutral-200 dark:hover:bg-[#263D37] text-neutral-500"
                           title="Nueva subpágina en proyecto"
                         >
-                          <AppIcon name="add" size={14} />
+                          <AppIcon name="add" size={16} />
                         </button>
                       </div>
                       <CollapseSection open={isExp}>
                         <div>
                           {childDocs.length === 0 ? (
-                            <p className="pl-7 py-0.5 text-[11px] text-neutral-400">
+                            <p className="pl-8 py-1 text-xs text-neutral-400">
                               Sin subpáginas
                             </p>
                           ) : (
@@ -462,8 +462,8 @@ export default function Sidebar({
 
           {/* Espacio de trabajo compartido */}
           <section>
-            <div className="flex items-center justify-between px-2 mb-1">
-              <span className="text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+            <div className="flex items-center justify-between px-2 mb-1.5">
+              <span className="text-[11px] font-medium font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Espacio compartido
               </span>
               <button
@@ -472,16 +472,16 @@ export default function Sidebar({
                 className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                 title="Nueva página compartida"
               >
-                <AppIcon name="add" size={16} />
+                <AppIcon name="add" size={18} />
               </button>
             </div>
             {workspaceRoots.length === 0 ? (
               <button
                 type="button"
                 onClick={() => createPage({ scope: "workspace" })}
-                className="w-full flex items-center gap-1.5 px-2 py-1 text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] transition text-left"
+                className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] transition text-left"
               >
-                <AppIcon name="add" size={14} />
+                <AppIcon name="add" size={16} />
                 Nueva página compartida
               </button>
             ) : (
@@ -504,8 +504,8 @@ export default function Sidebar({
 
           {/* Privado */}
           <section>
-            <div className="flex items-center justify-between px-2 mb-1">
-              <span className="text-[10px] font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+            <div className="flex items-center justify-between px-2 mb-1.5">
+              <span className="text-[11px] font-medium font-mono-tech uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                 Privado
               </span>
               <button
@@ -514,16 +514,16 @@ export default function Sidebar({
                 className="text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400"
                 title="Nueva página privada"
               >
-                <AppIcon name="add" size={16} />
+                <AppIcon name="add" size={18} />
               </button>
             </div>
             {privateRoots.length === 0 ? (
               <button
                 type="button"
                 onClick={() => createPage({ scope: "private" })}
-                className="w-full flex items-center gap-1.5 px-2 py-1 text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] transition text-left"
+                className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-500 dark:text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] transition text-left"
               >
-                <AppIcon name="add" size={14} />
+                <AppIcon name="add" size={16} />
                 Nueva nota privada
               </button>
             ) : (
@@ -552,7 +552,7 @@ export default function Sidebar({
     <>
       <aside
         className={`hidden md:block shrink-0 h-screen sticky top-0 z-30 overflow-hidden transition-[width] duration-150 ${
-          collapsed ? "w-16" : "w-64"
+          collapsed ? "w-16" : "w-[268px]"
         }`}
       >
         {content}

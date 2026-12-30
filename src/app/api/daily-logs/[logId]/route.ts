@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { isProjectMember, requireUser } from "@/lib/auth";
+import { shouldAutoCompleteTaskFromLog } from "@/lib/domain";
 import { evidenceLinkSchema } from "@/lib/schemas";
 import { publishEvent } from "@/lib/realtime";
 
@@ -135,6 +136,33 @@ export async function PATCH(
     );
 
     const updated = res.rows[0];
+    const taskAutoCompleted = Boolean(
+      updated &&
+        shouldAutoCompleteTaskFromLog({
+          isExtra: updated.is_extra,
+          taskId: updated.task_id,
+          evidenceFiles: updated.evidence_files,
+          evidenceLinks: updated.evidence_links,
+        })
+    );
+
+    if (taskAutoCompleted) {
+      if (updated.deliverable_id) {
+        await query(
+          `UPDATE public.deliverables
+           SET status = 'cumplido', updated_at = now()
+           WHERE id = $1 AND status <> 'cumplido'`,
+          [updated.deliverable_id]
+        );
+      }
+      await query(
+        `UPDATE public.tasks
+         SET status = 'completada', updated_at = now()
+         WHERE id = $1 AND status <> 'completada'`,
+        [updated.task_id]
+      );
+    }
+
     publishEvent({
       channel: "project",
       eventType: "UPDATE",
@@ -150,7 +178,7 @@ export async function PATCH(
         projectId: updated.project_id,
       });
     }
-    return NextResponse.json({ log: updated });
+    return NextResponse.json({ log: updated, taskAutoCompleted });
   } catch (err) {
     return NextResponse.json(
       { error: (err as Error).message || "No se pudo actualizar la bitácora." },

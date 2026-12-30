@@ -307,7 +307,7 @@ function MiDiaContent() {
     );
     const loggedTaskIds = new Set(
       logs
-        .filter((l) => !l.is_extra && l.deliverable_id === null && l.task_id !== null)
+        .filter((l) => !l.is_extra && l.task_id !== null)
         .map((l) => l.task_id as string)
     );
 

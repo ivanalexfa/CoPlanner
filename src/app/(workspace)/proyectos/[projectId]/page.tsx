@@ -13,9 +13,11 @@ import ProjectKanbanBoard from "@/components/projects/ProjectKanbanBoard";
 import {
   BLOCKER_CATEGORY_LABEL,
   calculateProjectProgress,
+  computeTaskMovePosition,
   DEFAULT_NEW_TASK_STATUS,
   getMinDueDate,
   IMPORTANCE_META,
+  isItemOverdue,
   OUTCOME_META,
   PROJECT_PHASE_META,
   PROJECT_PLATFORM_META,
@@ -103,6 +105,7 @@ export default function ProjectDetailPage() {
   const [taskAssignees, setTaskAssignees] = useState<TaskAssignee[]>([]);
   const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
+  const [reportedTaskIds, setReportedTaskIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Nueva tarea (Admin)
@@ -152,6 +155,7 @@ export default function ProjectDetailPage() {
         deliverables: Deliverable[];
         logs: DailyLog[];
         comments: DailyLogComment[];
+        reportedTaskIds?: string[];
       }>(`/api/projects/${projectId}`);
 
       const profMap = new Map(profiles.map((u) => [u.id, u as Profile]));
@@ -189,6 +193,7 @@ export default function ProjectDetailPage() {
           comments: commByLog.get(l.id) || [],
         }))
       );
+      setReportedTaskIds(data.reportedTaskIds ?? []);
     } catch {
       setProject(null);
     } finally {
@@ -210,6 +215,14 @@ export default function ProjectDetailPage() {
     () => calculateProjectProgress(tasks, deliverables),
     [tasks, deliverables]
   );
+
+  const reportedTaskSet = useMemo(() => {
+    const set = new Set<string>(reportedTaskIds);
+    for (const l of logs) {
+      if (!l.is_extra && l.task_id) set.add(l.task_id);
+    }
+    return set;
+  }, [reportedTaskIds, logs]);
 
   const subpages = useMemo(
     () =>
@@ -372,6 +385,19 @@ export default function ProjectDetailPage() {
       setTasks(previous);
       toast.error("No se pudo mover la tarea", (err as Error).message);
     }
+  };
+
+  const handleCompleteTask = async (taskId: string) => {
+    const completedPositions = tasks
+      .filter((t) => t.status === "completada" && t.id !== taskId)
+      .sort((a, b) => a.position - b.position)
+      .map((t) => t.position);
+    const nextPos = computeTaskMovePosition(
+      completedPositions,
+      completedPositions.length
+    );
+    await handleMoveTask(taskId, "completada", nextPos);
+    toast.success("Tarea marcada como realizada");
   };
 
   const handleAddComment = async (log: DailyLog) => {
@@ -944,6 +970,12 @@ export default function ProjectDetailPage() {
                 const reviewer = t.reviewer_id
                   ? profiles.find((u) => u.id === t.reviewer_id)
                   : null;
+                const isOverdue = isItemOverdue(
+                  t.due_date,
+                  todayISO,
+                  t.status === "completada",
+                  reportedTaskSet.has(t.id)
+                );
 
                 return (
                   <div key={t.id} className="card-flat overflow-hidden">
@@ -953,6 +985,11 @@ export default function ProjectDetailPage() {
                           <span className={`px-1.5 py-0.5 rounded-sm border text-[10px] font-mono-tech uppercase font-semibold ${imp.badgeClass}`}>
                             {imp.label}
                           </span>
+                          {isOverdue && (
+                            <span className="px-1.5 py-0.5 rounded-none border border-red-200/75 border-l-2 border-l-[#B91C1C] dark:border-red-900/60 dark:border-l-red-500 bg-red-50/45 dark:bg-red-950/25 text-[#991B1B] dark:text-red-300 text-[10px] font-mono-tech uppercase font-medium">
+                              Vencida
+                            </span>
+                          )}
                           <Link
                             href={`/proyectos/${project.id}/tareas/${t.id}`}
                             className="text-sm font-bold text-neutral-950 dark:text-white hover:text-[#0F5C4D] dark:hover:text-emerald-400 truncate"
@@ -961,7 +998,7 @@ export default function ProjectDetailPage() {
                           </Link>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500">
-                          <span className="font-mono-tech">
+                          <span className={`font-mono-tech ${isOverdue ? "text-[#B91C1C] dark:text-red-400 font-semibold" : ""}`}>
                             {t.start_date ? `${formatShortDate(t.start_date)} → ` : "Entrega: "}
                             {formatShortDate(t.due_date)}
                           </span>
@@ -1000,11 +1037,22 @@ export default function ProjectDetailPage() {
                             </option>
                           ))}
                         </select>
+                        {isAdmin && t.status !== "completada" && (
+                          <button
+                            type="button"
+                            onClick={() => handleCompleteTask(t.id)}
+                            className="btn-secondary py-1 px-2 text-[11px]"
+                            title="Marcar tarea como realizada"
+                          >
+                            <AppIcon name="check_circle" size={14} />
+                            Realizada
+                          </button>
+                        )}
                         <Link
                           href={`/proyectos/${project.id}/tareas/${t.id}`}
                           className="btn-secondary py-1 px-2.5 text-[11px]"
                         >
-                          Abrir
+                          Ver reporte
                         </Link>
                       </div>
                     </div>
@@ -1147,7 +1195,7 @@ export default function ProjectDetailPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-neutral-500 dark:text-neutral-400">
-              Arrastra las tareas para reorganizarlas o cambiar su estado. Las nuevas tareas inician en <strong>En progreso</strong> y pasan a <strong>Completada</strong> al enviar sus entregas como cumplidas.
+              Arrastra las tareas para reorganizarlas o cambiar su estado. Las nuevas tareas inician en <strong>En progreso</strong> y pasan a <strong>Completada</strong> al recibir un reporte con archivo/enlace o sus entregas cumplidas.
             </span>
             {isAdmin && (
               <button
@@ -1308,8 +1356,11 @@ export default function ProjectDetailPage() {
             deliverables={deliverables}
             taskAssignees={taskAssignees}
             profiles={profiles}
+            logs={logs}
+            reportedTaskIds={reportedTaskIds}
             isAdmin={isAdmin}
             onMoveTask={handleMoveTask}
+            onCompleteTask={isAdmin ? handleCompleteTask : undefined}
             onAddTaskInColumn={
               isAdmin
                 ? (colStatus) => {

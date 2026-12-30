@@ -26,7 +26,7 @@ export async function GET(
   const isAdmin = auth.user.system_role === "admin";
   const userId = auth.user.id;
 
-  const [pgRes, memRes, roleRes, taskRes, taRes, delivRes, logRes, commRes] =
+  const [pgRes, memRes, roleRes, taskRes, taRes, delivRes, logRes, commRes, reportedRes] =
     await Promise.all([
       query("SELECT * FROM public.pages WHERE id = $1", [project.page_id]),
       query("SELECT * FROM public.project_members WHERE project_id = $1", [projectId]),
@@ -122,6 +122,12 @@ export async function GET(
              ORDER BY c.created_at ASC`,
             [projectId, userId]
           ),
+      query<{ task_id: string }>(
+        `SELECT DISTINCT task_id
+         FROM public.daily_logs
+         WHERE project_id = $1 AND task_id IS NOT NULL AND is_extra = false`,
+        [projectId]
+      ),
     ]);
 
   return NextResponse.json({
@@ -134,6 +140,7 @@ export async function GET(
     deliverables: delivRes.rows,
     logs: logRes.rows,
     comments: commRes.rows,
+    reportedTaskIds: reportedRes.rows.map((r) => r.task_id),
   });
 }
 

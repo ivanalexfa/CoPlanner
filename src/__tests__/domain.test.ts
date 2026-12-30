@@ -10,9 +10,11 @@ import {
   DEFAULT_NEW_TASK_STATUS,
   filterAndSortDatabaseRows,
   getMinDueDate,
+  hasEvidenceDelivery,
   isItemOverdue,
   isValidISODate,
   normalizeOptionalISODate,
+  shouldAutoCompleteTaskFromLog,
   TASK_KANBAN_COLUMNS,
   validateScheduleDates,
 } from "@/lib/domain";
@@ -375,5 +377,69 @@ describe("Tablero Kanban de proyectos y posicionamiento de tareas", () => {
     expect(computeTaskMovePosition([1000, 2000, 3000], 3)).toBe(4000);
     expect(computeTaskMovePosition([1000, 2000, 3000], 1)).toBe(1500);
     expect(computeTaskMovePosition([1000, 2000, 3000], 2)).toBe(2500);
+  });
+});
+
+describe("Auto-completado por entrega de archivo o enlace y vencidas", () => {
+  it("detecta evidencia cuando hay archivos o enlaces adjuntos", () => {
+    expect(hasEvidenceDelivery([], [])).toBe(false);
+    expect(hasEvidenceDelivery(null, undefined)).toBe(false);
+    expect(hasEvidenceDelivery([{ name: "plano.pdf" }], [])).toBe(true);
+    expect(hasEvidenceDelivery([], [{ label: "Drive", url: "https://example.com" }])).toBe(true);
+    expect(hasEvidenceDelivery([{ name: "a.png" }], [{ label: "Link", url: "https://example.com" }])).toBe(true);
+  });
+
+  it("auto-completa únicamente tareas no-extra que incluyen archivo o enlace", () => {
+    expect(
+      shouldAutoCompleteTaskFromLog({
+        isExtra: false,
+        taskId: UUID_1,
+        evidenceFiles: [{ name: "modelo.rvt" }],
+        evidenceLinks: [],
+      })
+    ).toBe(true);
+
+    expect(
+      shouldAutoCompleteTaskFromLog({
+        isExtra: false,
+        taskId: UUID_1,
+        evidenceFiles: [],
+        evidenceLinks: [{ label: "Carpeta", url: "https://drive.google.com/x" }],
+      })
+    ).toBe(true);
+
+    expect(
+      shouldAutoCompleteTaskFromLog({
+        isExtra: false,
+        taskId: UUID_1,
+        evidenceFiles: [],
+        evidenceLinks: [],
+      })
+    ).toBe(false);
+
+    expect(
+      shouldAutoCompleteTaskFromLog({
+        isExtra: true,
+        taskId: UUID_1,
+        evidenceFiles: [{ name: "extra.pdf" }],
+        evidenceLinks: [],
+      })
+    ).toBe(false);
+
+    expect(
+      shouldAutoCompleteTaskFromLog({
+        isExtra: false,
+        taskId: null,
+        evidenceFiles: [{ name: "sin-tarea.pdf" }],
+        evidenceLinks: [],
+      })
+    ).toBe(false);
+  });
+
+  it("suprime estado vencido si la tarea tiene reporte o está completada", () => {
+    expect(isItemOverdue("2026-12-01", "2026-12-30", false, false)).toBe(true);
+    expect(isItemOverdue("2026-12-01", "2026-12-30", false, true)).toBe(false);
+    expect(isItemOverdue("2026-12-01", "2026-12-30", true, false)).toBe(false);
+    expect(isItemOverdue("2026-12-01", "2026-12-30", true, true)).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { apiFetch, subscribeRealtime } from "@/lib/api-client";
 import { useWorkspace } from "@/components/layout/WorkspaceContext";
-import { IMPORTANCE_META } from "@/lib/domain";
+import { IMPORTANCE_META, isItemOverdue } from "@/lib/domain";
 import { formatShortDate, getTodayISO } from "@/lib/utils";
 import type { DailyLog, Deliverable, ImportanceLevel, Project, Task } from "@/types/database";
 import AppIcon from "@/components/ui/AppIcon";
@@ -85,7 +85,9 @@ export default function TodayTasksStrip() {
       logs.filter((l) => l.deliverable_id !== null).map((l) => l.deliverable_id as string)
     );
     const loggedTaskAny = new Set(
-      logs.filter((l) => l.deliverable_id === null).map((l) => l.task_id)
+      logs
+        .filter((l) => !l.is_extra && l.task_id !== null)
+        .map((l) => l.task_id as string)
     );
 
     const items: StripItem[] = [];
@@ -109,7 +111,9 @@ export default function TodayTasksStrip() {
             overdue: false,
           });
         }
-      } else if (t.due_date < today && t.status !== "completada" && !loggedTaskAny.has(t.id)) {
+      } else if (
+        isItemOverdue(t.due_date, today, t.status === "completada", loggedTaskAny.has(t.id))
+      ) {
         items.push({
           id: `task-${t.id}`,
           kind: "task",
@@ -142,9 +146,12 @@ export default function TodayTasksStrip() {
           });
         }
       } else if (
-        d.target_date < today &&
-        d.status !== "cumplido" &&
-        !loggedDeliverableAny.has(d.id)
+        isItemOverdue(
+          d.target_date,
+          today,
+          d.status === "cumplido",
+          loggedDeliverableAny.has(d.id)
+        )
       ) {
         items.push({
           id: `deliv-${d.id}`,

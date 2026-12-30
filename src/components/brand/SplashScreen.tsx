@@ -8,7 +8,8 @@ import CoPlannerLogo from "./CoPlannerLogo";
  *   1. Aparecen y encajan las piezas geométricas del monograma "Co".
  *   2. El logotipo se expande y se escribe "Planner" como en un teclado.
  *   3. Sale la línea divisoria y se escribe "PROYECTOS · BITÁCORA".
- *   4. El logo se encoge y vuela hacia su posición en el Sidebar (o se desvanece en login/móvil).
+ *   4. Se ocultan el lema y "Planner" igual que al quitar el cursor del logo.
+ *   5. El monograma "Co" se encoge y vuela hacia su posición en el Sidebar (o se desvanece en login/móvil).
  *
  * Un clic o una tecla la adelantan en cualquier momento.
  */
@@ -52,6 +53,7 @@ export default function SplashScreen() {
   const [collapsed, setCollapsed] = useState(true);
   const [showTagline, setShowTagline] = useState(false);
   const [typed, setTyped] = useState(0);
+  const [closing, setClosing] = useState(false);
   const [flight, setFlight] = useState<FlightState>(null);
   const [fading, setFading] = useState(false);
 
@@ -76,6 +78,7 @@ export default function SplashScreen() {
     setCollapsed(true);
     setShowTagline(false);
     setTyped(0);
+    setClosing(false);
     setFlight(null);
     setFading(false);
 
@@ -109,23 +112,34 @@ export default function SplashScreen() {
       if (!alive) return;
 
       // 2. Se expande y escribe "Planner"
-      setCollapsed(false);
-      await step(900);
-      if (!alive) return;
+      if (!skipped) {
+        setCollapsed(false);
+        await step(900);
+        if (!alive) return;
+      }
 
       // 3. Divisor vertical y lema
-      setShowTagline(true);
-      await step(220);
-      for (let n = 1; n <= TAGLINE.length && alive && !skipped; n++) {
-        setTyped(n);
-        await sleep(36);
+      if (!skipped) {
+        setShowTagline(true);
+        await step(220);
+        for (let n = 1; n <= TAGLINE.length && alive && !skipped; n++) {
+          setTyped(n);
+          await sleep(36);
+        }
+        if (!alive) return;
+        setTyped(TAGLINE.length);
+        await step(650);
+        if (!alive) return;
       }
-      if (!alive) return;
-      setTyped(TAGLINE.length);
-      await step(650);
+
+      // 4. Se ocultan el lema y "Planner" igual que al quitar el cursor del logo
+      setClosing(true);
+      setShowTagline(false);
+      setCollapsed(true);
+      await step(540);
       if (!alive) return;
 
-      // 4. Vuelo al logo del Sidebar o desvanecimiento
+      // 5. Vuelo al logo del Sidebar o desvanecimiento
       const target = document.querySelector("[data-nav-logo]") as HTMLElement | null;
       const to = target?.getBoundingClientRect();
       const now = lockupRef.current?.getBoundingClientRect();
@@ -193,6 +207,8 @@ export default function SplashScreen() {
   }
 
   const isFlyingToNav = Boolean(flight && "from" in flight && flight.go);
+  const hideTagline = !showTagline || closing || isFlyingToNav;
+  const fastTaglineExit = closing || isFlyingToNav;
 
   return (
     <div
@@ -220,11 +236,11 @@ export default function SplashScreen() {
           <div
             className="flex items-center h-[14px] mt-[4px] border-l border-neutral-300/80 dark:border-[#263D37] overflow-hidden whitespace-nowrap"
             style={{
-              maxWidth: showTagline && !isFlyingToNav ? 220 : 0,
-              marginLeft: showTagline && !isFlyingToNav ? 10 : 0,
-              paddingLeft: showTagline && !isFlyingToNav ? 12 : 0,
-              opacity: showTagline && !isFlyingToNav ? 1 : 0,
-              transition: isFlyingToNav
+              maxWidth: !hideTagline ? 220 : 0,
+              marginLeft: !hideTagline ? 10 : 0,
+              paddingLeft: !hideTagline ? 12 : 0,
+              opacity: !hideTagline ? 1 : 0,
+              transition: fastTaglineExit
                 ? "max-width 250ms ease-out, margin 250ms ease-out, padding 250ms ease-out, opacity 200ms ease-out"
                 : "max-width 600ms cubic-bezier(.4,0,.2,1), margin 600ms cubic-bezier(.4,0,.2,1), padding 600ms cubic-bezier(.4,0,.2,1), opacity 300ms ease-out",
             }}

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { canAccessDeliverable, canAccessTask, isProjectMember, requireUser } from "@/lib/auth";
-import { canSubmitDailyLogForDate } from "@/lib/domain";
+import { canSubmitDailyLogForDate, shouldAutoCompleteTaskFromLog } from "@/lib/domain";
 import { dailyLogSchema } from "@/lib/schemas";
 import { publishEvent } from "@/lib/realtime";
 import { getTodayISO } from "@/lib/utils";
@@ -216,12 +216,37 @@ export async function POST(request: Request) {
       ]
     );
 
+    const createdLog = res.rows[0];
+    const taskAutoCompleted = shouldAutoCompleteTaskFromLog({
+      isExtra: false,
+      taskId,
+      evidenceFiles: createdLog.evidence_files,
+      evidenceLinks: createdLog.evidence_links,
+    });
+
+    if (taskAutoCompleted) {
+      if (createdLog.deliverable_id) {
+        await query(
+          `UPDATE public.deliverables
+           SET status = 'cumplido', updated_at = now()
+           WHERE id = $1 AND status <> 'cumplido'`,
+          [createdLog.deliverable_id]
+        );
+      }
+      await query(
+        `UPDATE public.tasks
+         SET status = 'completada', updated_at = now()
+         WHERE id = $1 AND status <> 'completada'`,
+        [taskId]
+      );
+    }
+
     publishEvent({
       channel: "project",
       eventType: "INSERT",
       projectId,
     });
-    return NextResponse.json({ log: res.rows[0] }, { status: 201 });
+    return NextResponse.json({ log: createdLog, taskAutoCompleted }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
       { error: (err as Error).message || "No se pudo guardar la bitácora." },

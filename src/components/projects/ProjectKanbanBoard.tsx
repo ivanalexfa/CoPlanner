@@ -32,6 +32,7 @@ import {
 } from "@/lib/domain";
 import { formatShortDate, getInitials, getTodayISO } from "@/lib/utils";
 import type {
+  DailyLog,
   Deliverable,
   Profile,
   Task,
@@ -46,8 +47,11 @@ interface ProjectKanbanBoardProps {
   deliverables: Deliverable[];
   taskAssignees: TaskAssignee[];
   profiles: Profile[];
+  logs?: DailyLog[];
+  reportedTaskIds?: string[];
   isAdmin: boolean;
   onMoveTask: (taskId: string, nextStatus: TaskStatus, nextPosition: number) => void;
+  onCompleteTask?: (taskId: string) => void;
   onAddTaskInColumn?: (status: TaskStatus) => void;
 }
 
@@ -74,8 +78,11 @@ function TaskCardBody({
   task,
   delivDone,
   delivTotal,
+  reportCount,
   assignees,
   isOverdue,
+  isAdmin,
+  onCompleteTask,
   isOverlay = false,
   onLinkClick,
 }: {
@@ -83,8 +90,11 @@ function TaskCardBody({
   task: Task;
   delivDone: number;
   delivTotal: number;
+  reportCount: number;
   assignees: Profile[];
   isOverdue: boolean;
+  isAdmin: boolean;
+  onCompleteTask?: (taskId: string) => void;
   isOverlay?: boolean;
   onLinkClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
@@ -113,12 +123,26 @@ function TaskCardBody({
             </span>
           )}
         </div>
-        <span
-          aria-hidden="true"
-          className="text-neutral-400 p-0.5 -mr-1 -mt-0.5 shrink-0"
-        >
-          <AppIcon name="drag_indicator" size={14} />
-        </span>
+        <div className="flex items-center gap-0.5 -mr-1 -mt-0.5 shrink-0">
+          {!isOverlay && isAdmin && task.status !== "completada" && onCompleteTask && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onCompleteTask(task.id);
+              }}
+              title="Marcar como realizada"
+              aria-label="Marcar como realizada"
+              className="p-0.5 text-neutral-400 hover:text-[#0F5C4D] dark:hover:text-emerald-400 transition-colors cursor-pointer"
+            >
+              <AppIcon name="check_circle" size={15} />
+            </button>
+          )}
+          <span aria-hidden="true" className="text-neutral-400 p-0.5">
+            <AppIcon name="drag_indicator" size={14} />
+          </span>
+        </div>
       </div>
 
       {isOverlay ? (
@@ -154,16 +178,27 @@ function TaskCardBody({
       )}
 
       <div className="flex items-center justify-between gap-2 pt-1 border-t border-neutral-100 dark:border-[#263D37]">
-        <span
-          className={`inline-flex items-center gap-1 text-[10px] font-mono-tech ${
-            isOverdue
-              ? "text-[#B91C1C] dark:text-red-400 font-semibold"
-              : "text-neutral-500 dark:text-neutral-400"
-          }`}
-        >
-          <AppIcon name="event" size={12} />
-          {task.due_date ? formatShortDate(task.due_date) : "Sin fecha"}
-        </span>
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className={`inline-flex items-center gap-1 text-[10px] font-mono-tech ${
+              isOverdue
+                ? "text-[#B91C1C] dark:text-red-400 font-semibold"
+                : "text-neutral-500 dark:text-neutral-400"
+            }`}
+          >
+            <AppIcon name="event" size={12} />
+            {task.due_date ? formatShortDate(task.due_date) : "Sin fecha"}
+          </span>
+          {reportCount > 0 && (
+            <span
+              title={`${reportCount} ${reportCount === 1 ? "reporte recibido" : "reportes recibidos"}`}
+              className="inline-flex items-center gap-0.5 text-[10px] font-mono-tech text-[#0F5C4D] dark:text-emerald-400 shrink-0"
+            >
+              <AppIcon name="assignment_turned_in" size={12} />
+              {reportCount}
+            </span>
+          )}
+        </div>
 
         {visibleAssignees.length > 0 && (
           <div className="flex items-center -space-x-1">
@@ -193,8 +228,11 @@ function SortableTaskCard({
   task,
   delivDone,
   delivTotal,
+  reportCount,
   assignees,
   isOverdue,
+  isAdmin,
+  onCompleteTask,
   recentlyDraggedRef,
   onOpenTask,
 }: {
@@ -202,8 +240,11 @@ function SortableTaskCard({
   task: Task;
   delivDone: number;
   delivTotal: number;
+  reportCount: number;
   assignees: Profile[];
   isOverdue: boolean;
+  isAdmin: boolean;
+  onCompleteTask?: (taskId: string) => void;
   recentlyDraggedRef: React.MutableRefObject<boolean>;
   onOpenTask: (taskId: string) => void;
 }) {
@@ -226,7 +267,7 @@ function SortableTaskCard({
     if (recentlyDraggedRef.current) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest("a")) return;
+    if (target?.closest("a, button")) return;
     onOpenTask(task.id);
   };
 
@@ -246,8 +287,11 @@ function SortableTaskCard({
         task={task}
         delivDone={delivDone}
         delivTotal={delivTotal}
+        reportCount={reportCount}
         assignees={assignees}
         isOverdue={isOverdue}
+        isAdmin={isAdmin}
+        onCompleteTask={onCompleteTask}
         onLinkClick={(e) => {
           if (recentlyDraggedRef.current) e.preventDefault();
         }}
@@ -314,8 +358,11 @@ export default function ProjectKanbanBoard({
   deliverables,
   taskAssignees,
   profiles,
+  logs = [],
+  reportedTaskIds = [],
   isAdmin,
   onMoveTask,
+  onCompleteTask,
   onAddTaskInColumn,
 }: ProjectKanbanBoardProps) {
   const router = useRouter();
@@ -360,6 +407,17 @@ export default function ProjectKanbanBoard({
     }
     return map;
   }, [taskAssignees, profMap]);
+
+  const { reportedTaskSet, reportCountByTask } = useMemo(() => {
+    const set = new Set<string>(reportedTaskIds);
+    const counts = new Map<string, number>();
+    for (const l of logs) {
+      if (l.is_extra || !l.task_id) continue;
+      set.add(l.task_id);
+      counts.set(l.task_id, (counts.get(l.task_id) ?? 0) + 1);
+    }
+    return { reportedTaskSet: set, reportCountByTask: counts };
+  }, [reportedTaskIds, logs]);
 
   const tasksByColumn = useMemo(() => {
     const map = new Map<TaskStatus, Task[]>();
@@ -476,7 +534,7 @@ export default function ProjectKanbanBoard({
                         t.due_date,
                         todayISO,
                         t.status === "completada",
-                        false
+                        reportedTaskSet.has(t.id)
                       );
                       return (
                         <SortableTaskCard
@@ -485,8 +543,11 @@ export default function ProjectKanbanBoard({
                           task={t}
                           delivDone={stats.done}
                           delivTotal={stats.total}
+                          reportCount={reportCountByTask.get(t.id) ?? 0}
                           assignees={assigneesByTask.get(t.id) ?? []}
                           isOverdue={overdue}
+                          isAdmin={isAdmin}
+                          onCompleteTask={onCompleteTask}
                           recentlyDraggedRef={recentlyDraggedRef}
                           onOpenTask={(id) =>
                             router.push(`/proyectos/${projectId}/tareas/${id}`)
@@ -517,13 +578,15 @@ export default function ProjectKanbanBoard({
                       task={activeTask}
                       delivDone={delivStatsByTask.get(activeTask.id)?.done ?? 0}
                       delivTotal={delivStatsByTask.get(activeTask.id)?.total ?? 0}
+                      reportCount={reportCountByTask.get(activeTask.id) ?? 0}
                       assignees={assigneesByTask.get(activeTask.id) ?? []}
                       isOverdue={isItemOverdue(
                         activeTask.due_date,
                         todayISO,
                         activeTask.status === "completada",
-                        false
+                        reportedTaskSet.has(activeTask.id)
                       )}
+                      isAdmin={isAdmin}
                       isOverlay
                     />
                   </div>

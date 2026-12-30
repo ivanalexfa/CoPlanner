@@ -540,6 +540,28 @@ export function isItemOverdue(
   return Boolean(itemDate && itemDate < todayISO && !isCompleted && !hasLog);
 }
 
+export function hasEvidenceDelivery(
+  evidenceFiles: unknown,
+  evidenceLinks: unknown
+): boolean {
+  const hasFiles = Array.isArray(evidenceFiles) && evidenceFiles.length > 0;
+  const hasLinks = Array.isArray(evidenceLinks) && evidenceLinks.length > 0;
+  return hasFiles || hasLinks;
+}
+
+export function shouldAutoCompleteTaskFromLog(params: {
+  isExtra?: boolean;
+  taskId?: string | null;
+  evidenceFiles?: unknown;
+  evidenceLinks?: unknown;
+}): boolean {
+  return Boolean(
+    !params.isExtra &&
+      params.taskId &&
+      hasEvidenceDelivery(params.evidenceFiles, params.evidenceLinks)
+  );
+}
+
 export const SELECT_COLOR_OPTIONS = [
   { key: "forest", label: "Verde bosque", bg: "bg-neutral-50/75 text-[#0F5C4D] border-neutral-200/90 border-l-2 border-l-[#0F5C4D] dark:bg-[#162420] dark:text-emerald-300 dark:border-[#263D37] dark:border-l-emerald-400" },
   { key: "slate", label: "Pizarra", bg: "bg-neutral-50/75 text-neutral-700 border-neutral-200/90 border-l-2 border-l-slate-500 dark:bg-[#162420] dark:text-slate-200 dark:border-[#263D37] dark:border-l-slate-400" },
