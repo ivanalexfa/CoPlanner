@@ -231,7 +231,7 @@ export default function ExportCalendarModal({
             <label className="block text-[11px] font-mono-tech uppercase tracking-wider text-neutral-600 dark:text-neutral-300">
               Período de análisis
             </label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
               {(
                 [
                   { key: "month", label: "Mes visible" },
@@ -245,7 +245,7 @@ export default function ExportCalendarModal({
                   key={item.key}
                   type="button"
                   onClick={() => applyPreset(item.key)}
-                  className={`px-2.5 py-1 text-xs font-medium border transition ${
+                  className={`h-8 px-2 inline-flex items-center justify-center text-xs font-medium border whitespace-nowrap transition ${
                     preset === item.key
                       ? "bg-[#0F5C4D] text-white border-[#0F5C4D] dark:bg-emerald-700 dark:border-emerald-700"
                       : "bg-white dark:bg-[#0E1715] text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-[#263D37] hover:border-[#0F5C4D]/50"

@@ -50,7 +50,7 @@ body {
 /* Utilidades de diseño CoPlanner */
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-none bg-[#0F5C4D] hover:bg-[#0F5C4D]/90 active:bg-[#0F5C4D]/80 dark:bg-[#12705E] dark:hover:bg-[#15836E] dark:active:bg-[#0F5C4D] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold tracking-wider uppercase transition-[background-color,border-color,color,opacity] duration-150;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-none border border-transparent bg-[#0F5C4D] hover:bg-[#0F5C4D]/90 active:bg-[#0F5C4D]/80 dark:bg-[#12705E] dark:hover:bg-[#15836E] dark:active:bg-[#0F5C4D] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold tracking-wider uppercase transition-[background-color,border-color,color,opacity] duration-150;
   }
 
   .btn-secondary {

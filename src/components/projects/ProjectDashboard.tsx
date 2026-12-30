@@ -300,7 +300,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Proyecto, cliente, actividad…"
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 px-2 focus:ring-1 focus:ring-[#0F5C4D]"
+              className="w-full h-8 bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-0 px-2 focus:ring-1 focus:ring-[#0F5C4D]"
             />
           </div>
           <div>
@@ -310,7 +310,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <select
               value={phaseFilter}
               onChange={(e) => setPhaseFilter(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="w-full h-8 bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-0 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
             >
               <option value="">Todas</option>
               {Object.entries(PROJECT_PHASE_META).map(([k, v]) => (
@@ -327,7 +327,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <select
               value={platformFilter}
               onChange={(e) => setPlatformFilter(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="w-full h-8 bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-0 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
             >
               <option value="">Todas</option>
               {Object.entries(PROJECT_PLATFORM_META).map(([k, v]) => (
@@ -344,7 +344,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="w-full h-8 bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-0 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
             >
               <option value="">Todos</option>
               {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
@@ -361,7 +361,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <select
               value={impFilter}
               onChange={(e) => setImpFilter(e.target.value)}
-              className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+              className="w-full h-8 bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-0 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
             >
               <option value="">Todas</option>
               {Object.entries(IMPORTANCE_META).map(([k, v]) => (
@@ -379,7 +379,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
               <select
                 value={userFilter}
                 onChange={(e) => setUserFilter(e.target.value)}
-                className="w-full bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-1.5 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
+                className="w-full h-8 bg-neutral-50 dark:bg-[#0E1715] border-0 text-xs font-medium text-neutral-800 dark:text-neutral-100 py-0 pl-2.5 pr-8 focus:ring-1 focus:ring-[#0F5C4D] cursor-pointer"
               >
                 <option value="">Todos</option>
                 {profiles.map((u) => (
@@ -410,11 +410,11 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             </TactilePop>
           </button>
 
-          <div className="inline-flex border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 shrink-0">
+          <div className="inline-grid grid-cols-2 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 shrink-0 h-[38px] max-md:h-[44px]">
             <button
               type="button"
               onClick={() => changeViewMode("cards")}
-              className={`relative isolate px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-[color] duration-150 ${
+              className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
                 viewMode === "cards"
                   ? "text-neutral-950 dark:text-white font-semibold"
                   : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
@@ -429,7 +429,7 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             <button
               type="button"
               onClick={() => changeViewMode("table")}
-              className={`relative isolate px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-[color] duration-150 ${
+              className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
                 viewMode === "table"
                   ? "text-neutral-950 dark:text-white font-semibold"
                   : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
