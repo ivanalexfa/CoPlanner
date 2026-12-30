@@ -289,8 +289,8 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
       </section>
 
       {/* Filtros y conmutador de vista */}
-      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${canManage ? "lg:grid-cols-6" : "lg:grid-cols-5"} gap-3 bg-white dark:bg-[#14211E] p-3 border border-neutral-200 dark:border-[#263D37] flex-1`}>
+      <section className="flex flex-col lg:flex-row lg:items-end gap-3 bg-white dark:bg-[#14211E] border border-neutral-200 dark:border-[#263D37] p-3">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${canManage ? "lg:grid-cols-6" : "lg:grid-cols-5"} gap-3 flex-1 min-w-0`}>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
               Búsqueda
@@ -392,17 +392,19 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 self-start lg:self-end">
+        <div className="hidden lg:block w-px self-stretch bg-neutral-200/80 dark:bg-[#263D37] shrink-0" aria-hidden="true" />
+
+        <div className="flex items-end justify-between lg:justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-neutral-200/80 dark:border-[#263D37]">
           <button
             type="button"
             onClick={clearFilters}
             disabled={!hasActiveFilters}
             title={hasActiveFilters ? "Limpiar filtros" : "Sin filtros activos"}
             aria-label="Limpiar filtros"
-            className={`w-[38px] h-[38px] max-md:w-[44px] max-md:h-[44px] inline-flex items-center justify-center shrink-0 border transition-[background-color,border-color,color] duration-150 ${
+            className={`w-8 h-8 max-md:w-10 max-md:h-10 inline-flex items-center justify-center shrink-0 border transition-[background-color,border-color,color] duration-150 ${
               hasActiveFilters
                 ? "border-[#0F5C4D]/35 dark:border-emerald-400/40 bg-[#0F5C4D]/[0.06] dark:bg-emerald-500/10 text-[#0F5C4D] dark:text-emerald-400 hover:bg-[#0F5C4D]/15 dark:hover:bg-emerald-500/20 cursor-pointer"
-                : "border-transparent text-neutral-300 dark:text-neutral-600 cursor-default"
+                : "border-transparent bg-neutral-50 dark:bg-[#0E1715] text-neutral-300 dark:text-neutral-600 cursor-default"
             }`}
           >
             <TactilePop active={hasActiveFilters}>
@@ -410,37 +412,42 @@ export default function ProjectDashboard({ adminMode }: { adminMode: boolean }) 
             </TactilePop>
           </button>
 
-          <div className="inline-grid grid-cols-2 border border-neutral-200 dark:border-[#263D37] bg-white dark:bg-[#14211E] p-0.5 shrink-0 h-[38px] max-md:h-[44px]">
-            <button
-              type="button"
-              onClick={() => changeViewMode("cards")}
-              className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
-                viewMode === "cards"
-                  ? "text-neutral-950 dark:text-white font-semibold"
-                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
-              }`}
-            >
-              {viewMode === "cards" && (
-                <ActiveIndicator id="dashboard-view-mode" variant="fill" />
-              )}
-              <AppIcon name="grid_view" size={16} />
-              Tarjetas
-            </button>
-            <button
-              type="button"
-              onClick={() => changeViewMode("table")}
-              className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
-                viewMode === "table"
-                  ? "text-neutral-950 dark:text-white font-semibold"
-                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
-              }`}
-            >
-              {viewMode === "table" && (
-                <ActiveIndicator id="dashboard-view-mode" variant="fill" />
-              )}
-              <AppIcon name="table_rows" size={16} />
-              Tabla
-            </button>
+          <div className="shrink-0">
+            <span className="block text-[10px] uppercase tracking-widest font-mono-tech text-neutral-500 dark:text-neutral-400 mb-1">
+              Vista
+            </span>
+            <div className="inline-grid grid-cols-2 bg-neutral-50 dark:bg-[#0E1715] p-0.5 shrink-0 h-8 max-md:h-10">
+              <button
+                type="button"
+                onClick={() => changeViewMode("cards")}
+                className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
+                  viewMode === "cards"
+                    ? "text-neutral-950 dark:text-white font-semibold"
+                    : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                }`}
+              >
+                {viewMode === "cards" && (
+                  <ActiveIndicator id="dashboard-view-mode" variant="fill" />
+                )}
+                <AppIcon name="grid_view" size={15} />
+                Tarjetas
+              </button>
+              <button
+                type="button"
+                onClick={() => changeViewMode("table")}
+                className={`relative isolate h-full px-3 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[color] duration-150 ${
+                  viewMode === "table"
+                    ? "text-neutral-950 dark:text-white font-semibold"
+                    : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                }`}
+              >
+                {viewMode === "table" && (
+                  <ActiveIndicator id="dashboard-view-mode" variant="fill" />
+                )}
+                <AppIcon name="table_rows" size={15} />
+                Tabla
+              </button>
+            </div>
           </div>
         </div>
       </section>
